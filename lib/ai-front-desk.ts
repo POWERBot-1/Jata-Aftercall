@@ -75,6 +75,17 @@ export type AIOperationalDiagnostics = {
   toolsInvoked: AIToolName[];
   conflicts: KnowledgeConflict[];
   knowledgeVersion: number;
+  /**
+   * Stateful-orchestration evidence, present only when a turn ran through the AI Front Desk
+   * graph runtime (lib/frontdesk-graph). Additive and optional so every existing caller and
+   * test that constructs diagnostics by hand keeps compiling unchanged.
+   */
+  graph?: {
+    outcome: string | null;
+    steps: string[];
+    effects: string[];
+    interrupted: string | null;
+  } | null;
 };
 
 export type AIFrontDeskTurnResult = {
