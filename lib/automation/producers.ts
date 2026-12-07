@@ -178,6 +178,16 @@ export const platformEvents = {
       correlationId: params.correlationId,
     });
   },
+  paymentVerified(params: { tenantId: string; paymentId: string; correlationId?: string }) {
+    return producePlatformEvent({
+      tenantId: params.tenantId,
+      source: "business_page",
+      type: JATA_EVENT_TYPES.paymentVerified,
+      subjectKind: "Payment",
+      subjectId: params.paymentId,
+      correlationId: params.correlationId,
+    });
+  },
   conversationHandoff(params: { tenantId: string; conversationId: string; correlationId?: string }) {
     return producePlatformEvent({
       tenantId: params.tenantId,
