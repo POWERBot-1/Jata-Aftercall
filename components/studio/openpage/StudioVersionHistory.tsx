@@ -18,6 +18,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { History, Loader2, RotateCcw, X } from "lucide-react";
+import { formatDateTime } from "@/lib/dateFormat";
 
 export type StudioVersion = {
   id: string;
@@ -40,16 +41,14 @@ export type VersionHistoryPanelProps = {
   fetchImpl?: typeof fetch;
 };
 
+// Formatting goes through lib/dateFormat, never `toLocaleString` directly. In a client
+// component the runtime locale and time zone are not the server's, so a direct call renders
+// one string on the server and another after hydration. tests/unit/hydration-determinism
+// enforces this repo-wide.
 function formatWhen(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "Unknown date";
-  return date.toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatDateTime(date, "Unknown date");
 }
 
 export function VersionHistoryPanel({

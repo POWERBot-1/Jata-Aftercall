@@ -203,8 +203,8 @@ see §9.
 ### 7.1 New suites (this programme)
 
 ```
-Test Files  10 passed (10)
-     Tests  166 passed (166)
+Test Files  12 passed (12)
+     Tests  179 passed (179)
 ```
 
 | Suite | Tests | Kind |
@@ -219,12 +219,14 @@ Test Files  10 passed (10)
 | `tests/unit/studio-editor-capabilities.test.ts` | 17 | unit |
 | `tests/integration/automation-engine-postgres.test.ts` | 7 | **PostgreSQL** |
 | `tests/integration/automation-api-routes.test.ts` | 8 | **PostgreSQL + real route handlers** |
+| `tests/unit/automation-event-emission.test.ts` | 9 | unit (fail-safe emission) |
+| `tests/integration/enquiry-emits-automation-event.test.ts` | 4 | **PostgreSQL, real enquiry service** |
 
 ### 7.2 Full unit suite after the programme
 
 ```
-Test Files  2 failed | 286 passed (288)
-     Tests  2 failed | 3418 passed (3420)
+Test Files  2 failed | 289 passed (291)
+     Tests  2 failed | 3453 passed (3455)
 ```
 
 Both failures are **pre-existing** and are expired-fixture date failures, recorded in the
@@ -274,6 +276,9 @@ Writing tests found real bugs, which is the point of writing them:
 | 5 | A policy-denied agent tool was not audited | `agentRuntime.ts` |
 | 6 | Faint studio text was 3.8:1 — below WCAG AA | `designTokens.ts` |
 | 7 | The upstream variant count was stated as 41; the source says **42** | inventory + tests |
+| 8 | The enquiry path never emitted an event, so no real business activity could trigger automation | `enquiries.ts` → `emit.ts` |
+| 9 | The new version-history panel called `toLocaleString` in a client component, which renders a different string on the server than after hydration | `StudioVersionHistory.tsx` → `lib/dateFormat` |
+| 10 | The studio stylesheet hard-coded colour literals below the workspace notice rules, breaking the repo's token-audit boundary | `app/globals.css` (studio block moved above, washes tokenised) |
 
 ---
 
@@ -283,7 +288,7 @@ Writing tests found real bugs, which is the point of writing them:
 | --- | --- | --- |
 | **A — Source / licence** | **PASS** | Pinned SHAs and licences in §1. Zero n8n/Mastra/LangGraph code or dependency, verified by grep. OpenPage MIT retained verbatim; attribution updated with the capability audit. n8n SUL and Mastra `ee/` constraints documented as the reason for native implementation. |
 | **B — Architecture** | **PASS** | `docs/integration/ARCHITECTURE.md` — the authority hierarchy (surfaces → shared contracts → three runtimes → authoritative engine → PostgreSQL), the two canonical data flows, the tenant check chain, and a "deliberately not here" table. Shared contracts in `lib/integration/` are consumed by all three workstreams. |
-| **C — Functional** | **PARTIAL** | Automation engine: create → validate → enable → run → inspect → archive works end to end against PostgreSQL through the real API. Front Desk graph: checkpoint/resume/interrupt proven. Studio: 19/19 blocks, 42/42 variants, 12/15 editor capabilities. **Gaps:** SCHEDULE trigger has no deployed worker; the orchestrated turn is not yet the default path in `app/api/ai/chat/route.ts`. |
+| **C — Functional** | **PARTIAL** | Automation engine: create → validate → enable → run → inspect → archive works end to end against PostgreSQL through the real API. **A real enquiry now emits a real event** (`createEnquiry` → `integrationEventRecord`), idempotently, without being able to lose the enquiry. Front Desk graph: checkpoint/resume/interrupt proven. Studio: 19/19 blocks, 42/42 variants, 12/15 editor capabilities. **Remaining gaps:** SCHEDULE trigger has no deployed worker; the orchestrated turn is not yet the default path in `app/api/ai/chat/route.ts`. |
 | **D — Security** | **PASS with stated scope** | Table in §5. Tenant isolation, vault, HIGH_RISK refusal, injection routing and price grounding all tested. **No penetration test or load test was performed** — see §9. |
 | **E — Reliability** | **PARTIAL** | §6 properties all proven. Not proven: sustained concurrent drain, provider outage mid-run, multi-instance clock skew. |
 | **F — Product acceptance** | **PARTIAL** | Studio identity pinned by test ("JATA AFTERCALL — WEBSITE STUDIO", engine brand excluded from product name, attribution retained). KES 499 Starter plan untouched (`lib/frontdeskTiers.ts`, `lib/ai-entitlement.ts` unchanged). **Gaps:** no owner-facing UI page for workflow authoring yet (API only); no human walkthrough of the new studio panels. |
@@ -302,10 +307,12 @@ Listed plainly so it cannot be mistaken for completed work:
    A business owner cannot yet build a workflow in the browser.
 2. **Scheduled trigger worker.** `drainTenantSchedules` exists and is unit-tested, but no cron
    entry or worker process calls it. SCHEDULE triggers do not fire on their own.
-3. **Event wiring into existing business actions.** The producers exist
-   (`enquiryCreated`, `orderCreated`, …) but the existing enquiry/order/booking code paths do
-   not yet call them, so a real enquiry does not currently emit an event. This is the single
-   most important remaining integration task.
+3. **Event wiring — enquiries only so far.** `createEnquiry` now emits
+   `enquiry.created` (proven by `enquiry-emits-automation-event.test.ts`). The **order**,
+   **booking**, **publication** and **payment** paths are not wired yet, so those events are
+   still produced only by the producer API and not by real business activity. The bridge
+   helpers for orders and bookings exist in `lib/automation/enquiryEvents.ts`; each needs the
+   same three-line call at its commit point and a matching integration test.
 4. **Front Desk orchestrated turn is not default.** `handleAIFrontDeskTurnWithGraph` exists and
    is tested, but `app/api/ai/chat/route.ts` still calls `handleAIFrontDeskTurn` directly.
    Switching the default is a product decision with a rollback lever (`graphEnabled: false`).
@@ -350,6 +357,7 @@ programme.md` deliberately does not authorise production use.
 | Baseline logs | `docs/evidence/programme-integration-2026-12-07/logs/{vitest-baseline,typecheck-baseline}.log` |
 | Migration | `prisma/migrations/20261207000000_integration_programme/migration.sql` |
 | Shared contracts | `lib/integration/` |
+| Event emission bridge | `lib/automation/emit.ts`, `lib/automation/enquiryEvents.ts` |
 | Automation engine | `lib/automation/`, `app/api/automation/` |
 | Front Desk graph + agents | `lib/frontdesk-graph/`, `lib/frontdesk-agents/` |
 | Studio capability modules | `lib/studio/`, `components/studio/openpage/` |
@@ -367,9 +375,10 @@ integration work — wiring producers into existing business actions, a schedule
 UI — not polish. Merging now would land three well-tested libraries that no customer path
 calls.
 
-Recommended next steps, in order: (1) emit platform events from the existing enquiry/order/
-booking paths, (2) deploy the schedule worker, (3) build the workflow authoring UI, (4) switch
-the chat route onto the orchestrated turn behind a flag, then re-run A–G.
+Recommended next steps, in order: (1) wire the order/booking/publication/payment paths to
+the same emission bridge the enquiry path now uses, (2) deploy the schedule worker, (3) build
+the workflow authoring UI, (4) switch the chat route onto the orchestrated turn behind a flag,
+then re-run A–G.
 
 ---
 

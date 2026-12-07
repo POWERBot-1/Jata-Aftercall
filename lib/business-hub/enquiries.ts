@@ -20,6 +20,7 @@ import {
   recordHubActivity,
   validateContact,
 } from "./shared";
+import { emitEnquiryCreated } from "@/lib/automation/enquiryEvents";
 
 export const ENQUIRY_STATUSES = ["NEW", "REVIEWING", "CONTACTED", "CLOSED", "DECLINED"] as const;
 export type EnquiryStatus = (typeof ENQUIRY_STATUSES)[number];
@@ -125,6 +126,10 @@ export async function createEnquiry(params: {
     toStatus: "NEW",
     note: params.input.subject ? `${params.input.subject}: ${params.input.message}` : params.input.message,
   });
+
+  // The enquiry is committed. Emitting the automation event is a consequence of that fact and
+  // must never be able to undo it, so it cannot throw and its result is not branched on here.
+  await emitEnquiryCreated({ businessId: params.businessId, enquiryId: record.id });
 
   return { idempotent: false, record };
 }
