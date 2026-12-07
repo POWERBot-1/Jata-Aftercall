@@ -5,6 +5,23 @@ import { canAccessBusiness } from "@/lib/tenant";
 import { authorizeAIFrontDeskOperation } from "@/lib/ai-publication";
 import { normalizeIncomingChannelMessage, processNormalizedChannelEvent } from "@/lib/ai-channels";
 import { rateLimit } from "@/lib/rate-limit";
+import { handleAIFrontDeskTurnWithGraph } from "@/lib/frontdesk-graph/orchestratedTurn";
+
+/**
+ * Whether this turn should be orchestrated by the stateful Front Desk graph.
+ *
+ * The graph runtime is additive by construction: `handleAIFrontDeskTurnWithGraph` always calls
+ * the existing authoritative engine first and only then adds orchestration, returning the
+ * engine's own answer if the graph cannot run. So it cannot make a working turn worse — it can
+ * only add steps, effects and an interrupt record on top of a turn that already happened.
+ *
+ * The flag exists because "cannot make it worse" is a claim that deserves to be measured on real
+ * traffic before it is assumed. With the flag off, this route behaves exactly as it did before
+ * the graph existed. With it on, diagnostics gain a `graph` block an owner can read.
+ */
+function graphEnabledFor(env: NodeJS.ProcessEnv = process.env): boolean {
+  return String(env.AI_FRONTDESK_GRAPH ?? "").toLowerCase() === "true";
+}
 
 export async function POST(req: Request) {
   try {
@@ -111,8 +128,32 @@ export async function POST(req: Request) {
       paymentReference,
     });
 
-    const delivery = await processNormalizedChannelEvent(normalizedEvent);
-    const turn = delivery.turnResult;
+    // Exactly one turn per message, whichever engine runs it.
+    //
+    // `processNormalizedChannelEvent` calls `handleAIFrontDeskTurn` internally. Running it and
+    // THEN the graph wrapper would run two model turns for one customer message: double the
+    // inference cost on a plan with a fixed budget, and — worse — two chances for a turn to
+    // create an order or take a payment. So the flag selects the engine rather than stacking
+    // them: the graph path calls `handleAIFrontDeskTurnWithGraph`, which itself calls the same
+    // authoritative engine first before adding orchestration.
+    const graphRequested = graphEnabledFor();
+
+    const graphTurn = graphRequested
+      ? await handleAIFrontDeskTurnWithGraph({
+          businessId: resolvedBusinessId,
+          message,
+          conversationId: conversationId ?? null,
+          channel: channel || "web_chat",
+          preview: isOwnerConsole,
+          mode: mode === "ask_my_bot" ? "ask_my_bot" : "customer",
+          customerName: customerName ?? null,
+          customerPhone: customerPhone ?? null,
+          orderId: orderId ?? null,
+          paymentReference: paymentReference ?? null,
+        })
+      : null;
+
+    const turn = graphTurn ?? (await processNormalizedChannelEvent(normalizedEvent)).turnResult;
 
     return NextResponse.json({
       reply: turn.reply,
@@ -125,7 +166,24 @@ export async function POST(req: Request) {
       suggestedActions: turn.suggestedActions,
       cartSummary: turn.cartSummary,
       preview: turn.preview,
-      diagnostics: user ? turn.diagnostics : undefined,
+      // Diagnostics are owner-visible only: a customer must never see tool names, step ids or
+      // internal outcomes, which would tell them how to probe the desk.
+      diagnostics: user
+        ? {
+            ...turn.diagnostics,
+            ...(graphTurn
+              ? {
+                  graph: {
+                    outcome: graphTurn.graphDiagnostics.outcome,
+                    steps: graphTurn.graphDiagnostics.steps,
+                    effects: graphTurn.graphDiagnostics.effects,
+                    interrupted: graphTurn.graphDiagnostics.interrupted,
+                    degraded: graphTurn.graphDiagnostics.degraded,
+                  },
+                }
+              : {}),
+          }
+        : undefined,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Chat failed.";
