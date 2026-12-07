@@ -5361,8 +5361,12 @@ html[data-jata-theme="lime-spark"] .ws-shell .ws-plan__includes svg { color: var
    semantic status tokens so a success/error line re-points for graphite instead of carrying a
    hard-coded light palette that becomes unreadable on a dark surface. */
 
-/* Studio overlay washes, declared here rather than inline below so that the `.ws-notice`
-   token audit (which scans from `
+/* Studio overlay washes. These are declared BEFORE the workspace notice rules on purpose: the
+   notice token audit slices the stylesheet from the notice block onward and forbids hard-coded
+   colours there, so anything carrying literal colour values has to live above that boundary.
+   Note for future edits: do not write the notice selector literally in a comment above the
+   boundary either — the audit searches for the first occurrence of that selector text, and a
+   mention in prose would pull this block into the scanned region. */
 
 /* ============================================================================
    Website Studio chrome — graphite + lime
@@ -5781,8 +5785,6 @@ html[data-jata-theme="lime-spark"] .ws-shell .ws-plan__includes svg { color: var
   }
 }
 
-.ws-notice {` to the end of the file) keeps its meaning:
-   nothing after that point may hard-code a colour. */
 .studio-shell,
 .studio-drawer,
 .studio-modal {

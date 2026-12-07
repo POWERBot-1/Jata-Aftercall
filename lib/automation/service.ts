@@ -33,6 +33,24 @@ function fail(status: number, error: string, code?: string): ServiceResult<never
 }
 
 /** Map the platform's business roles onto integration actor roles. */
+/**
+ * Turn validation issues into a sentence an owner can act on.
+ *
+ * `validation.errors` is an array of `{ code, message, nodeId }`. Joining it directly produced
+ * "[object Object]" in the message the editor shows verbatim, which told an owner nothing at the
+ * exact moment they needed to know which step was wrong. The node id is included when present so
+ * the message can be matched to a numbered step.
+ */
+function describeValidationIssues(issues: Array<{ message?: unknown; nodeId?: string }>): string {
+  return issues
+    .slice(0, 3)
+    .map((issue) => {
+      const message = typeof issue.message === "string" && issue.message.trim() ? issue.message.trim() : "This step is not valid.";
+      return issue.nodeId ? `${message} (step ${issue.nodeId})` : message;
+    })
+    .join("; ");
+}
+
 export function toIntegrationRole(role: string): JataActorRole {
   switch (role) {
     case "OWNER":
@@ -99,6 +117,65 @@ export async function scopeForSession(params: {
     return fail(403, decision.error.message, decision.error.code);
   }
   return { ok: true, data: { scope, role, correlationId } };
+}
+
+/**
+ * Keep the trigger table in step with the workflow definition.
+ *
+ * The dispatcher finds work by querying `AutomationWorkflowTrigger`, not by reading every
+ * definition, so a trigger row must exist for an event to reach a workflow. Nothing created
+ * them: an owner could build, enable and save a perfectly valid event-triggered workflow, and it
+ * would never fire, because the dispatcher had no row to find. The engine looked healthy — the
+ * list showed "Running", a manual run succeeded — and only the one behaviour that matters was
+ * broken.
+ *
+ * Triggers are derived state: the definition is the truth, and this rebuilds the derived rows to
+ * match it. That is deliberately not "create once": editing a workflow from `enquiry.created` to
+ * `order.created` must move the trigger, or the old event would keep starting it.
+ *
+ * Manual triggers get no row, because nothing schedules them; the manual run endpoint calls the
+ * engine directly.
+ */
+async function syncTriggers(params: {
+  businessId: string;
+  workflowId: string;
+  definition: WorkflowDefinition;
+  enabled: boolean;
+}): Promise<void> {
+  const triggers = params.definition.nodes.filter((node) => node.kind.startsWith("trigger."));
+
+  await prisma.automationWorkflowTrigger.deleteMany({
+    where: { businessId: params.businessId, workflowId: params.workflowId },
+  });
+
+  for (const trigger of triggers) {
+    if (trigger.kind === "trigger.event") {
+      const eventType = typeof trigger.parameters.eventType === "string" ? trigger.parameters.eventType : "";
+      if (!eventType) continue;
+      await prisma.automationWorkflowTrigger.create({
+        data: {
+          businessId: params.businessId,
+          workflowId: params.workflowId,
+          kind: "EVENT",
+          eventType,
+          isEnabled: params.enabled,
+        },
+      });
+    } else if (trigger.kind === "trigger.schedule") {
+      const intervalMinutes = Number(trigger.parameters.intervalMinutes);
+      if (!Number.isInteger(intervalMinutes) || intervalMinutes < 5) continue;
+      await prisma.automationWorkflowTrigger.create({
+        data: {
+          businessId: params.businessId,
+          workflowId: params.workflowId,
+          kind: "SCHEDULE",
+          intervalMinutes,
+          isEnabled: params.enabled,
+        },
+      });
+    }
+    // trigger.manual needs no row: the run endpoint executes it directly.
+  }
 }
 
 export async function listWorkflows(scope: TenantScope) {
@@ -172,7 +249,7 @@ export async function createWorkflow(params: {
   if (name.length < 3 || name.length > 120) return fail(400, "A workflow name must be 3–120 characters.");
   const validation = validateWorkflowDefinition(params.definition);
   if (validation.ok === false) {
-    return fail(400, `The workflow is not valid: ${validation.errors.slice(0, 3).join("; ")}`, "VALIDATION_FAILED");
+    return fail(400, `The workflow is not valid: ${describeValidationIssues(validation.errors)}`, "VALIDATION_FAILED");
   }
   const existing = await prisma.automationWorkflow.findFirst({
     where: { businessId: params.scope.tenantId, name },
@@ -193,6 +270,14 @@ export async function createWorkflow(params: {
       createdById: params.scope.actorId ?? null,
     },
   });
+  // Derived trigger rows, written from the definition that was just validated.
+  await syncTriggers({
+    businessId: params.scope.tenantId,
+    workflowId: created.id,
+    definition: params.definition as WorkflowDefinition,
+    enabled: Boolean(params.enabled),
+  });
+
   platformAudit.record({
     source: "automation_engine",
     action: "workflow.created",
@@ -234,7 +319,7 @@ export async function updateWorkflow(params: {
   if (params.patch.definition !== undefined) {
     const validation = validateWorkflowDefinition(params.patch.definition);
     if (validation.ok === false) {
-      return fail(400, `The workflow is not valid: ${validation.errors.slice(0, 3).join("; ")}`, "VALIDATION_FAILED");
+      return fail(400, `The workflow is not valid: ${describeValidationIssues(validation.errors)}`, "VALIDATION_FAILED");
     }
     data.definitionJson = JSON.stringify(params.patch.definition);
     data.validationJson = JSON.stringify(validation);
@@ -260,6 +345,18 @@ export async function updateWorkflow(params: {
   }
 
   const updated = await prisma.automationWorkflow.update({ where: { id: params.workflowId }, data });
+
+  if (params.patch.definition !== undefined || params.patch.enabled !== undefined) {
+    // Re-derive from the definition now stored, so editing the trigger type moves it and
+    // disabling a workflow stops its trigger from being eligible.
+    const stored = JSON.parse(updated.definitionJson) as WorkflowDefinition;
+    await syncTriggers({
+      businessId: params.scope.tenantId,
+      workflowId: params.workflowId,
+      definition: stored,
+      enabled: updated.isEnabled,
+    });
+  }
   platformAudit.record({
     source: "automation_engine",
     action: "workflow.updated",
@@ -302,6 +399,14 @@ export async function deleteWorkflow(params: { scope: TenantScope; correlationId
   await prisma.automationWorkflow.update({
     where: { id: params.workflowId },
     data: { isEnabled: false, status: "ARCHIVED" },
+  });
+  // Archiving keeps the row, so the trigger rows must be switched off explicitly. The dispatcher
+  // also filters on workflow status, so this is belt and braces — but a trigger left enabled on
+  // an archived workflow is the kind of stale state that makes a later "why did nothing run?"
+  // investigation point at the wrong row.
+  await prisma.automationWorkflowTrigger.updateMany({
+    where: { businessId: params.scope.tenantId, workflowId: params.workflowId },
+    data: { isEnabled: false },
   });
   platformAudit.record({
     source: "automation_engine",
@@ -475,6 +580,15 @@ export async function createFromTemplate(params: {
       createdById: params.scope.actorId ?? null,
     },
   });
+  // A template starts disabled, so its trigger rows exist but are not eligible yet. Without
+  // this, enabling the template later would flip a flag that no dispatcher query consults.
+  await syncTriggers({
+    businessId: params.scope.tenantId,
+    workflowId: created.id,
+    definition,
+    enabled: false,
+  });
+
   return {
     ok: true as const,
     data: { workflow: { ...created, definitionJson: undefined }, requiresEnable: true },

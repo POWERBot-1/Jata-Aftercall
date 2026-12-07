@@ -293,3 +293,111 @@
   .erp-steps { grid-template-columns: 1fr; }
   .erp-steps .erp-card { padding: 12px; }
 }
+
+/* ---------------------------------------------------------------------------
+   Automation workflow editor.
+   Numbered step list rather than a wire canvas — see components/automation/
+   WorkflowEditor.tsx for why. Everything here is tokenised, so the editor
+   inherits the ERP chrome and the owner's light/dark preference without a
+   second palette to keep in sync.
+   --------------------------------------------------------------------------- */
+
+.wf-editor { display: grid; gap: 16px; }
+.wf-editor-head { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+.wf-field { display: grid; gap: 4px; font-size: 0.82rem; }
+.wf-field > span { font-weight: 700; color: var(--erp-ink); }
+.wf-field > small { color: var(--erp-muted); font-size: 0.74rem; }
+.wf-field input,
+.wf-field select,
+.wf-field textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--erp-radius);
+  border: 1px solid var(--erp-line);
+  background: var(--erp-surface);
+  color: var(--erp-ink);
+  font: inherit;
+  font-size: 0.86rem;
+}
+.wf-field textarea { resize: vertical; font-family: var(--jata-font-mono, ui-monospace, monospace); font-size: 0.8rem; }
+.wf-field input:focus-visible,
+.wf-field select:focus-visible,
+.wf-field textarea:focus-visible { outline: 2px solid var(--erp-accent); outline-offset: 1px; }
+
+.wf-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.wf-step {
+  border: 1px solid var(--erp-line);
+  border-radius: var(--erp-radius);
+  background: var(--erp-surface);
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+}
+.wf-step-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wf-step-index {
+  flex: 0 0 auto;
+  width: 24px; height: 24px;
+  border-radius: 999px;
+  display: grid; place-items: center;
+  font-size: 0.72rem; font-weight: 850;
+  background: var(--erp-accent);
+  color: var(--erp-espresso);
+}
+.wf-step-head strong { font-size: 0.9rem; }
+.wf-step-desc { margin: 0; font-size: 0.78rem; color: var(--erp-muted); }
+.wf-step-bad { color: var(--erp-danger); }
+.wf-step-actions { margin-left: auto; display: flex; gap: 4px; }
+.wf-step-actions button {
+  width: 28px; height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--erp-line);
+  background: var(--erp-surface-2);
+  color: var(--erp-ink);
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+.wf-step-actions button:disabled { opacity: 0.4; cursor: not-allowed; }
+.wf-badge {
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.wf-badge-impact {
+  background: color-mix(in srgb, var(--erp-warn) 16%, var(--erp-surface));
+  border: 1px solid color-mix(in srgb, var(--erp-warn) 42%, var(--erp-line));
+  color: color-mix(in srgb, var(--erp-warn) 72%, var(--erp-ink));
+}
+
+.wf-add { display: flex; gap: 8px; align-items: center; }
+.wf-add select { flex: 1 1 auto; padding: 8px 10px; border-radius: var(--erp-radius); border: 1px solid var(--erp-line); background: var(--erp-surface); color: var(--erp-ink); font: inherit; font-size: 0.84rem; }
+.wf-add button, .wf-save button {
+  padding: 8px 14px;
+  border-radius: var(--erp-radius);
+  border: 1px solid var(--erp-line);
+  background: var(--erp-surface-2);
+  color: var(--erp-ink);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wf-add button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.wf-save { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding-top: 4px; }
+.wf-primary { background: var(--erp-accent) !important; border-color: var(--erp-accent) !important; color: var(--erp-espresso) !important; }
+.wf-toggle { display: flex; align-items: center; gap: 7px; font-size: 0.84rem; font-weight: 650; }
+.wf-toggle input { width: 16px; height: 16px; accent-color: var(--erp-accent); }
+
+.wf-msg { padding: 10px 12px; border-radius: var(--erp-radius); font-size: 0.84rem; border: 1px solid transparent; }
+.wf-msg-good { background: color-mix(in srgb, var(--erp-good) 12%, var(--erp-surface)); border-color: color-mix(in srgb, var(--erp-good) 38%, var(--erp-line)); color: color-mix(in srgb, var(--erp-good) 70%, var(--erp-ink)); }
+.wf-msg-bad { background: color-mix(in srgb, var(--erp-danger) 10%, var(--erp-surface)); border-color: color-mix(in srgb, var(--erp-danger) 38%, var(--erp-line)); color: color-mix(in srgb, var(--erp-danger) 70%, var(--erp-ink)); }
+.wf-foot { margin: 0; font-size: 0.78rem; color: var(--erp-muted); max-width: 62ch; }
+
+@media (max-width: 720px) {
+  .wf-editor-head { grid-template-columns: 1fr; }
+  .wf-add { flex-direction: column; align-items: stretch; }
+  .wf-save { flex-direction: column; align-items: stretch; }
+  .wf-step-actions button { width: 34px; height: 34px; }
+}

@@ -1,0 +1,2108 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/home/user/Jata-Aftercall[39m
+
+ [31m❯[39m tests/unit/autopilot-phase1-hardening.test.ts [2m([22m[2m6 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 46[2mms[22m[39m
+     [32m✓[39m Priority 1: validates PostgreSQL migration SQL identifier lengths (<63 bytes), constraint guards, DMMF parity & P2002 recovery[32m 11[2mms[22m[39m
+[31m     [31m×[31m Priority 2: blocks actionType/payload confusion, foreign unansweredQuestionId, malformed quiet hours, and STAFF/VIEWER route mutations[39m[32m 14[2mms[22m[39m
+     [32m✓[39m Priority 3 & 9: repairs legacy PAID Autopilot payments even when AFTERCALL Subscription exists, replays webhooks idempotently, and scopes refunds to matching paymentId[32m 7[2mms[22m[39m
+     [32m✓[39m Priority 4: enforces proposal expiry, CAS under concurrent double-approve & double-rollback, and controlled retry from FAILED[32m 3[2mms[22m[39m
+     [32m✓[39m Priority 5, 6, 7 & 8: re-verifies STOP opt-out & quiet hours right before dispatch, serializes concurrent spend caps, honors pause/kill-switch on ingest & LLM, and requires providerMessageId for DELIVERED[32m 9[2mms[22m[39m
+     [32m✓[39m Priority 10: verifies Command Center UI accessibility labels, ARIA toggle/alert attributes, 44px touch targets & workspace compliance[32m 1[2mms[22m[39m
+ [31m❯[39m tests/unit/autopilot-execution-rollback-isolation.test.ts [2m([22m[2m4 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 46[2mms[22m[39m
+     [32m✓[39m grounds diagnosis strictly in recorded tenant rows without counting unpaid orders as revenue[32m 16[2mms[22m[39m
+[31m     [31m×[31m executes and rolls back CREATE_OR_UPDATE_OFFER and RESOLVE_UNANSWERED_FAQ idempotently with full audit trail[39m[32m 11[2mms[22m[39m
+     [32m✓[39m enforces consent before QUEUE_CONSENTED_FOLLOWUP and refuses dishonest rollback if external message already DELIVERED[32m 8[2mms[22m[39m
+     [32m✓[39m enforces strict cross-tenant isolation and authentication across API routes and Command Center[32m 9[2mms[22m[39m
+ [32m✓[39m tests/unit/mjengo-ledger-sql-postgres.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 15799[2mms[22m[39m
+     [33m[2m✓[22m[39m accepts the production write order: DRAFT → lines → POSTED [33m 2420[2mms[22m[39m
+     [33m[2m✓[22m[39m refuses to insert a line into a POSTED journal [33m 1510[2mms[22m[39m
+     [33m[2m✓[22m[39m refuses to UPDATE or DELETE a line of a POSTED journal [33m 1459[2mms[22m[39m
+     [33m[2m✓[22m[39m allows DRAFT lines to be edited, then seals them [33m 1489[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps a POSTED header immutable but allows the reversal marker [33m 1529[2mms[22m[39m
+     [33m[2m✓[22m[39m refuses to delete a POSTED journal or a DRAFT journal that still has lines [33m 1446[2mms[22m[39m
+     [33m[2m✓[22m[39m rolls the whole transaction back when a line write is refused [33m 1481[2mms[22m[39m
+     [33m[2m✓[22m[39m flags empty and unbalanced posted journals and stays quiet for balanced ones [33m 1506[2mms[22m[39m
+     [33m[2m✓[22m[39m applies the MJENGO_OS plan migration twice without duplicating or rewriting other plans [33m 1516[2mms[22m[39m
+     [33m[2m✓[22m[39m does not let a later MJENGO_OS upsert touch another plan row [33m 1435[2mms[22m[39m
+ [32m✓[39m tests/unit/qr-encoder.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 2185[2mms[22m[39m
+     [33m[2m✓[22m[39m is module-for-module identical to the reference encoder at every error-correction level [33m 387[2mms[22m[39m
+     [33m[2m✓[22m[39m picks the same mask as the reference encoder [33m 351[2mms[22m[39m
+     [33m[2m✓[22m[39m decodes to the same payload as the reference encoder's auto-segmented symbol [33m 546[2mms[22m[39m
+     [33m[2m✓[22m[39m chooses the same version as the reference encoder [33m 346[2mms[22m[39m
+     [33m[2m✓[22m[39m decodes back to the exact payload from the rendered raster [33m 462[2mms[22m[39m
+ [32m✓[39m tests/unit/voice-media-server.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 1966[2mms[22m[39m
+     [33m[2m✓[22m[39m queues a second utterance while the first is in flight — turns never overlap [33m 1226[2mms[22m[39m
+[90mstderr[2m | tests/unit/published-product-design-system.test.ts[2m > [22m[2mevery published product carries the design system[2m > [22m[2mkeeps a legacy inline hero image readable in a published customer render
+[22m[39mWarning: React does not recognize the `fetchPriority` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `fetchpriority` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at img
+    at div
+    at section
+    at main
+    at CartProvider (/home/user/Jata-Aftercall/components/storefront/CartProvider.tsx:26:3)
+    at div
+    at StorefrontShell (/home/user/Jata-Aftercall/components/storefront/StorefrontShell.tsx:27:3)
+    at ExperienceSite (/home/user/Jata-Aftercall/components/storefront/ExperienceSite.tsx:18:33)
+
+ [32m✓[39m tests/unit/published-product-design-system.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 1492[2mms[22m[39m
+     [33m[2m✓[22m[39m renders the contract root class and the foundation tokens for every category × theme [33m 1476[2mms[22m[39m
+ [32m✓[39m tests/unit/studio-ai-safety.test.ts [2m([22m[2m27 tests[22m[2m)[22m[33m 1255[2mms[22m[39m
+     [33m[2m✓[22m[39m turns a hung provider into a timeout sentence an owner understands [33m 1002[2mms[22m[39m
+ [32m✓[39m tests/unit/ai-front-desk-filler-regression.test.ts [2m([22m[2m21 tests[22m[2m)[22m[33m 745[2mms[22m[39m
+ [32m✓[39m tests/unit/classic-sticky-actionbar-gutter.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 613[2mms[22m[39m
+ [32m✓[39m tests/unit/prisma-engine-retry.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 473[2mms[22m[39m
+ [32m✓[39m tests/unit/public-loyalty-rewards-visibility.test.tsx [2m([22m[2m14 tests[22m[2m)[22m[33m 321[2mms[22m[39m
+ [32m✓[39m tests/unit/seeded-account-audit.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 281[2mms[22m[39m
+ [32m✓[39m tests/unit/autopilot-phase3-remediation.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 259[2mms[22m[39m
+ [32m✓[39m tests/unit/public-points-entry.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[32m 236[2mms[22m[39m
+[90mstderr[2m | tests/unit/demo-showcase-band.test.ts[2m > [22m[2mthe band on a public demo page[2m > [22m[2mrenders the fictional story, active sample services and existing on-page actions
+[22m[39mWarning: React does not recognize the `fetchPriority` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `fetchpriority` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at img
+    at picture
+    at div
+    at section
+    at DemoShowcaseBand (/home/user/Jata-Aftercall/components/storefront/DemoShowcaseBand.tsx:9:5)
+
+ [32m✓[39m tests/unit/demo-showcase-band.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 230[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-financial-timezone.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 186[2mms[22m[39m
+[90mstderr[2m | tests/unit/demo-data-restore.test.ts[2m > [22m[2mpublic demo pages after restore[2m > [22m[2mare empty before the restore (the production defect)
+[22m[39mWarning: React does not recognize the `fetchPriority` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `fetchpriority` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at img
+    at picture
+    at div
+    at section
+    at StoreHero (/home/user/Jata-Aftercall/components/storefront/public/StoreHero.tsx:11:3)
+    at main
+    at div
+    at BusinessPage (/home/user/Jata-Aftercall/components/BusinessPage.tsx:56:3)
+
+ [32m✓[39m tests/unit/demo-data-restore.test.ts [2m([22m[2m22 tests[22m[2m)[22m[32m 181[2mms[22m[39m
+ [32m✓[39m tests/unit/ai-business-front-desk-behavior.test.ts [2m([22m[2m45 tests[22m[2m)[22m[32m 161[2mms[22m[39m
+[90mstderr[2m | tests/unit/experience-art-direction.test.ts[2m > [22m[2mregistered compositional library[2m > [22m[2mcinematic has a valid explicit v2 composition and SSR renderer without commercial rewrites
+[22m[39mWarning: React does not recognize the `fetchPriority` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `fetchpriority` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at img
+    at div
+    at section
+    at main
+    at CartProvider (/home/user/Jata-Aftercall/components/storefront/CartProvider.tsx:26:3)
+    at div
+    at StorefrontShell (/home/user/Jata-Aftercall/components/storefront/StorefrontShell.tsx:27:3)
+    at ExperienceSite (/home/user/Jata-Aftercall/components/storefront/ExperienceSite.tsx:18:33)
+
+ [32m✓[39m tests/unit/experience-art-direction.test.ts [2m([22m[2m34 tests[22m[2m)[22m[32m 164[2mms[22m[39m
+ [32m✓[39m tests/unit/ai-front-desk-nullable-category.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 196[2mms[22m[39m
+ [32m✓[39m tests/unit/ai-front-desk-journey.test.ts [2m([22m[2m31 tests[22m[2m)[22m[32m 136[2mms[22m[39m
+[90mstderr[2m | tests/unit/storefront-motion-inheritance.test.ts[2m > [22m[2mstorefront motion integration contract (SSR, not browser evidence)[2m > [22m[2mcinematic retains its generated branding and exactly one shared controller
+[22m[39mWarning: React does not recognize the `fetchPriority` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `fetchpriority` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at img
+    at div
+    at section
+    at main
+    at CartProvider (/home/user/Jata-Aftercall/components/storefront/CartProvider.tsx:26:3)
+    at div
+    at StorefrontShell (/home/user/Jata-Aftercall/components/storefront/StorefrontShell.tsx:27:3)
+    at ExperienceSite (/home/user/Jata-Aftercall/components/storefront/ExperienceSite.tsx:18:33)
+
+ [32m✓[39m tests/unit/storefront-motion-inheritance.test.ts [2m([22m[2m21 tests[22m[2m)[22m[32m 140[2mms[22m[39m
+[90mstderr[2m | tests/unit/customer-interface-completeness.test.ts[2m > [22m[2mhomepage: the four AI Front Desk tiers live in the pricing experience[2m > [22m[2mrenders the complete family with honest availability (empty PlanConfig state)
+[22m[39mWarning: React does not recognize the `fetchPriority` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `fetchpriority` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at img
+    at picture
+    at div
+    at section
+    at Hero
+    at main
+    at div
+
+ [32m✓[39m tests/unit/customer-interface-completeness.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 130[2mms[22m[39m
+ [32m✓[39m tests/unit/hydration-render-parity.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 112[2mms[22m[39m
+[90mstderr[2m | tests/unit/public-storefront-system.test.tsx[2m > [22m[2mIMAGE IS EVERYTHING (§4)[2m > [22m[2mshows the business's own photography when the business supplied it
+[22m[39mWarning: React does not recognize the `fetchPriority` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `fetchpriority` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at img
+    at div
+    at section
+    at StoreHero (/home/user/Jata-Aftercall/components/storefront/public/StoreHero.tsx:11:3)
+    at main
+    at div
+    at BusinessPage (/home/user/Jata-Aftercall/components/BusinessPage.tsx:56:3)
+
+ [32m✓[39m tests/unit/public-storefront-system.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[32m 120[2mms[22m[39m
+ [32m✓[39m tests/unit/paystack.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 112[2mms[22m[39m
+[90mstderr[2m | tests/unit/bos-pro-catalogue.test.ts[2m > [22m[2mhomepage: the seven offers in the exact mobile-first order[2m > [22m[2mrenders exactly seven cards in the required order, one grid, no extra sections
+[22m[39mWarning: React does not recognize the `fetchPriority` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `fetchpriority` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at img
+    at picture
+    at div
+    at section
+    at Hero
+    at main
+    at div
+
+ [32m✓[39m tests/unit/bos-pro-catalogue.test.ts [2m([22m[2m23 tests[22m[2m)[22m[32m 108[2mms[22m[39m
+ [32m✓[39m tests/unit/opening-hours.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 107[2mms[22m[39m
+ [32m✓[39m tests/unit/voice-audio-vad.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 114[2mms[22m[39m
+[90mstderr[2m | tests/unit/homepage-autopilot.test.ts[2m > [22m[2mthe homepage renders the standard JATA Autopilot package in the shared pricing grid[2m > [22m[2mputs JATA Autopilot seventh (last) in the one grid under the 2026-10-29 owner order
+[22m[39mWarning: React does not recognize the `fetchPriority` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `fetchpriority` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at img
+    at picture
+    at div
+    at section
+    at Hero
+    at main
+    at div
+
+ [32m✓[39m tests/unit/homepage-autopilot.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 103[2mms[22m[39m
+[90mstderr[2m | tests/unit/homepage-business-pos.test.ts[2m > [22m[2mthe homepage renders the Business POS in the shared pricing grid (2026-10-25)[2m > [22m[2mkeeps the POS fifth in the one grid under the 2026-10-29 owner order
+[22m[39mWarning: React does not recognize the `fetchPriority` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `fetchpriority` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at img
+    at picture
+    at div
+    at section
+    at Hero
+    at main
+    at div
+
+ [32m✓[39m tests/unit/homepage-business-pos.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 115[2mms[22m[39m
+ [32m✓[39m tests/unit/release-acceptance-runner.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 81[2mms[22m[39m
+ [32m✓[39m tests/unit/design-system.test.ts [2m([22m[2m21 tests[22m[2m)[22m[32m 96[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-engine.test.ts [2m([22m[2m45 tests[22m[2m)[22m[32m 87[2mms[22m[39m
+[90mstderr[2m | tests/unit/subscription-catalogue.test.ts[2m > [22m[2msubscription page: the complete catalogue[2m > [22m[2mshows all seven offers exactly once each, in the marketing order, with prices and periods
+[22m[39mWarning: React does not recognize the `fetchPriority` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `fetchpriority` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at img
+    at picture
+    at WorkspacePhotoImage (/home/user/Jata-Aftercall/components/workspace/WorkspaceUI.tsx:17:3)
+    at div
+    at section
+    at WorkspaceHero (/home/user/Jata-Aftercall/components/workspace/WorkspaceUI.tsx:60:3)
+    at div
+
+ [32m✓[39m tests/unit/subscription-catalogue.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 79[2mms[22m[39m
+ [32m✓[39m tests/unit/hydration-determinism.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 78[2mms[22m[39m
+ [32m✓[39m tests/unit/booking-time-display.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 77[2mms[22m[39m
+ [32m✓[39m tests/unit/business-page-ai-link.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 76[2mms[22m[39m
+ [32m✓[39m tests/unit/pwa-marketing.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 67[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-repayment-panel.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 65[2mms[22m[39m
+ [32m✓[39m tests/unit/ai-front-desk-merchant-credentials.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 72[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-product-photo-ui.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 67[2mms[22m[39m
+[90mstderr[2m | tests/unit/homepage-plan-cards.test.ts[2m > [22m[2mhomepage plan cards[2m > [22m[2morders database-backed cards Monthly → Annual → AI Front Desk → Website Studio → Business POS → JATA BOS PRO → JATA Autopilot in one grid
+[22m[39mWarning: React does not recognize the `fetchPriority` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `fetchpriority` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at img
+    at picture
+    at div
+    at section
+    at Hero
+    at main
+    at div
+
+ [32m✓[39m tests/unit/homepage-plan-cards.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 70[2mms[22m[39m
+ [32m✓[39m tests/unit/hydration-structure-probe.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 70[2mms[22m[39m
+ [32m✓[39m tests/unit/demo-contact-actions.test.ts [2m([22m[2m24 tests[22m[2m)[22m[32m 53[2mms[22m[39m
+ [32m✓[39m tests/unit/business-hub-markup.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[32m 66[2mms[22m[39m
+ [32m✓[39m tests/unit/tailwind-v4-migration.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 58[2mms[22m[39m
+ [32m✓[39m tests/unit/team-free-access.test.ts [2m([22m[2m29 tests[22m[2m)[22m[32m 62[2mms[22m[39m
+ [32m✓[39m tests/unit/automation-worker-route.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 56[2mms[22m[39m
+ [32m✓[39m tests/unit/repair-guards.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 47[2mms[22m[39m
+[90mstderr[2m | tests/unit/storefront-motion.test.ts[2m > [22m[2msafe finite recipes and full SSR[2m > [22m[2mkeeps actual storefront text, prices and contact/shop links in readable server HTML
+[22m[39mWarning: React does not recognize the `fetchPriority` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `fetchpriority` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at img
+    at div
+    at section
+    at main
+    at CartProvider (/home/user/Jata-Aftercall/components/storefront/CartProvider.tsx:26:3)
+    at div
+    at StorefrontShell (/home/user/Jata-Aftercall/components/storefront/StorefrontShell.tsx:27:3)
+    at ExperienceSite (/home/user/Jata-Aftercall/components/storefront/ExperienceSite.tsx:18:33)
+
+ [32m✓[39m tests/unit/storefront-motion.test.ts [2m([22m[2m37 tests[22m[2m)[22m[32m 51[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-category-photo-ui.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 50[2mms[22m[39m
+ [32m✓[39m tests/unit/studio-media-upload-facts.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 48[2mms[22m[39m
+ [32m✓[39m tests/unit/storefront-emission-order.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 39[2mms[22m[39m
+ [32m✓[39m tests/unit/business-hub-loyalty-points.test.ts [2m([22m[2m53 tests[22m[2m)[22m[32m 50[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-storefront.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 45[2mms[22m[39m
+ [32m✓[39m tests/unit/immersive-boundary.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 42[2mms[22m[39m
+ [32m✓[39m tests/unit/business-recipe-rendering.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 40[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-schema.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 41[2mms[22m[39m
+ [32m✓[39m tests/unit/ai-grounding-and-safety.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 42[2mms[22m[39m
+[90mstderr[2m | tests/unit/landing-content.test.ts[2m > [22m[2mdemo cards[2m > [22m[2mrenders links only for eligible destinations, including the footer sitemap
+[22m[39mWarning: React does not recognize the `fetchPriority` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `fetchpriority` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at img
+    at picture
+    at figure
+    at article
+    at div
+    at div
+    at section
+    at DemoShowcase (/home/user/Jata-Aftercall/components/landing/DemoShowcase.tsx:13:25)
+
+ [32m✓[39m tests/unit/landing-content.test.ts [2m([22m[2m32 tests[22m[2m)[22m[32m 39[2mms[22m[39m
+ [32m✓[39m tests/unit/studio-canvas-render.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 36[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-accounting-invoicing.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 37[2mms[22m[39m
+ [32m✓[39m tests/unit/control-plane-security.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 32[2mms[22m[39m
+ [32m✓[39m tests/unit/business-recipe-layouts.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 35[2mms[22m[39m
+ [32m✓[39m tests/unit/booking-time-contract.test.ts [2m([22m[2m22 tests[22m[2m)[22m[32m 33[2mms[22m[39m
+ [32m✓[39m tests/unit/messaging-core.test.ts [2m([22m[2m30 tests[22m[2m)[22m[32m 36[2mms[22m[39m
+ [32m✓[39m tests/unit/business-recipes.test.ts [2m([22m[2m21 tests[22m[2m)[22m[32m 33[2mms[22m[39m
+ [32m✓[39m tests/unit/messaging-campaigns.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 34[2mms[22m[39m
+ [32m✓[39m tests/unit/immersive-glb-safety.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 39[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-procurement.test.ts [2m([22m[2m22 tests[22m[2m)[22m[32m 32[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-approvals.test.ts [2m([22m[2m33 tests[22m[2m)[22m[32m 31[2mms[22m[39m
+ [32m✓[39m tests/unit/autopilot-checkout-client.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 30[2mms[22m[39m
+ [32m✓[39m tests/unit/media-source-safety.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 29[2mms[22m[39m
+ [32m✓[39m tests/unit/prompt-to-website-journey-wiring.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-accounting.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 31[2mms[22m[39m
+ [32m✓[39m tests/unit/meta-whatsapp.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 30[2mms[22m[39m
+ [32m✓[39m tests/unit/booking-hydration.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 31[2mms[22m[39m
+ [32m✓[39m tests/unit/hydration-mutation-probe.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 28[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-entitlement.test.ts [2m([22m[2m35 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-schema.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 29[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-refund-period-limit.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 34[2mms[22m[39m
+ [32m✓[39m tests/unit/referral-code.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 29[2mms[22m[39m
+ [32m✓[39m tests/unit/mjengo-settlement.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 27[2mms[22m[39m
+ [32m✓[39m tests/unit/ai-front-desk-customer-default-state.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 34[2mms[22m[39m
+ [32m✓[39m tests/unit/experience-schema-boundary.test.ts [2m([22m[2m29 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-tasks-page.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/unit/control-plane-routes.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 27[2mms[22m[39m
+ [32m✓[39m tests/unit/experience-variant.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-entitlement-access.test.ts [2m([22m[2m24 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-automation-onboarding.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-notifications-page.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 27[2mms[22m[39m
+ [32m✓[39m tests/unit/professional-book-routing.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/unit/workspace-design.test.ts [2m([22m[2m25 tests[22m[2m)[22m[32m 27[2mms[22m[39m
+ [32m✓[39m tests/unit/messaging-dispatch.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-procurement-page.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-money.test.ts [2m([22m[2m41 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/unit/dashboard-nav-bos.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 35[2mms[22m[39m
+ [32m✓[39m tests/unit/mjengo-branding-and-journal.test.ts [2m([22m[2m24 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-invoicing.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+ [32m✓[39m tests/unit/mjengo-ledger-lifecycle.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m tests/unit/public-product-discoverability.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m tests/unit/sale-pricing.test.ts [2m([22m[2m30 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m tests/unit/public-points-access.test.ts [2m([22m[2m25 tests[22m[2m)[22m[32m 25[2mms[22m[39m
+ [32m✓[39m tests/unit/business-hub-boundaries.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+[90mstdout[2m | tests/unit/autopilot-security-multimodal.test.ts[2m > [22m[2mJATA Autopilot prompt-injection boundary, secret redaction & multimodal receipt safety[2m > [22m[2mflags uploaded M-PESA / bank payment receipt claims as UNVERIFIED_CLAIM_NEVER_PROOF and refuses settlement
+[22m[39mprisma:error 
+Invalid `prisma.autopilotIngestionRecord.create()` invocation in
+/home/user/Jata-Aftercall/lib/autopilot/security.ts:455:57
+
+  452 let persistedId = `ing_${fallbackIdSeed.slice(0, 16)}`;
+  453 
+  454 try {
+→ 455   const saved = await prisma.autopilotIngestionRecord.create(
+Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma
+
+[90mstdout[2m | tests/unit/autopilot-security-multimodal.test.ts[2m > [22m[2mJATA Autopilot prompt-injection boundary, secret redaction & multimodal receipt safety[2m > [22m[2mextracts structured CSV catalogue rows while quarantining CSV-embedded prompt injections
+[22m[39mprisma:error 
+Invalid `prisma.autopilotIngestionRecord.create()` invocation in
+/home/user/Jata-Aftercall/lib/autopilot/security.ts:455:57
+
+  452 let persistedId = `ing_${fallbackIdSeed.slice(0, 16)}`;
+  453 
+  454 try {
+→ 455   const saved = await prisma.autopilotIngestionRecord.create(
+Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma
+
+[90mstdout[2m | tests/unit/autopilot-security-multimodal.test.ts[2m > [22m[2mJATA Autopilot prompt-injection boundary, secret redaction & multimodal receipt safety[2m > [22m[2mextracts structured CSV catalogue rows while quarantining CSV-embedded prompt injections
+[22m[39mprisma:error 
+Invalid `prisma.autopilotIngestionRecord.create()` invocation in
+/home/user/Jata-Aftercall/lib/autopilot/security.ts:455:57
+
+  452 let persistedId = `ing_${fallbackIdSeed.slice(0, 16)}`;
+  453 
+  454 try {
+→ 455   const saved = await prisma.autopilotIngestionRecord.create(
+Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma
+
+ [32m✓[39m tests/unit/autopilot-security-multimodal.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+ [32m✓[39m tests/unit/control-records-route.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 22[2mms[22m[39m
+ [32m✓[39m tests/unit/experience-publish.test.ts [2m([22m[2m22 tests[22m[2m)[22m[32m 22[2mms[22m[39m
+ [32m✓[39m tests/unit/dependency-security-compat.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 17[2mms[22m[39m
+ [32m✓[39m tests/unit/category-imagery.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m tests/unit/experience-diversity-gate.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m tests/unit/test-collection-guard.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/unit/landing-header.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-entitlement.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-application.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/unit/integration-contracts.test.ts [2m([22m[2m33 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-requisitions.test.ts [2m([22m[2m23 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/unit/telnyx-voice-webhook-route.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m tests/unit/automation-engine-execution.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m tests/unit/business-hub-public-points-lookup.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-tasks.test.ts [2m([22m[2m22 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-approvals-page.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/unit/voice-lifecycle-metering.test.ts [2m([22m[2m28 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m tests/unit/professional-enquiry.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m tests/unit/lime-spark-contrast.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/unit/autopilot-policy-consent-budget.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m tests/unit/studio-canvas.test.ts [2m([22m[2m41 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m tests/unit/voice-handoff-speech.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m tests/unit/control-role-policy.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m tests/unit/studio-browser-safety.test.ts [2m([22m[2m58 tests[22m[2m)[22m[32m 17[2mms[22m[39m
+ [32m✓[39m tests/unit/studio-health-and-fixes.test.ts [2m([22m[2m24 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-registration.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m tests/unit/rate-limit.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-notifications.test.ts [2m([22m[2m27 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m tests/unit/ai-front-desk-accessibility.test.ts [2m([22m[2m23 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-offline-queue.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+[90mstderr[2m | tests/unit/studio-draft-history.test.ts[2m > [22m[2mrecordDraftRevision[2m > [22m[2mrefuses an impossible version and never throws when history cannot be written
+[22m[39mdraft revision was not recorded
+
+[90mstderr[2m | tests/unit/studio-draft-history.test.ts[2m > [22m[2mmoveDraftHistory[2m > [22m[2mreturns an empty history instead of failing when the table is unreachable
+[22m[39mdraft revision was not recorded
+
+ [32m✓[39m tests/unit/studio-draft-history.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m tests/unit/automation-event-emission.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 17[2mms[22m[39m
+ [32m✓[39m tests/unit/mjengo-accounting-lifecycle.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m tests/unit/m418-gate.test.ts [2m([22m[2m23 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m tests/unit/r2-storage.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m tests/unit/qi-adapter-seam.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-tax.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/frontdesk-graph-runtime.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m tests/unit/catalogue-rendering.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m tests/unit/mjengo-csrf.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m tests/unit/payment-settlement.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m tests/unit/voice-call-control.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m tests/unit/automation-credential-vault.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-application-review.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m tests/unit/messaging-sender-id.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-team.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+[90mstdout[2m | tests/unit/phase1-foundation.test.ts[2m > [22m[2mPhase 1 — Pricing & Entitlement[2m > [22m[2mAI package pricing resolves to KES 499 / 30 days
+[22m[39mprisma:error 
+Invalid `prisma.planConfig.findUnique()` invocation:
+
+
+Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma
+
+(node:52942) PromiseRejectionHandledWarning: Promise rejection was handled asynchronously (rejection id: 1)
+(Use `node --trace-warnings ...` to show where the warning was created)
+ [32m✓[39m tests/unit/phase1-foundation.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m tests/unit/contact-action-fallbacks.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m tests/unit/experience-diversity.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/unit/image-first-persistence.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m tests/unit/immersive-policy.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/website-studio-master-spec.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-report-limit-refusal.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m tests/unit/direct-url-guard.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m tests/unit/product-themes.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m tests/unit/automation-workflow-model.test.ts [2m([22m[2m22 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m tests/unit/frontdesk-agent-runtime.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m tests/unit/workspace-status-tokens.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+[90mstdout[2m | tests/unit/pricing-ai.test.ts[2m > [22m[2mAI Business Front Desk pricing (§49)[2m > [22m[2mresolves plan config to KES 499 with 30-day duration
+[22m[39mprisma:error 
+Invalid `prisma.planConfig.findUnique()` invocation:
+
+
+Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma
+
+[90mstdout[2m | tests/unit/pricing-ai.test.ts[2m > [22m[2mAI Business Front Desk pricing (§49)[2m > [22m[2mgetAIBusinessFrontDeskPlan resolves the package
+[22m[39mprisma:error 
+Invalid `prisma.planConfig.findUnique()` invocation:
+
+
+Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma
+
+ [32m✓[39m tests/unit/pricing-ai.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m tests/unit/ai-brain-sale-end.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m tests/unit/ai-payment-request-integrity.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m tests/unit/control-policy-pending-access.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/unit/durable-asset-store.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/website-studio-naming.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/payments-core.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/unit/experience-operations.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/unit/public-loyalty-rewards-state.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/unit/media-persistence-policy.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-landing.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/unit/paystack-client.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/motion-system.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/front-desk-tier-catalogue.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-banner.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-offline-sync-client.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/unit/password-reset-email.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m tests/unit/meta-whatsapp-webhook-route.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/autopilot-entitlement-and-packs.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/unit/automation-workflow-editor.test.tsx [2m([22m[2m25 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/storefront-preview-metadata.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-phone-verification.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/onboarding-draft.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-decision.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/original-design-restoration-2026.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/experience-render-mode.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-credit-period-projection.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m tests/unit/sale-channels.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m tests/unit/creative-engine.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m tests/unit/plan-availability.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/mpesa-reversal-receipt.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m tests/unit/studio-editor-capabilities.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m tests/unit/prisma-write-policy.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m tests/unit/experience-categories.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m tests/unit/storefront-public-content.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m tests/unit/checkout-idempotency.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/unit/voice-call-events.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-registration-referral.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/dashboard-ux.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m tests/unit/experience-pricing.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m tests/unit/autopilot-controls-repair.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-admin-notification-plan.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m tests/unit/plan-catalogue-visibility.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/storage-provider.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m tests/unit/messaging-segments-consent.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m tests/unit/business-hub-catalogue.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/phase5-intelligence.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m tests/unit/mjengo-entitlement-separation.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/order-payment-reference.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m tests/unit/subscription-flow.test.ts [2m([22m[2m21 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/url.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m tests/unit/experience-themes.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/experience-copy-variation.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/mjengo-inventory-dedup.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/local-preview-headers.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/media-prepare-fallback.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-etims.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-commission-storage-display.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/publication-state-machine.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/motion-visual-annotation.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-refund-report-snapshot.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-paystack-sandbox-diagnostics.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/experience-document.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/landing-motion.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/unit/studio-design-tokens.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-dashboard-report-safety.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-prisma-contract.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/unit/ai-front-desk-reconciliation-dry-run.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/unit/storefront-contrast-and-specificity.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-money-tax.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/front-desk-entitlement-sync.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/unit/messaging-live-gate.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/unit/mjengo-workspace-routes.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/unit/phase3-commerce.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-bounded-totals.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/unit/voice-llm.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-reporting-period-policy.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/unit/plan-key-normalization.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-admin-notification-claims.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/unit/control-audit.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/unit/ai-public-pricing.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-credit-statement-safety.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/media-webp-output.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-admin-notification-event.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/publication-gate.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/business-page-contrast.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/media-derivatives.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-notification-worker-gate.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-commission-calculation.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-commission-reconciliation.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-application-throttle.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/location-payment.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/telnyx-webhook-signature.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/checkout-status.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/referral-eligibility.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/experience-schema-compat.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-erp-workflow-tools.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m tests/unit/phase4-notifications.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/phone.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-admin-notification-config.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/storage-quota.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/telnyx-voice-readiness.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/mjengo-public-discovery.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/website-studio-plan-entitlements.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/recovery-screens.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/payment-reference.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/slug.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/catalogue-server-boundary.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/autopilot-activation-ui.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/website-studio-additive-cutover.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-migration-baseline.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m tests/unit/qr-domain.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/unit/validation.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-credit-age-fifo.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/payments-config-url.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/erp-postjournal-transaction.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m tests/unit/render-mode-immersive.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/experience-prompt-variation.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/unit/mjengo-safe-text.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/unit/themes.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/unit/og-image.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/unit/ai-entitlement-plan-substitution.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/unit/ai-entitlement.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/unit/actionbar-edge-gutter.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/unit/pos-report-snapshot-period.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/unit/status-labels.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/unit/website-studio-tenant-policy.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/unit/agent-report-periods.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/unit/next-env-build-mode.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m tests/unit/autopilot-execution-rollback-isolation.test.ts[2m > [22mJATA Autopilot closed-loop execution, rollback & strict tenant isolation[2m > [22mexecutes and rolls back CREATE_OR_UPDATE_OFFER and RESOLVE_UNANSWERED_FAQ idempotently with full audit trail
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m tests/unit/autopilot-execution-rollback-isolation.test.ts:[2m416:26[22m[39m
+    [90m414|[39m       actorRole[33m:[39m [32m"OWNER"[39m[33m,[39m
+    [90m415|[39m     })[33m;[39m
+    [90m416|[39m     [34mexpect[39m(execOffer[33m.[39mok)[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m   |[39m                          [31m^[39m
+    [90m417|[39m     expect(state.offers.get("biz_a")?.title).toBe("Family Swahili Plat…
+    [90m418|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/unit/autopilot-phase1-hardening.test.ts[2m > [22mStage C Phase 1 adversarial hardening across all 10 priorities[2m > [22mPriority 2: blocks actionType/payload confusion, foreign unansweredQuestionId, malformed quiet hours, and STAFF/VIEWER route mutations
+[31m[1mAssertionError[22m: expected 'ENTITLEMENT_REQUIRED' to be 'FOREIGN_OR_MISSING_QUESTION' // Object.is equality[39m
+
+Expected: [32m"FOREIGN_OR_MISSING_QUESTION"[39m
+Received: [31m"ENTITLEMENT_REQUIRED"[39m
+
+[36m [2m❯[22m tests/unit/autopilot-phase1-hardening.test.ts:[2m575:34[22m[39m
+    [90m573|[39m       [34mexpect[39m(execForeign[33m.[39mok)[33m.[39m[34mtoBe[39m([35mfalse[39m)[33m;[39m
+    [90m574|[39m       [35mif[39m (execForeign[33m.[39mok [33m===[39m [35mfalse[39m) {
+    [90m575|[39m         [34mexpect[39m(execForeign[33m.[39mcode)[33m.[39m[34mtoBe[39m([32m"FOREIGN_OR_MISSING_QUESTION"[39m)[33m;[39m
+    [90m   |[39m                                  [31m^[39m
+    [90m576|[39m       }
+    [90m577|[39m       expect(state.unanswered.get("uq_foreign_b")?.isResolved).toBe(fa…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Unhandled Errors [49m[22m[31m⎯⎯⎯⎯⎯⎯[39m
+[31m[1m
+Vitest caught 63 unhandled errors during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.[22m[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/voice-media-server.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/pos-financial-timezone.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+[31mThe latest test that might've caused the error is "[1mlabels the last confirmed payment with the Nairobi timestamp, not the server's[22m". It might mean one of the following:
+- The error was thrown, while Vitest was running this test.
+- If the error occurred after the test had been completed, this was the last documented test before it was thrown.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/paystack.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+[31mThe latest test that might've caused the error is "[1mtoKobo/fromKobo conversion is correct[22m". It might mean one of the following:
+- The error was thrown, while Vitest was running this test.
+- If the error occurred after the test had been completed, this was the last documented test before it was thrown.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/ai-front-desk-merchant-credentials.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/ai-front-desk-merchant-credentials.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-storefront.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/landing-content.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-accounting-invoicing.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/control-plane-security.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/messaging-core.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/messaging-campaigns.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-procurement.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-approvals.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-accounting.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/pos-refund-period-limit.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/referral-code.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-tasks-page.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-entitlement-access.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-automation-onboarding.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/messaging-dispatch.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-procurement-page.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-invoicing.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/experience-publish.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-entitlement.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-requisitions.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-tasks.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-approvals-page.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/professional-enquiry.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/autopilot-policy-consent-budget.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/control-role-policy.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-notifications.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/mjengo-accounting-lifecycle.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/frontdesk-graph-runtime.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/messaging-sender-id.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-team.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/phase1-foundation.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/pos-report-limit-refusal.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/website-studio-naming.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/payments-core.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/experience-operations.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/paystack-client.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/motion-system.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/front-desk-tier-catalogue.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/autopilot-entitlement-and-packs.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/original-design-restoration-2026.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/mpesa-reversal-receipt.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/checkout-idempotency.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/voice-call-events.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/plan-catalogue-visibility.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/phase5-intelligence.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/mjengo-entitlement-separation.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/pos-dashboard-report-safety.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/phase3-commerce.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/pos-bounded-totals.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/plan-key-normalization.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/control-audit.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/pos-credit-statement-safety.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/referral-eligibility.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/phase4-notifications.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/erp-postjournal-transaction.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/ai-entitlement-plan-substitution.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/ai-entitlement.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+
+[31m⎯⎯⎯⎯[39m[1m[41m Unhandled Rejection [49m[22m[31m⎯⎯⎯⎯⎯[39m
+[31m[1mPrismaClientInitializationError[22m: Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x".
+
+This is likely caused by tooling that has not copied "libquery_engine-debian-openssl-3.0.x.so.node" to the deployment folder.
+Ensure that you ran `prisma generate` and that "libquery_engine-debian-openssl-3.0.x.so.node" has been copied to "node_modules/.prisma/client".
+
+We would appreciate if you could take the time to share some information with us.
+Please help us by answering a few questions: https://pris.ly/engine-not-found-tooling-investigation
+
+The following locations have been searched:
+  /home/user/Jata-Aftercall/node_modules/.prisma/client
+  /home/user/Jata-Aftercall/node_modules/@prisma/client
+  /tmp/prisma-engines
+  /home/user/Jata-Aftercall/prisma[39m
+[90m [2m❯[22m za node_modules/@prisma/client/runtime/library.js:[2m64:805[22m[39m
+[90m [2m❯[22m Object.loadLibrary node_modules/@prisma/client/runtime/library.js:[2m111:10084[22m[39m
+[90m [2m❯[22m _r.loadEngine node_modules/@prisma/client/runtime/library.js:[2m112:448[22m[39m
+[90m [2m❯[22m _r.instantiateLibrary node_modules/@prisma/client/runtime/library.js:[2m111:12599[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ clientVersion: '5.22.0', errorCode: undefined }[39m
+[31mThis error originated in "[1mtests/unit/pos-report-snapshot-period.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+[31m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[39m
+
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m291 passed[39m[22m[90m (293)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m3486 passed[39m[22m[90m (3488)[39m
+[2m     Errors [22m [1m[31m63 errors[39m[22m
+[2m   Start at [22m 23:44:28
+[2m   Duration [22m 91.20s[2m (transform 6.16s, setup 2.22s, import 23.41s, tests 33.18s, environment 952ms)[22m
+
