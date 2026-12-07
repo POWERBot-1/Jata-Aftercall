@@ -15,12 +15,13 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft, Check, Eye, Globe, Loader2, Monitor, RefreshCw, Send, Smartphone,
-  Sparkles, Tablet, Undo2, Redo2, Save, UploadCloud, Wand2,
+  Sparkles, Tablet, Undo2, Redo2, Save, UploadCloud, Wand2, History, Code2, Keyboard,
 } from "lucide-react";
 import { PublishPanel } from "@/components/dashboard/PublishPanel";
 import { EntitlementBanner } from "@/components/dashboard/EntitlementBanner";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { sectionLabel } from "@/lib/experience/sections";
+import { validateExperienceJson } from "@/lib/experience/schema";
 import type { ExperienceDocument } from "@/lib/experience/types";
 import type { PublishValidation } from "@/lib/experience/validate";
 import type { EntitlementState } from "@/lib/experience/entitlement";
@@ -32,6 +33,9 @@ import { StudioPreview, type StudioDevice } from "./StudioPreview";
 import { StudioLayersPanel } from "./StudioLayers";
 import { StudioProperties } from "./StudioProperties";
 import { StudioThemePanel } from "./StudioThemePanel";
+import { VersionHistoryPanel } from "./StudioVersionHistory";
+import { StudioJsonDrawer } from "./StudioJsonDrawer";
+import { StudioShortcutsModal, useStudioShortcuts } from "./StudioShortcuts";
 
 type ProviderInfo = { key: string; label: string; modelKey?: string | null; usedModel: boolean };
 type Message = { id: number; role: "owner" | "studio"; text: string; details?: string[] };
@@ -129,6 +133,9 @@ export function WebsiteStudio(props: WebsiteStudioProps) {
   const [device, setDevice] = useState<StudioDevice>("desktop");
   const [panel, setPanel] = useState<"properties" | "theme">("properties");
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(props.initialDocument.sections[0]?.id || null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showJson, setShowJson] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const [undoStack, setUndoStack] = useState<ExperienceDocument[]>([]);
   const [redoStack, setRedoStack] = useState<ExperienceDocument[]>([]);
   const [refineMessage, setRefineMessage] = useState("");
@@ -181,6 +188,70 @@ export function WebsiteStudio(props: WebsiteStudioProps) {
       return stack.slice(0, -1);
     });
   }
+
+  /**
+   * Apply pasted JSON. The document is validated against the same schema the publish path
+   * uses, so an invalid paste is refused here rather than surfacing as a broken save later.
+   */
+  function applyJson(parsed: unknown): { ok: true } | { ok: false; error: string } {
+    const result = validateExperienceJson(JSON.stringify(parsed), workingDocument.categoryKey, {
+      migrateLegacyDefaults: true,
+    });
+    if (result.ok === false) {
+      const first = result.issues[0];
+      return {
+        ok: false,
+        error: first ? `That document is not valid: ${first.message} (${first.path}).` : "That document is not valid.",
+      };
+    }
+    commit(result.document as ExperienceDocument);
+    return { ok: true };
+  }
+
+  const selectedSection = workingDocument.sections.find((section) => section.id === selectedSectionId) ?? null;
+  const selectedBlockLabel = selectedSection ? sectionLabel(selectedSection.type) : null;
+
+  function duplicateSelected() {
+    if (!selectedSectionId) return;
+    const index = workingDocument.sections.findIndex((section) => section.id === selectedSectionId);
+    if (index < 0) return;
+    const source = workingDocument.sections[index];
+    const clone = { ...source, id: `${source.id}-copy-${Date.now().toString(36)}` } as typeof source;
+    const sections = [...workingDocument.sections];
+    sections.splice(index + 1, 0, clone);
+    commit({ ...workingDocument, sections });
+    setSelectedSectionId(clone.id);
+  }
+
+  function deleteSelected() {
+    if (!selectedSectionId) return;
+    const sections = workingDocument.sections.filter((section) => section.id !== selectedSectionId);
+    if (sections.length === workingDocument.sections.length) return;
+    commit({ ...workingDocument, sections });
+    setSelectedSectionId(sections[0]?.id ?? null);
+  }
+
+  useStudioShortcuts(
+    {
+      z: (binding) => (binding.shift ? redo() : undo()),
+      y: () => redo(),
+      s: () => void saveDraft(),
+      d: () => duplicateSelected(),
+      backspace: () => deleteSelected(),
+      j: () => setShowJson((value) => !value),
+      h: () => setShowHistory((value) => !value),
+      "1": () => setDevice("desktop"),
+      "2": () => setDevice("tablet"),
+      "3": () => setDevice("mobile"),
+      "?": () => setShowShortcuts(true),
+      escape: () => {
+        setShowShortcuts(false);
+        setShowJson(false);
+        setShowHistory(false);
+      },
+    },
+    stage === "editor" && busy === "",
+  );
 
   function pushMessage(role: Message["role"], text: string, details?: string[]) {
     messageId.current += 1;
@@ -587,6 +658,9 @@ export function WebsiteStudio(props: WebsiteStudioProps) {
               <div className="flex flex-wrap items-center gap-1">
                 <button type="button" className="jata-btn jata-btn-ghost !px-2" onClick={undo} disabled={undoStack.length === 0 || busy !== ""} aria-label="Undo"><Undo2 size={14} /></button>
                 <button type="button" className="jata-btn jata-btn-ghost !px-2" onClick={redo} disabled={redoStack.length === 0 || busy !== ""} aria-label="Redo"><Redo2 size={14} /></button>
+                <button type="button" className="jata-btn jata-btn-ghost !px-2" onClick={() => setShowHistory((value) => !value)} aria-pressed={showHistory} aria-label="Version history" title="Version history (Ctrl/⌘ H)"><History size={14} /></button>
+                <button type="button" className="jata-btn jata-btn-ghost !px-2" onClick={() => setShowJson((value) => !value)} aria-pressed={showJson} aria-label="Site JSON" title="Site JSON (Ctrl/⌘ J)"><Code2 size={14} /></button>
+                <button type="button" className="jata-btn jata-btn-ghost !px-2" onClick={() => setShowShortcuts(true)} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (⇧ ?)"><Keyboard size={14} /></button>
                 <button type="button" className="jata-btn jata-btn-secondary" onClick={() => { setPrompt(prompt); setStage("describe"); }} disabled={busy !== ""}>
                   <Sparkles size={14} /> Generate new layouts
                 </button>
@@ -667,6 +741,10 @@ export function WebsiteStudio(props: WebsiteStudioProps) {
                     );
                   })}
                 </div>
+                <div className="flex items-center gap-1">
+                  <button type="button" className="jata-btn jata-btn-secondary !px-2 !py-1 text-xs" onClick={duplicateSelected} disabled={!selectedSectionId || busy !== ""} title="Duplicate block (Ctrl/⌘ D)">Duplicate</button>
+                  <button type="button" className="jata-btn jata-btn-ghost !px-2 !py-1 text-xs" onClick={deleteSelected} disabled={!selectedSectionId || busy !== ""} title="Delete block (Ctrl/⌘ ⌫)">Delete</button>
+                </div>
                 <span className="text-[11px] text-zinc-500">
                   {dirty ? "Unsaved preview — save to keep these changes" : `Saved draft v${draftVersion}`}
                 </span>
@@ -698,6 +776,31 @@ export function WebsiteStudio(props: WebsiteStudioProps) {
               )}
             </aside>
           </div>
+
+          {showHistory ? (
+            <div className="mt-3 flex justify-end">
+              <VersionHistoryPanel
+                businessId={props.business.id}
+                draftVersion={draftVersion}
+                open={showHistory}
+                onClose={() => setShowHistory(false)}
+                onRestored={({ draftVersion: next }) => {
+                  setShowHistory(false);
+                  setNotice(`A previous version was restored as draft v${next}. Review the preview, then publish when you are ready.`);
+                  router.refresh();
+                }}
+              />
+            </div>
+          ) : null}
+
+          <StudioJsonDrawer
+            open={showJson}
+            onClose={() => setShowJson(false)}
+            value={workingDocument}
+            onApply={applyJson}
+          />
+
+          <StudioShortcutsModal open={showShortcuts} onClose={() => setShowShortcuts(false)} />
 
           {showPublish ? (
             <section className="space-y-3" aria-label="Publish your website">
