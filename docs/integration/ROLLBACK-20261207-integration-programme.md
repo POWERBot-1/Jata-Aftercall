@@ -36,7 +36,7 @@ re-export in place (either is safe, but not a half-split).
 `lib/ai-front-desk.ts` gained one **optional** field on `AIOperationalDiagnostics`
 (`graph?`). It is optional, so removing it requires no call-site changes.
 
-### 1.2 Database (one additive migration)
+### 1.2 Database (two additive migrations)
 
 `prisma/migrations/20261207000000_integration_programme/migration.sql` — verified contents:
 
@@ -50,11 +50,48 @@ re-export in place (either is safe, but not a half-split).
 Because every new table references `Business` with `onDelete: Cascade` and nothing pre-existing
 references a new table, **dropping the nine tables restores the previous schema exactly**.
 
+`prisma/migrations/20261207120000_event_lease/migration.sql` — verified contents:
+
+- **3 × `ALTER TABLE "IntegrationEventRecord" ADD COLUMN`**, each **nullable and without a
+  default**: `leaseOwner TEXT`, `leaseExpiresAt TIMESTAMP(3)`, `receivedAt TIMESTAMP(3)`.
+- **1 × `CREATE INDEX`** on `(status, leaseExpiresAt)`.
+- **0 × `DROP`. 0 × `NOT NULL` added to a populated column. 0 × backfill required.**
+
+This second migration exists so a worker can hold an event without two workers processing it.
+Rolling it back is safe in either order:
+
+| Rollback depth | Statement | Effect |
+| --- | --- | --- |
+| Undo the lease | `DROP INDEX "IntegrationEventRecord_status_leaseExpiresAt_idx"; ALTER TABLE "IntegrationEventRecord" DROP COLUMN "leaseOwner", DROP COLUMN "leaseExpiresAt", DROP COLUMN "receivedAt";` | Events keep flowing through the producer and dispatcher; the worker cannot run. No data loss, because the columns hold operational metadata only. |
+| Undo the programme | Drop the nine tables above, **then** this index/columns (they live on a table being dropped). | Back to the pre-programme schema. |
+
+A row left `PROCESSING` by a worker when the lease columns are dropped **is** a data-loss risk:
+nothing can recover or retry it. Before rolling back the lease migration, reset any such rows:
+
+```sql
+-- Inspect first; expect zero rows in a healthy system.
+SELECT id, "businessId", "eventType", attempts, "leaseOwner", "leaseExpiresAt"
+FROM "IntegrationEventRecord" WHERE status = 'PROCESSING';
+
+-- Then either return them to the queue or dead-letter them deliberately.
+UPDATE "IntegrationEventRecord" SET status = 'FAILED', "lastError" = 'lease_rollback'
+WHERE status = 'PROCESSING';
+```
+
+**Order matters in one direction only:** drop the lease columns *after* the worker route is
+disabled, never before. A running worker against a table without its lease columns fails
+closed, but it will log errors while doing so.
+
 ### 1.3 Configuration
 
 | Variable | Plane | Required by | Rollback action |
 | --- | --- | --- | --- |
 | `AUTOMATION_CREDENTIAL_KEY` | staging/dev only | `lib/automation/credentialVault.ts` | Unset it. The vault fails closed; no workflow can use a stored credential. |
+| `AUTOMATION_EVENTS_DISABLED` | staging/dev only | `lib/automation/emit.ts` | Set to `true` to switch **all** event emission off without a deploy. The Level 1 lever for a misbehaving event flow. |
+| `AUTOMATION_WORKER_ENABLED` | staging/dev only | `app/api/cron/automation-worker/route.ts` | Absent = the worker route answers 503 and does nothing. This is the default. Set to `true` only in an environment where the worker should run. |
+| `AUTOMATION_WORKER_SECRET` | staging/dev only | same route | The shared bearer secret, 32–512 bytes. Unset or rotate it to invalidate any scheduled caller immediately. |
+| `AUTOMATION_WORKER_ID` | staging/dev only | same route | Optional stable worker name, recorded on claimed rows. Unset it and each pass generates its own. |
+| `AUTOMATION_WORKER_SCHEDULES` | staging/dev only | same route | Set to `false` to keep dispatching events but stop running scheduled workflows. |
 | `DATABASE_URL` | already existed | Prisma | Unchanged by this programme |
 | Any model/provider key | unchanged | AI Front Desk | Unchanged by this programme |
 

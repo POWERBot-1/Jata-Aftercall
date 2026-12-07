@@ -5084,7 +5084,8 @@ model IntegrationEventRecord {
   eventId       String
   eventType     String
   direction     String   // OUTBOUND | INBOUND
-  status        String   @default("PENDING") // PENDING | DELIVERED | RECEIVED | FAILED | DEAD
+  // PENDING | PROCESSING | DELIVERED | RECEIVED | FAILED | DEAD
+  status        String   @default("PENDING")
   correlationId String
   payloadJson   String   @db.Text
   attempts      Int      @default(0)
@@ -5094,7 +5095,19 @@ model IntegrationEventRecord {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  // --- lease -----------------------------------------------------------------
+  // A claim must be visible to other workers, otherwise two drainers both process
+  // the same event and the recipient gets two notifications. The lease makes the
+  // claim atomic (status PENDING|FAILED -> PROCESSING guarded by status), bounded
+  // (leaseExpiresAt), and recoverable: a worker that dies mid-dispatch leaves the
+  // row PROCESSING with a stale lease, and the next sweep returns it to FAILED so
+  // the normal retry path picks it up. No event is ever lost to a crash.
+  leaseOwner     String?
+  leaseExpiresAt DateTime?
+  receivedAt     DateTime?
+
   @@unique([eventId, direction])
   @@index([businessId, status, availableAt])
   @@index([eventType, createdAt])
+  @@index([status, leaseExpiresAt])
 }

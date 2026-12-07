@@ -360,4 +360,81 @@ suite(`automation API routes (${engineLabel})`, () => {
     expect(body.workflow.isEnabled).toBe(false);
     expect(body.workflow.status).toBe("DRAFT");
   });
+  it("dispatch is refused to a STAFF member and to a stranger", async () => {
+    const dispatch = await import("@/app/api/automation/dispatch/route");
+
+    current.value = { userId: ids.staff };
+    const staffResponse = await dispatch.POST(
+      jsonRequest("http://localhost/api/automation/dispatch", "POST", { businessId: ids.businessA }),
+    );
+    expect(staffResponse.status).toBe(403);
+
+    // The owner of A is a stranger to B. `assertBusinessRole` answers 403 rather than 404
+    // here, which is the engine-wide convention for "not a member of this business".
+    current.value = { userId: ids.owner };
+    const foreignResponse = await dispatch.POST(
+      jsonRequest("http://localhost/api/automation/dispatch", "POST", { businessId: ids.businessB }),
+    );
+    expect(foreignResponse.status).toBe(403);
+  });
+
+  it("dispatch requires a session and a business id", async () => {
+    const dispatch = await import("@/app/api/automation/dispatch/route");
+
+    current.value = null;
+    const anonymous = await dispatch.POST(
+      jsonRequest("http://localhost/api/automation/dispatch", "POST", { businessId: ids.businessA }),
+    );
+    expect(anonymous.status).toBe(401);
+
+    current.value = { userId: ids.owner };
+    const missing = await dispatch.POST(jsonRequest("http://localhost/api/automation/dispatch", "POST", {}));
+    expect(missing.status).toBe(400);
+  });
+
+  it("dispatching runs only this tenant's due events and is idempotent on a second call", async () => {
+    const dispatch = await import("@/app/api/automation/dispatch/route");
+    const { emitEnquiryCreated } = await import("@/lib/automation/enquiryEvents");
+
+    // An enabled workflow in A that reacts to enquires.
+    await prisma.automationWorkflow.create({
+      data: {
+        businessId: ids.businessA,
+        name: "Dispatch target",
+        definitionJson: JSON.stringify({
+          schemaVersion: 1,
+          nodes: [
+            { id: "on_event", name: "on", kind: "trigger.event", parameters: { eventType: "enquiry.created" } },
+            { id: "done", name: "stop", kind: "control.stop", parameters: { reason: "done" } },
+          ],
+          connections: [{ from: "on_event", output: "main", to: "done" }],
+        }),
+        status: "ACTIVE",
+        isEnabled: true,
+        createdById: ids.owner,
+      },
+    });
+    await prisma.automationWorkflowTrigger.create({
+      data: { businessId: ids.businessA, workflowId: (await prisma.automationWorkflow.findFirstOrThrow({ where: { businessId: ids.businessA, name: "Dispatch target" } })).id, kind: "EVENT", eventType: "enquiry.created", isEnabled: true },
+    });
+
+    const emitted = await emitEnquiryCreated({ businessId: ids.businessA, enquiryId: "enq_dispatch_1" });
+    expect(emitted.emitted).toBe(true);
+
+    current.value = { userId: ids.owner };
+    const first = await dispatch.POST(
+      jsonRequest("http://localhost/api/automation/dispatch", "POST", { businessId: ids.businessA }),
+    );
+    expect(first.status).toBe(200);
+    const firstBody = (await first.json()) as { processed: number; runs: unknown[] };
+    expect(firstBody.processed).toBeGreaterThan(0);
+    expect(firstBody.runs.length).toBeGreaterThan(0);
+
+    // Nothing is left due, so a second call is a no-op rather than a duplicate run.
+    const second = await dispatch.POST(
+      jsonRequest("http://localhost/api/automation/dispatch", "POST", { businessId: ids.businessA }),
+    );
+    const secondBody = (await second.json()) as { processed: number };
+    expect(secondBody.processed).toBe(0);
+  });
 });

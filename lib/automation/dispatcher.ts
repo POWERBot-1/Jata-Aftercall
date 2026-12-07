@@ -173,35 +173,66 @@ export async function drainTenantEvents(params: {
   tenantId: string;
   limit?: number;
   executor?: ReturnType<typeof createDefaultNodeExecutor>;
-}): Promise<{ processed: number; dispatches: DispatchResult[] }> {
-  const now = new Date();
+  /** Identity recorded on each claim. Defaults to a per-call id. */
+  workerId?: string;
+  now?: () => number;
+}): Promise<{ processed: number; dispatches: DispatchResult[]; skipped: number }> {
+  const nowMs = params.now ?? (() => Date.now());
+  const now = new Date(nowMs());
   const due = await prisma.integrationEventRecord.findMany({
     where: {
       businessId: params.tenantId,
       direction: "OUTBOUND",
       status: { in: ["PENDING", "FAILED"] },
       availableAt: { lte: now },
+      OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lte: now } }],
     },
     orderBy: { createdAt: "asc" },
     take: Math.max(1, Math.min(params.limit ?? 10, 25)),
   });
 
+  const workerId = params.workerId ?? `drain_${params.tenantId}_${Math.random().toString(36).slice(2, 10)}`;
+  const leaseExpiresAt = new Date(now.getTime() + 2 * 60 * 1000);
   const dispatches: DispatchResult[] = [];
+  let skipped = 0;
+
   for (const record of due) {
-    // Claim by status transition so two concurrent drainers do not both process it.
+    // Claim by an atomic transition PENDING|FAILED -> PROCESSING under a compare on the state
+    // just read. A previous version wrote the status back to PENDING, which claimed nothing:
+    // two concurrent drainers would both process the same event. The guard here is the fix.
     const claimed = await prisma.integrationEventRecord.updateMany({
-      where: { id: record.id, businessId: params.tenantId, status: record.status },
-      data: { status: "PENDING", updatedAt: now },
+      where: {
+        id: record.id,
+        businessId: params.tenantId,
+        status: record.status,
+        availableAt: { lte: now },
+        OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lte: now } }],
+      },
+      data: { status: "PROCESSING", leaseOwner: workerId, leaseExpiresAt },
     });
-    if (claimed.count === 0) continue;
-    const result = await dispatchEvent({
-      tenantId: params.tenantId,
-      eventRecordId: record.id,
-      executor: params.executor,
-    });
-    dispatches.push(result);
+    if (claimed.count === 0) {
+      skipped += 1;
+      continue;
+    }
+    try {
+      const result = await dispatchEvent({
+        tenantId: params.tenantId,
+        eventRecordId: record.id,
+        executor: params.executor,
+        now: nowMs,
+      });
+      dispatches.push(result);
+    } finally {
+      // Never leave a claim dangling, even if the dispatcher throws.
+      await prisma.integrationEventRecord
+        .updateMany({
+          where: { id: record.id, leaseOwner: workerId, status: "PROCESSING" },
+          data: { leaseOwner: null, leaseExpiresAt: null },
+        })
+        .catch(() => undefined);
+    }
   }
-  return { processed: dispatches.length, dispatches };
+  return { processed: dispatches.length, dispatches, skipped };
 }
 
 /** Drain due scheduled workflows for one tenant. */

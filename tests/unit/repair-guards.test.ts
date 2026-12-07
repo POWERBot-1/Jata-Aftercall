@@ -196,6 +196,10 @@ describe("runtime and schema guards", () => {
       // existing table, column, index or constraint is altered, and every new table cascades
       // from Business. The rollback recipe is a comment block, so no DROP executes here.
       "20261207000000_integration_programme",
+      // Automation worker lease (2026-12): three NULLABLE columns on the NEW
+      // IntegrationEventRecord table plus one index. No existing table is touched, and the
+      // columns are nullable with no default, so no row is rewritten and no backfill is needed.
+      "20261207120000_event_lease",
     ]);
     for (const migration of migrations) {
       const sql = readFileSync(path.join(root, "prisma/migrations", migration, "migration.sql"), "utf8");
@@ -276,6 +280,7 @@ describe("runtime and schema guards", () => {
       "20261128000000_business_hub_conversion",
       "20261129000000_loyalty_points_rewards",
       "20261207000000_integration_programme",
+      "20261207120000_event_lease",
     ]) {
       let sql = readFileSync(path.join(root, "prisma/migrations", migration, "migration.sql"), "utf8");
       if (migration === "20260930000000_commerce_baseline") {
