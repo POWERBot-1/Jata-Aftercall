@@ -98,3 +98,80 @@ export async function emitPaymentVerified(params: {
     },
   });
 }
+
+/**
+ * Studio publication → automation event.
+ *
+ * This is the cross-platform link the programme exists to create: an owner publishes a page in
+ * the Website Studio and a workflow reacts — re-announcing the site, updating a directory, or
+ * telling the owner their changes are live. The event carries the version, not the page content:
+ * a workflow that needs the content must read it through an authorized tool, so a published
+ * site's HTML never travels through the automation engine.
+ */
+export async function emitWebsitePublished(params: {
+  businessId: string;
+  websiteId: string;
+  version: number;
+}): Promise<EmitOutcome> {
+  if (!params.businessId || !params.websiteId) {
+    return { emitted: false, reason: "FAILED", detail: "missing tenant or website id" };
+  }
+  return emitPlatformEventSafely({
+    tenantId: params.businessId,
+    eventType: "website.published",
+    kind: "website",
+    subjectId: params.websiteId,
+    emit: async ({ tenantId, subjectId }) => {
+      const { platformEvents } = await import("./producers");
+      return platformEvents.websitePublished({ tenantId, websiteId: subjectId, version: params.version });
+    },
+  });
+}
+
+/** Studio rollback → automation event, so a workflow can react to a site going back a version. */
+export async function emitWebsiteReverted(params: {
+  businessId: string;
+  websiteId: string;
+  version: number;
+}): Promise<EmitOutcome> {
+  if (!params.businessId || !params.websiteId) {
+    return { emitted: false, reason: "FAILED", detail: "missing tenant or website id" };
+  }
+  return emitPlatformEventSafely({
+    tenantId: params.businessId,
+    eventType: "website.reverted",
+    kind: "website",
+    subjectId: params.websiteId,
+    emit: async ({ tenantId, subjectId }) => {
+      const { platformEvents } = await import("./producers");
+      return platformEvents.websiteReverted({ tenantId, websiteId: subjectId, version: params.version });
+    },
+  });
+}
+
+/**
+ * AI Front Desk human handoff → automation event.
+ *
+ * A conversation escalating to a person is the single most useful Front Desk signal for an
+ * owner's automation: it is the moment their attention is actually required. The event names the
+ * conversation only — no transcript, no customer contact details — so a workflow cannot leak a
+ * conversation into a third-party endpoint.
+ */
+export async function emitConversationHandoff(params: {
+  businessId: string;
+  conversationId: string;
+}): Promise<EmitOutcome> {
+  if (!params.businessId || !params.conversationId) {
+    return { emitted: false, reason: "FAILED", detail: "missing tenant or conversation id" };
+  }
+  return emitPlatformEventSafely({
+    tenantId: params.businessId,
+    eventType: "conversation.handoff",
+    kind: "conversation",
+    subjectId: params.conversationId,
+    emit: async ({ tenantId, subjectId }) => {
+      const { platformEvents } = await import("./producers");
+      return platformEvents.conversationHandoff({ tenantId, conversationId: subjectId });
+    },
+  });
+}

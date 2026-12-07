@@ -1354,6 +1354,22 @@ async function finalizeTurn(params: {
     });
   }
 
+  // A handoff is the moment the owner's attention is genuinely needed, so it is worth an event.
+  // Emitted only on a real (non-preview) turn, and only when the escalation is new: a turn that
+  // re-escalates an already-waiting conversation should not page the owner twice for the same
+  // customer. Fail-soft — a notification problem must never break the customer's conversation.
+  if (!params.preview && params.escalatedToHuman && params.conv.status !== "WAITING_FOR_HUMAN") {
+    try {
+      const { emitConversationHandoff } = await import("./automation/enquiryEvents");
+      await emitConversationHandoff({
+        businessId: params.conv.businessId,
+        conversationId: updatedConv.conversationId,
+      });
+    } catch {
+      // The emitter is already fail-soft; this guard covers a module-load failure.
+    }
+  }
+
   return {
     reply: params.reply,
     responseType: params.responseType,
