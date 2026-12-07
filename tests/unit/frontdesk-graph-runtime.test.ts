@@ -185,9 +185,10 @@ describe("graph execution", () => {
     };
     const first = await runGraph({ graph, scope: scope(), threadId: "t4", correlationId: "cor_g4", store });
     expect(first.ok).toBe(true);
-    if (first.ok === true) {
-      expect(first.status).toBe("INTERRUPTED");
+    if (first.ok === true && first.status === "INTERRUPTED") {
       expect(first.interrupt.reason).toBe("NEEDS_INPUT");
+    } else {
+      throw new Error("expected the graph to interrupt");
     }
     expect(store.rows[store.rows.length - 1].status).toBe("INTERRUPTED");
 

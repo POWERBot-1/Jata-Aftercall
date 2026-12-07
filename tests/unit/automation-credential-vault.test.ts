@@ -25,7 +25,7 @@ const BUSINESS_A = "cmtenantA0000000000000000";
 const BUSINESS_B = "cmtenantB0000000000000000";
 
 function envWithKey(key = generateVaultKey()): NodeJS.ProcessEnv {
-  return { [CREDENTIAL_KEY_ENV]: key } as NodeJS.ProcessEnv;
+  return { [CREDENTIAL_KEY_ENV]: key } as unknown as NodeJS.ProcessEnv;
 }
 
 function expectVaultError(fn: () => unknown, code: CredentialVaultError["code"]) {
@@ -50,7 +50,7 @@ describe("key handling", () => {
   });
 
   it("rejects a key that is not exactly 32 bytes", () => {
-    const short = { [CREDENTIAL_KEY_ENV]: Buffer.from("too-short").toString("base64") } as NodeJS.ProcessEnv;
+    const short = { [CREDENTIAL_KEY_ENV]: Buffer.from("too-short").toString("base64") } as unknown as NodeJS.ProcessEnv;
     expect(resolveVaultKey(short)).toBeNull();
     expectVaultError(
       () => sealSecret({ secret: "s3cret", businessId: BUSINESS_A, name: "hook", env: short }),
