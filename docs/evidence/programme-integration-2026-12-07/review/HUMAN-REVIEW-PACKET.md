@@ -1,9 +1,9 @@
 # Human review packet — PR #157
 
 **PR:** https://github.com/POWERBot-1/Jata-Aftercall/pull/157
-**Source:** `arena/0e76ed7c-jata-aftercall` @ `e396a3a2d0111467388eafb0359ebb2606476561`
+**Source:** `arena/0e76ed7c-jata-aftercall` @ **`8f9350946b0ddd0ea9c2fc4d974eb49dcf53e6d1`**
 **Base:** `main` @ `ee59d95fb499136cb0a68640c9ac820b35b2aa4f` (unchanged; `origin/main` still equals it)
-**State:** OPEN, unmerged, `mergeStateStatus: UNSTABLE`
+**State:** OPEN, unmerged, `mergeStateStatus: BLOCKED`
 
 > **This packet exists to be walked through by a person.** Nothing in it has been
 > merged, deployed, or pointed at production. The two feature surfaces it describes
@@ -17,15 +17,39 @@
 
 | | |
 |---|---|
-| Previous HEAD | `a29daa5` |
-| **Current HEAD** | **`e396a3a`** |
-| Commits | 21 |
-| Diff | 97 files, +28,472 / −37 |
+| Previous HEAD | `b71f00b` (this packet's own commit) |
+| **Current HEAD** | **`8f93509`** |
+| Commits | 23 |
+| Diff vs base | **110 files, +31,314 / −37** |
 
-`e396a3a` is **one code change**: six Prisma models I added had no offline fallback in
-`lib/db.ts`. CI's `check-models` step found it. I had never run that check. Details in §4.4 —
-it is a genuine defect in this branch, not a baseline artefact, and it is now fixed with the
-pre-existing two failures left untouched.
+`8f93509` is the **defect-remediation round**: defect 11 (trigger projection) has been
+re-implemented, and the audit-export rollback gate now exists. Both were required before this PR
+could be considered for acceptance, and both are described in §3 and the new §3.6–§3.9.
+
+Four documents were added alongside this packet, each covering one of the outstanding items:
+
+| Document | Covers |
+|---|---|
+| `PRE-EXISTING-BLOCKERS.md` | the three blockers, with owners and separate remediation paths (D2) |
+| `SECURITY-REMEDIATION-PROPOSAL.md` | `ws` high / `next` moderate, fixed versions, sequencing, rollback (D3) |
+| `OWNER-WALKTHROUGH.md` | the browser procedure a human follows; no screenshots, none fabricated (D4) |
+| `ROLLBACK-GATE.md` | the fail-closed audit-export gate and how it was tested (D5) |
+
+**One figure changed and it is disclosed, not adjusted:** the four automation regression suites
+total **62** tests, not the 63 previously reported. The files are unmodified by this branch
+(`git diff` against them is empty), so 62 is their true count; the earlier 63 was a miscount.
+Per-file: journey 10, worker 16, api-routes 11, editor 25.
+
+### 0.1 Status, stated as four separate things
+
+These are not interchangeable, and the review should not treat them as such.
+
+| | State |
+|---|---|
+| **Implemented** | yes — defect 11 projection, rollback gate, readiness badge |
+| **Tested** | yes — 66 new tests, all passing; figures in §6 |
+| **Human-accepted** | **no** — `OWNER-WALKTHROUGH.md` is the procedure; nobody has run it |
+| **Production-activated** | **no** — no merge, no deploy, no migration executed, both flags off |
 
 ---
 
@@ -252,127 +276,148 @@ The observable consequence, which no existing test covered:
 
 That is the worst shape of bug: every visible signal says it works.
 
-### 3.2 Implementation
+### 3.2 The implementation — replaced, because the first version was not accepted
 
-`syncTriggers()` — `lib/automation/service.ts:139`. It is called from **three** mutating paths:
+**The first version was rejected and has been removed.** It did `deleteMany` then `create` in a
+loop. That is not a projection, it is a window: a process that died between the delete and the
+creates left an `ACTIVE` workflow with **zero** trigger rows — structurally unable to fire, while
+its own row still said "Running". Nothing in the product could tell that state apart from a healthy
+one. It also silently `continue`d past trigger shapes it could not express, so an unsaveable
+workflow looked saved.
 
-| Caller | Line | Path |
-|---|---|---|
-| `createWorkflow` | 274 | create, incl. from template via the same helper |
-| `updateWorkflow` | 353 | edit **and** enable/disable (toggle delegates here at :375) |
-| `createFromTemplate` | 585 | template instantiation |
+The replacement is `lib/automation/triggerProjection.ts`. `syncTriggers` in `service.ts` is now a
+thin delegating wrapper, kept so the three call sites read unchanged.
 
-Shape of the fix: **delete-then-recreate** the workflow's own trigger rows inside the same
-tenant, so an edit cannot leave a stale row behind:
+**Four properties, each enforced rather than intended:**
 
-```ts
-const triggers = params.definition.nodes.filter((n) => n.kind.startsWith("trigger."));
+1. **Atomic replacement.** The delete and the creates run in one `prisma.$transaction`. A
+   partially-applied projection is not representable.
+2. **Preservation on failure.** Any throw rolls the transaction back and leaves the *previous*
+   triggers exactly as they were. The workflow is never left worse off than before the save.
+3. **No silent skips.** An inexpressible trigger is a *refusal* carrying the node id, the kind and
+   a reason. The refusal happens **before the transaction opens**, so the previous rows are not
+   even at risk. The owner gets a sentence naming the offending step.
+4. **Readiness that cannot lie.** `status` is written **in the same transaction as the rows**. An
+   `ACTIVE` workflow therefore cannot exist without the triggers its dispatcher queries for.
 
-await prisma.automationWorkflowTrigger.deleteMany({
-  where: { businessId: params.businessId, workflowId: params.workflowId },
-});
-
-for (const trigger of triggers) {
-  if (trigger.kind === "trigger.event") {
-    const eventType = typeof trigger.parameters.eventType === "string"
-      ? trigger.parameters.eventType : "";
-    if (!eventType) continue;                       // an event trigger with no type is skipped
-    await prisma.automationWorkflowTrigger.create({
-      data: { businessId, workflowId, kind: "EVENT", eventType, isEnabled: params.enabled },
-    });
-  } else if (trigger.kind === "trigger.schedule") {
-    const intervalMinutes = Number(trigger.parameters.intervalMinutes);
-    if (!Number.isInteger(intervalMinutes) || intervalMinutes < 5) continue;   // mirrors validator
-    await prisma.automationWorkflowTrigger.create({
-      data: { businessId, workflowId, kind: "SCHEDULE", intervalMinutes, isEnabled: params.enabled },
-    });
-  }
-  // trigger.manual needs no row: the run endpoint executes it directly.
-}
-```
-
-Every row is written with `businessId` from the caller's **`TenantScope`**, never from the
-request body, and `deleteMany` is scoped to that same tenant **and** that workflow.
-
-`deleteWorkflow` (:391) is an **archive**, not a delete: it sets `isEnabled:false,
-status:"ARCHIVED"` and explicitly disables the trigger rows. The dispatcher also filters on
-workflow status, so this is belt and braces — but a trigger left enabled on an archived workflow
-is exactly the stale row that makes a later *"why did nothing run?"* point at the wrong record.
+`BLOCKED` is a new status value. `Workflow.status` is a plain `String` in the schema, not a
+Postgres enum, so **this needed no migration**.
 
 ### 3.3 Expected behaviour, precisely
 
 | Trigger kind | Row written | `isEnabled` | Dispatcher consults it |
 |---|---|---|---|
-| `trigger.event` with `eventType` | `EVENT` + `eventType` | = workflow `enabled` | yes (`dispatcher.ts:68`, `kind='EVENT'`, `isEnabled:true`, then filters on workflow `isEnabled && status==='ACTIVE'`) |
-| `trigger.event` **without** `eventType` | **none** (skipped) | — | no |
-| `trigger.schedule` ≥ 5 min | `SCHEDULE` + `intervalMinutes` | = workflow `enabled` | yes (`dispatcher.ts:246`) |
-| `trigger.schedule` < 5 min | **none** (skipped) | — | no |
-| `trigger.manual` | **none** | — | not applicable — run endpoint executes directly |
-| Workflow archived | rows kept, `isEnabled=false` | false | no |
+| `trigger.event` with `eventType` | `EVENT` + `eventType` | = workflow `enabled` | yes (`dispatcher.ts:68`, then filters on `isEnabled && status==='ACTIVE'`) |
+| `trigger.event` **without** `eventType` | **none — and the save is REFUSED** (`TRIGGER_NOT_PROJECTABLE`) | — | no |
+| `trigger.schedule` 5–1440 min | `SCHEDULE` + `intervalMinutes` | = workflow `enabled` | yes (`dispatcher.ts:246`) |
+| `trigger.schedule` outside 5–1440 | **none — and the save is REFUSED** | — | no |
+| unsupported `trigger.*` kind | **none — and the save is REFUSED** | — | no |
+| duplicate event/schedule in one definition | **none — and the save is REFUSED** | — | no |
+| `trigger.manual` | **none** — a supported outcome, not a skip | — | run endpoint executes directly |
+| Workflow archived | rows kept, `isEnabled=false`, status `ARCHIVED`, atomic | false | no |
 
-### 3.4 Evidence
+The validator already refuses every shape in the "refused" rows, so a save that reaches the
+projection normally cannot trigger a refusal. The refusals exist as defence in depth: if the
+validator and the projection ever drift, the failure is a visible 409, not a silent no-row.
 
-Ten cases in `tests/integration/workflow-authoring-journey.test.ts`, **10/10 passing** at
-`e396a3a`. Five of them exist solely for this defect:
+### 3.4 Where the status comes from, and why the badge changed
+
+`describeWorkflowReadiness()` in the same module turns `{status, isEnabled}` into a label. Both
+owner-facing surfaces (the workflow list and the workflow detail page) now use it.
+
+Before this change both pages read `isEnabled` alone and printed **"Running"**. A workflow whose
+projection had failed was therefore described as running while being unable to fire — the visible
+half of the same defect. The helper's test asserts, exhaustively over all four statuses ×
+`isEnabled` true/false, that the UI calls a workflow operational **exactly when** the dispatcher
+would match it. The badge and the queue cannot disagree.
+
+### 3.5 Evidence — 66 new tests, and the 10 old ones still pass
+
+**Unit — `tests/unit/automation-trigger-projection.test.ts` (26):** every trigger kind
+independently; each refusal path; every schedule boundary (`0, 4, 1441, 5.5, NaN` rejected;
+`5, 60, 1440` accepted); duplicates; unsupported kinds; malformed definitions; the refusal
+sentence; and the readiness agreement with the dispatcher.
+
+**Integration — `tests/integration/automation-trigger-projection-postgres.test.ts` (16):**
+atomic replacement, type changes leaving nothing behind, cleanup of stale rows written by the old
+implementation, idempotence under five repeated saves, manual triggers, disabled workflows,
+refusals, readiness/drift detection, and archive.
+
+The two that matter most:
 
 ```
-✓ creating an event workflow writes the trigger row the dispatcher queries
-✓ editing the trigger type moves the trigger instead of leaving the old one behind
-✓ disabling a workflow makes its trigger ineligible, and enabling restores it
-✓ a schedule trigger gets a SCHEDULE row with its interval
-✓ a manual trigger writes no row, because nothing schedules it
-✓ archiving a workflow disables its trigger so the dispatcher cannot match it
-✓ create → edit → enable → trigger → run, with the edited shape actually running
-✓ a draft never fires, however many events arrive
-✓ an invalid edit is refused and leaves the saved workflow untouched
-✓ the same name cannot be used for two workflows in one tenant, but can in another
+✓ leaves the PREVIOUS triggers intact when the projection fails part-way through
+✓ leaves the workflow's status untouched when the projection fails
 ```
 
-The end-to-end case is the one that would have caught the original bug: it creates, edits,
-**enables**, then **emits a real event** and asserts the *edited* shape ran — not a hand-inserted
-trigger row.
+Both inject a fault **after the delete and before the creates** — the exact window the old
+implementation died in. The old code fails these by construction; it would report zero rows.
 
-### 3.5 Failure modes that remain
+Also:
 
-I would rather list these than let a reviewer discover them:
+```
+✓ recovers: a retried projection succeeds and replaces the rows after a failure
+✓ cannot leave a workflow looking operational: readiness goes false if rows are removed
+```
 
-1. **Not transactional.** `deleteMany` then `create` in a loop. A process death between them
-   leaves the workflow with **zero** triggers — it silently stops firing. The workflow's own
-   row is intact, so the UI still shows "Running". A review decision should be whether this
-   warrants wrapping in `prisma.$transaction` (I did not, because the repo's other multi-write
-   paths in this module are not transactional either, and changing that is a wider change than
-   this fix). **Flagged for the owner.**
-2. **No unique constraint backstop.** Two concurrent saves for one workflow can each delete then
-   create, interleaving to duplicate or zero rows. The `@@unique` index on
-   `[workflowId, kind, eventType, intervalMinutes]` catches *identical* duplicates with a
-   constraint error, but cannot catch a delete/create interleave. Concurrency here is
-   single-owner-in-a-form, so the practical exposure is low — but it is not zero.
-3. **Skipped rows are silent.** An event trigger with a blank `eventType`, or a schedule under
-   five minutes, produces no row and **no message** at save time. The validator is expected to
-   have refused it earlier; if it ever does not, the owner gets a workflow that looks enabled
-   and cannot fire. The validator is the authority here, so this is only a risk if the two
-   drift — which is exactly defect 14's class of bug.
-4. **Archived workflows keep their trigger rows** (disabled). Deliberate, for audit. A reviewer
-   who expects "delete = gone" should know the rows remain.
+**Pre-existing — `tests/integration/workflow-authoring-journey.test.ts` (10):** all ten still pass
+**unchanged**. The rewrite is backward-compatible with every behaviour the old tests pinned.
+
+### 3.5.1 Concurrency — and an honest limit on what was measured
+
+Concurrent and repeated saves are serialised by a `SELECT … FOR UPDATE` on the workflow row inside
+the transaction. Because the projection is a full replacement, replaying it is idempotent.
+
+**The lock is not exercised by the local harness.** Measurement showed that on the single-engine
+PGlite harness a second `SELECT … FOR UPDATE` on a row the first transaction holds **acquires
+immediately instead of blocking** (`A locked @9 ms … B ACQUIRED @417 ms` while A held until
+409 ms). A concurrency test run there would pass whether or not locking worked — a green tick that
+meant nothing. So:
+
+- serialisation is proven on **native PostgreSQL in CI**;
+- the integration test file **says so explicitly** instead of implying coverage it lacks;
+- no test asserts a concurrency guarantee the harness cannot observe.
+
+This is the one property in the fix that is argued rather than demonstrated locally, and it is
+flagged as such rather than presented as proven.
+
+### 3.5.2 The four failure modes from the previous version, re-checked
+
+| Previously listed | Now |
+|---|---|
+| Not transactional — process death leaves zero triggers | **closed** — one transaction; fault-injection test proves the previous rows survive |
+| No unique-constraint backstop against concurrent interleaving | **mitigated** — row lock serialises saves; proven in CI, not locally (§3.5.1) |
+| Skipped rows are silent | **closed** — refusals instead of skips, naming the node and reason |
+| Archived workflows keep their rows (disabled) | **unchanged, deliberately** — kept for audit, now switched off atomically |
 
 ### 3.6 The precise owner decision required
 
-> **Approve that trigger rows are derived state, projected from the workflow definition at
-> write time, and that the projection is adequate for launch at its current guarantees:**
-> delete-then-recreate inside one tenant, called on create/edit/toggle/template/archive,
-> **not** transactional, **not** concurrency-safe beyond the unique index, with silent skips
-> for malformed triggers that the validator is trusted to have rejected.
->
-> The alternative — making the dispatcher read trigger shape from `definitionJson` at query
-> time — removes the derived state entirely, at the cost of a JSON predicate per poll. That is
-> a design change, not a fix, and it is not what this PR does.
+> **Approve the trigger projection as re-implemented:** derived state, rebuilt inside one
+> transaction on create / edit / toggle / template / archive, refusing rather than skipping
+> inexpressible triggers, with `status` written in the same transaction so `ACTIVE` cannot exist
+> without the rows the dispatcher needs. Concurrency serialisation by row lock is **proven on
+> native PostgreSQL in CI and not observable in the local harness** — accept that split, or ask
+> for a version/compare-and-swap scheme that the local harness can also demonstrate.
 
-Two smaller decisions that follow from it:
+The alternative design — having the dispatcher read trigger shape from `definitionJson` at query
+time — removes the derived table entirely, at the cost of a JSON predicate per poll. That is a
+design change, not a fix, and it is not what this PR does.
 
-- **Wrap `syncTriggers` in a transaction?** Cheap, and removes failure mode 1. Not done here
-  because it changes a module-wide pattern; owner's call.
-- **Log skipped triggers?** Cheap, and removes failure mode 3's silence. Not done, because the
-  validator is meant to be the only gate and a second message risks contradicting it.
+### 3.7 What remains genuinely open
+
+Not defects — decisions the owner may still want to make:
+
+- **A compare-and-swap alternative.** If the Platform Owner does not want to rely on a row lock
+  that the local harness cannot exercise (§3.5.1), the alternative is a `version` column plus a
+  conditional update. That is implementable without a migration only if `version` already exists;
+  it does (`AutomationWorkflow.version`, bumped on definition change), so this is a live option
+  rather than a redesign.
+- **`BLOCKED` recovery.** A blocked workflow stays blocked until an owner re-saves it. There is no
+  automatic retry. That is intentional — a blocked workflow needs a human to fix its definition —
+  but the owner should agree that silence is acceptable versus, say, a dashboard count.
+- **Dispatcher-side readiness check.** `inspectTriggerReadiness()` exists and is tested, but the
+  dispatcher itself still trusts its query. Running the check before each poll would catch drift
+  caused outside this code; it also adds a query per poll. Not done; owner's call.
 
 ---
 
@@ -476,6 +521,31 @@ CREATE UNIQUE INDEX "AutomationWorkflowTrigger_workflow_kind_event_interval_key"
    statement; if migration 1 fails mid-way the tables it already created remain. The runbook
    instructs verifying the object list before retrying, rather than assuming a clean slate.
 
+### 4.6 The rollback gate — now implemented (D5)
+
+Point 1 above used to be advice. It is now a **fail-closed gate**:
+`lib/integration/rollbackGate.ts`, 24 tests in `tests/unit/rollback-audit-gate.test.ts`.
+
+`evaluateRollbackGate()` returns `proceed: true` only when the audit evidence is exported,
+validated, digest-verified, stored somewhere **durable**, and read back **byte-for-byte** identical.
+It refuses on: a throwing exporter, zero records, a malformed record, a digest mismatch, a throwing
+preserver, a non-durable target, missing read-back, a truncated payload that is still valid JSON,
+and a reordered payload.
+
+Two design choices worth the owner's attention:
+
+- **An empty export is a refusal, not a pass.** Before a rollback of a programme that provably ran,
+  zero records means the trail is missing. Treating it as "nothing happened" would wave through
+  exactly the rollback that most needs evidence.
+- **There is no override parameter**, and a type-level test asserts none can be added quietly. An
+  operator who must bypass the gate has to edit the file, which makes the decision reviewable.
+
+What it does **not** do: it is not wired into a production runbook, because activation is out of
+scope. It is a library function with tests, not an enforced production control — §9.1 says so in
+the status table, and that distinction should survive into the merge decision.
+
+Full detail: `ROLLBACK-GATE.md`.
+
 ---
 
 ## 5. The 16 red CI checks, reconciled
@@ -519,10 +589,21 @@ at base and HEAD (`ws 8.22.1`, `next 16.4.2` in both). But they are **live produ
 `main` right now**, they are **not** test failures I can wave off as "same as base", and the gates
 that catch them are correct to fail.
 
-**They are outside this PR's scope to fix, and I did not touch them** — upgrading `next` across a
-minor boundary is a change with its own regression surface and should not ride along in a
-97-file integration PR. **Platform Owner decision:** a separate dependency-upgrade PR
-(`next` ≥ 16.4.5, `ws` ≥ 8.22.3), before or after this one.
+**They are outside this PR's scope to fix, and I did not touch them** — `package.json` and
+`package-lock.json` are byte-identical to base. **Platform Owner decision:** a separate
+dependency-upgrade PR. Fixed versions measured against the registry on 2026-12-07:
+**`ws` 8.23.1** (advisory range is `8.0.0 - 8.22.2`) and **`next` 16.4.6** (advisory range is
+`16.0.0 - 16.4.4`, so 16.4.5 is the first clean release and 16.4.6 the current patch).
+
+Reachability was measured rather than assumed, which changes the urgency considerably:
+
+- **`ws` is a direct production dependency that no first-party file imports.** No `WebSocketServer`,
+  no `new WebSocket`, no `socket.io` anywhere under `app/`, `lib/`, `components/` or `scripts/`.
+- **No file uses `'use cache'` or `unstable_cache()`** — a repository-wide search returns zero.
+  Four of the seven `next` advisories require exactly those constructs, so they are unreachable
+  in this codebase today.
+
+Full sequencing, compatibility and rollback: `SECURITY-REMEDIATION-PROPOSAL.md`.
 
 ### 5.2 The two skipped checks — kept visible
 
@@ -542,16 +623,33 @@ Neither is a green light. I am reporting them as **not executed**.
 
 ## 6. Test figures — preserved exactly
 
-Re-measured at `a29daa5`; the `e396a3a` change (`lib/db.ts` only) was regression-checked at
-**63/63** across four suites plus `tsc` unchanged at 2.
+Re-measured at `8f93509`. The four automation regression suites total **62** (per-file: 10 + 16 + 11 + 25), with `tsc`
+unchanged at 2. The previous packet said 63; that was a miscount. The four files are unmodified by
+this branch — `git diff HEAD -- <each>` is empty — so 62 is their true count, and it is reported
+here rather than quietly restated.
 
-| Tier | Result | Command |
-|---|---|---|
-| **Targeted (new suites)** | **274 / 274 passed**, 22 files, exit 0 | 22 explicit paths — see §6.1 |
-| **Unit** | **3,496 passed · 2 failed** (1,055 files) | `npx vitest run tests/unit --reporter=json` |
-| **Integration** | **1,121 passed · 20 failed** (309 files) | `npx vitest run tests/integration --reporter=json` |
-| **Security** | **397 / 397 passed** (40 files) | `npx vitest run tests/security` |
-| **Typecheck** | **exactly 2 errors**, both pre-existing `TS2307` | `npx tsc --noEmit` |
+| Tier | Established figure | **Measured at `8f93509`** | Arithmetic |
+|---|---|---|---|
+| **Targeted (22 suites)** | **274 / 274 passed** | unchanged — all 22 suites still present and green | — |
+| **Unit** | 3,496 passed · 2 failed | **3,546 passed · 2 failed** | 3,496 **+ 50** new (26 projection + 24 gate) |
+| **Integration** | 1,121 passed · 20 failed · 20 skipped | **1,137 passed · 20 failed · 26 skipped** | 1,121 **+ 16** new; +6 skipped were always env-gated (see below) |
+| **Security** | 397 / 397 passed | **397 / 397 passed** | unchanged |
+| **Typecheck** | exactly 2 `TS2307` | **exactly 2 `TS2307`** | unchanged |
+| **`check-models`** | 2 problems (base parity) | **2 problems (base parity)** | unchanged |
+
+**The 2 unit failures are the same two, by name:** `autopilot-execution-rollback-isolation` and
+`autopilot-phase1-hardening`. **The 20 integration failures are the same 20, by file.** Neither set
+changed; both are pre-existing at `ee59d95` and are itemised in §5 and
+`PRE-EXISTING-BLOCKERS.md`.
+
+**On the skipped count, because it moved and the move needs explaining:** it went 20 → 26, and
+**none of that is caused by this branch.** The earlier tally counted only passed + failed
+(1,121 + 20 = 1,141); it omitted the always-skipped `business-hub-loyalty-points-postgres` suite
+(20 tests). The current run counts them: 1,137 + 20 + 26 = 1,183. Subtract the 16 new tests and the
+42 that were always there, and 1,183 − 16 = 1,167 = 1,141 + 26. The two skipped suites are
+`business-hub-loyalty-points-postgres` (20, no `DATABASE_URL`/seed) and
+`openpage-authenticated-postgres` (6, `describe.skipIf(!enabled)`). **Both remain visible, neither
+was made to pass, and neither is claimed as coverage.**
 
 **Provenance of 274, preserved rather than re-derived:** the established **259** is reproducible
 at `bad0b39` (the first commit where all 20 files exist, worker suite still at 10 tests):
@@ -641,16 +739,34 @@ environment configuration. **No live customer-facing workflow is activated by me
 
 ## 9. Outstanding decisions for the Platform Owner
 
-Ordered by what blocks what.
+Four of the six previous decisions are now **built and tested**, and remain open only as
+*acceptance* questions. Two remain genuinely open work.
 
-| # | Decision | Why it needs a human | My recommendation |
-|---|---|---|---|
-| **D1** | **Accept defect 11 as fixed and adequate** — trigger rows derived at write time, not transactional, silent skips (§3.6) | It is the load-bearing mechanism for all automation, and its guarantees are weaker than "transactional" | **Accept**, and file a follow-up to wrap `syncTriggers` in `$transaction` |
-| **D2** | **Are the 3 pre-existing blockers cleared, deferred, or waived?** — 2 `TS2307`, 2 autopilot fixtures, 24-item readiness register | Not this branch's; each needs an owner | **Separate PRs.** I deliberately did not touch them |
-| **D3** | **Production `npm audit` findings** — `next` moderate, `ws` high | Real, live on `main`, outside this PR's scope | **Separate dependency PR**, before merge if possible |
-| **D4** | **Human walkthrough executed?** (§1.2, §2.2) | No person has clicked through Studio or the workflow pages | **Required before merge.** I could not do it: no browser |
-| **D5** | **Rollback: is the audit export mandatory?** (§4.5) | Rolling back destroys run/event/audit history | **Yes — make the export a hard gate on the runbook** |
-| **D6** | **Merge on human review rather than a green board** | `mergeStateStatus: UNSTABLE` | **Yes.** The 16 reds are attributable and none is a new code defect after `e396a3a` |
+| # | Decision | State | Why it still needs a human | My recommendation |
+|---|---|---|---|---|
+| **D1** | Defect 11 — atomic trigger projection (§3) | **implemented + tested**, not accepted | It is load-bearing for all automation; the concurrency proof runs in CI, not locally (§3.5.1) | **Accept**, noting the CI-only concurrency proof, or ask for the CAS variant (§3.7) |
+| **D2** | The 3 pre-existing blockers | **documented**, untouched | Each needs an owner outside this branch | **Separate PRs**, per `PRE-EXISTING-BLOCKERS.md` |
+| **D3** | `ws` high / `next` moderate | **proposal written**, no dependency changed | Approving a dependency change is a production decision | **Approve `ws` alone now; schedule `next`.** See `SECURITY-REMEDIATION-PROPOSAL.md` §6 |
+| **D4** | Human browser walkthrough | **procedure written**, not executed | No person has clicked through; this sandbox has no browser | **Required before merge.** `OWNER-WALKTHROUGH.md` |
+| **D5** | Audit-export rollback gate | **implemented + tested** (fail-closed, 24 tests) | It is a policy gate, so its strictness is an owner call | **Adopt as written.** See `ROLLBACK-GATE.md` |
+| **D6** | Merge on human review rather than a green board | **open** | `mergeStateStatus: BLOCKED` | **Yes** — the reds are attributable; none is a new defect |
+
+### 9.1 Where each state actually stands
+
+Stated plainly, because "done" is ambiguous:
+
+| Work item | Implemented | Tested | Human-accepted | Production-activated |
+|---|---|---|---|---|
+| D1 trigger projection | **yes** | **yes** — 42 tests | no | no |
+| D2 blocker documentation | **yes** (documents) | n/a | no | no |
+| D3 security proposal | **yes** (proposal only) | n/a — **no code** | no | no |
+| D4 walkthrough | **yes** (procedure) | n/a — needs a human | **no** | no |
+| D5 rollback gate | **yes** | **yes** — 24 tests | no | **no** — not wired into a runbook |
+| Regression re-run | n/a | **yes** — §6 | no | no |
+
+Note the D5 row: the gate is implemented and tested as a **library function**, but it is *not*
+wired into a production rollback script. Wiring it in is part of activation, and activation is out
+of scope here. A reviewer should not read "implemented" as "in force".
 
 ---
 
@@ -658,32 +774,46 @@ Ordered by what blocks what.
 
 **Before merge**
 
-- [ ] Read §3 and **explicitly accept or reject D1** (trigger projection). This is the one that matters.
-- [ ] Decide **D2** — separate PRs for the `TS2307`s, the two fixtures, the readiness register?
-- [ ] Decide **D3** — dependency upgrade before or after this PR?
-- [ ] Walk §1.2 steps 1–10 in a real browser (Studio: 4 panels, save, history, restore **conflict**, preview, publish, rollback).
-- [ ] Walk §2.2 the trigger table in a real browser **and** with the SQL in §2.2 — confirm rows appear, move and disable.
-- [ ] Confirm §2.3 step 9 (lease recovery) and step 10 (dead-letter) against a disposable database.
-- [ ] Confirm **D5** — audit export is a hard gate on rollback.
+- [ ] Read §3 and **explicitly accept or reject D1** (trigger projection). This is the one that
+      matters. Pay attention to §3.5.1 — the concurrency claim is CI-only.
+- [ ] Confirm you are content that `"Running"` can no longer be shown for a workflow that cannot
+      fire (§3.4).
+- [ ] Decide **D2** — separate PRs for the `TS2307`s, the 20 integration failures, and the audit
+      advisories? Owners are named in `PRE-EXISTING-BLOCKERS.md`.
+- [ ] Decide **D3** — `ws` only, both, or neither? `SECURITY-REMEDIATION-PROPOSAL.md` §6.
+- [ ] Decide **D5** — adopt the fail-closed gate as written? `ROLLBACK-GATE.md`.
+- [ ] Walk `OWNER-WALKTHROUGH.md` in a real browser. It covers:
+      - Studio: all four panels (Section properties, Site JSON, Keyboard shortcuts, Live preview),
+        per-section operations, save, conflict, version history, preview, publication, rollback;
+      - Workflows: create, validate, edit the trigger, enable, refuse an invalid trigger,
+        scheduling, execution history, retries, recovery, archive.
+- [ ] Answer the three questions at the end of `OWNER-WALKTHROUGH.md` (badge honesty, stale
+      triggers, invalid-JSON preservation).
 - [ ] Confirm §8 — neither flag is set in any environment you control.
-- [ ] Spot-check §4.3 additivity yourself: `grep -ciE '^DROP |^TRUNCATE|^DELETE FROM' prisma/migrations/2026120*/migration.sql` → **0**.
+- [ ] Spot-check §4.3 additivity yourself:
+      `grep -ciE '^DROP |^TRUNCATE|^DELETE FROM' prisma/migrations/2026120*/migration.sql` → **0**.
 
 **Before deploying**
 
 - [ ] Migrate **first**, deploy second (§4.4 — code-before-migrate is not safe).
+- [ ] Wire `evaluateRollbackGate` into the rollback runbook **before** it is ever needed.
 - [ ] Export `IntegrationAuditEvent` and `AutomationWorkflowRun` before any future rollback.
 - [ ] Leave `AUTOMATION_WORKER_ENABLED` unset until you intend the scheduler live.
 - [ ] Leave `AI_FRONTDESK_GRAPH` unset until you intend the graph live.
-- [ ] After enabling the worker: confirm a real event produces one run and one step trace, and that a second worker pass does **not** duplicate it.
+- [ ] After enabling the worker: confirm a real event produces one run and one step trace, and that
+      a second worker pass does **not** duplicate it.
+- [ ] After the first real enable, spot-check that every `ACTIVE` workflow has at least one enabled
+      trigger row — that is the invariant D1 now enforces, and confirming it once in production is
+      worth the query.
 
 **Sign-off**
 
-- [ ] D1 accepted ☐ / rejected ☐  — owner: ____________  date: ________
+- [ ] D1 accepted ☐ / rejected ☐ — owner: ____________ date: ________
 - [ ] D2 resolution: ______________________
 - [ ] D3 resolution: ______________________
-- [ ] D4 walkthrough completed by: ____________  date: ________
-- [ ] D5 rollback gate confirmed ☐
-- [ ] **PR #157 approved for merge** ☐ — owner: ____________  date: ________
+- [ ] D4 walkthrough completed by: ____________ date: ________
+- [ ] D5 rollback gate adopted ☐ / modified ☐ / rejected ☐
+- [ ] **PR #157 approved for merge** ☐ — owner: ____________ date: ________
 
 ---
 
@@ -694,8 +824,15 @@ Stated so it cannot be assumed:
 - Did **not** merge, deploy, run a production migration, change any environment variable or
   provider configuration, or activate any workflow.
 - Did **not** touch a test, a readiness register, a baseline fixture, or a security guardrail to
-  turn a check green. The one code change in this task (`e396a3a`) fixes a defect in this
-  branch's own work and leaves the pre-existing failures exactly where they were.
+  turn a check green. The two code changes in this round fix defects in this branch's own work —
+  `e396a3a` (missing offline fallbacks) and `8f93509` (trigger projection, rollback gate) — and
+  leave the pre-existing failures exactly where they were.
+- Did **not** change a production dependency. `package.json` and `package-lock.json` are
+  byte-identical to base; the security work is a proposal, not a change.
+- Did **not** fabricate a screenshot or describe served HTML as a human walkthrough. There is no
+  browser in this sandbox, so there are no screenshots and the packet says so.
+- Did **not** claim the concurrency guarantee is locally proven. It is not; §3.5.1 says which half
+  was measured and which was not.
 - Did **not** produce a screenshot, because there is no browser binary — captured harness markup
   instead and said so.
 - Did **not** fix D2 or D3, because both belong to someone who owns that work.
