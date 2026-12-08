@@ -638,6 +638,10 @@ function createFallbackPrisma(): any {
     agentAdminNotificationReview: emptyModel(),
     agentAdminNotificationAttempt: emptyModel(),
     agentAdminNotificationCallback: emptyModel(),
+    // Product lifecycle execution ledger. Offline reads are empty and writes refuse.
+    productLifecycleExecutionRun: emptyModel(),
+    productLifecycleExecutionTask: emptyModel(),
+    productLifecycleExecutionEvent: emptyModel(),
     agentReferralReportSnapshot: emptyModel(),
     agentReferralReportRevision: emptyModel(),
     agentReferralReportMember: emptyModel(),

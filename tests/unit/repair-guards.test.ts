@@ -166,6 +166,10 @@ describe("runtime and schema guards", () => {
       "20261120000000_agent_referral_revision_write_fence",
       "20261121000000_agent_notification_attempt_history",
       "20261122000000_agent_notification_recovery_audit",
+      // Product lifecycle execution ledger: three additive evidence/work tables with
+      // append-only event protection; no entitlement, payment, subscription or customer-access
+      // mutation is performed by this migration.
+      "20261122000000_product_lifecycle_execution_ledger",
       "20261123000000_agent_notification_replay",
       "20261124000000_user_role_session_revocation",
       "20261125000000_media_storage_identity",
