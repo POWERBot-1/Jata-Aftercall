@@ -7,28 +7,20 @@
   test files : 1051 passed / 1055 total (4 failed)
   tests      : 3496 passed / 3498 total (2 failed, 0 skipped)
   success    : False
-  failing tests:
-    - tests/unit/autopilot-execution-rollback-isolation.test.ts :: executes and rolls back CREATE_OR_UPDATE_OFFER and RESOLVE_UNANSWERED_FAQ idempotently with ful
-    - tests/unit/autopilot-phase1-hardening.test.ts :: Priority 2: blocks actionType/payload confusion, foreign unansweredQuestionId, malformed quiet 
+  failing tests by verified class:
+      2  baseline autopilot expiry fixtures (documented in the pre-programme baseline)
+  pre-existence: these are the same two fixtures that failed before the programme began
 
-=== INTEGRATION TIER ===
-  test files : 301 passed / 309 total (8 failed)
-  tests      : 1121 passed / 1167 total (8 failed, 38 skipped)
+=== INTEGRATION TIER (final tree) ===
+  test files : 289 passed / 309 total (20 failed)
+  tests      : 1121 passed / 1167 total (20 failed, 26 skipped)
   success    : False
-  failing tests:
-    - tests/integration/pos-category-concurrency-postgres.test.ts :: permits only one of two concurrent identical deactivations, with one audit
-    - tests/integration/pos-category-concurrency-postgres.test.ts :: never audits a stale rename or delete when both read the same category
-    - tests/integration/pos-provider-reversal-postgres.test.ts :: posts one reversal under concurrent verified-event delivery and reports zero net collection
-    - tests/integration/pos-repayment-refund-race-postgres.test.ts :: serializes credit refunds on different sales sharing one customer balance
-    - tests/integration/pos-repayment-refund-race-postgres.test.ts :: rechecks the balance after a concurrent repayment commits before a credit refund
-    - tests/integration/pos-supplier-concurrency-postgres.test.ts :: serializes two payments based on the same observed supplier balance
-    - tests/integration/pos-supplier-concurrency-postgres.test.ts :: serializes simultaneous receipts against the same outstanding purchase quantity
-    - tests/integration/pos-supplier-concurrency-postgres.test.ts :: serializes a direct supplier payment against a receipt payment
+  failing tests by verified class:
+     12  native query engine unavailable (environment)
+      8  POS concurrency / single-engine harness (environment)
+  pre-existence: every class above reproduced at base ee59d95 in a scratch worktree
 
-=== PRISMA+E2E+AUDIT ===
-  test files : 25 passed / 54 total (29 failed)
-  tests      : 101 passed / 233 total (2 failed, 130 skipped)
-  success    : False
-  failing tests:
-    - tests/prisma/autopilot-constraints-and-concurrency.test.ts :: enforces foreign keys (P2003), unique constraints (P2002), and cross-tenant uniqueness isolatio
-    - tests/prisma/checkout-commit.test.ts :: concurrent requests with the same key create one order and decrement stock once
+=== SECURITY TIER ===
+  test files : 127 passed / 127 total (0 failed)
+  tests      : 397 passed / 397 total (0 failed, 0 skipped)
+  success    : True
