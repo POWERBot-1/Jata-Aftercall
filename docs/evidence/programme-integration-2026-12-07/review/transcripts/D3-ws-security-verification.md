@@ -65,6 +65,21 @@ reported as passing.
 verified byte-identical by SHA-256. PR #157's working tree is clean at `226534f`;
 **no `ws` change has entered PR #157.**
 
+## Next.js — still OPEN, and why it is not waived
+
+`next` is installed at **16.4.2**; the advisory range is `16.0.0 - 16.4.4` (moderate). **Seven**
+advisories are open, including *SVG rejection bypass in the image optimization*:
+cache disclosure/poisoning (3), information disclosure across root params, HttpOnly cookie
+exposure on the Edge runtime, and cross-client response injection when forwarding fetched
+responses. Nothing in this PR changes any of them, and no patch is supplied for them.
+
+The `remotePatterns` surface is stated as it is, not as a waiver:
+`next.config.*` sets `remotePatterns: [{ protocol: "https", hostname: "**" }]`, so the image
+optimiser will fetch from **any** HTTPS host. `dangerouslyAllowSVG` is **not set** (re-verified),
+so the current default (`false`) rejects remote SVGs. That means the SVG advisory is gated **by
+one config default, not by unreachability** — flipping that one flag would expose it. It is
+recorded as an open finding for independent remediation, not as a satisfied control.
+
 ## Why the separate branch is BLOCKED
 
 Creating the branch is not blocked technically — it is blocked by the *scope*

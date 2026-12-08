@@ -158,6 +158,28 @@ would have blocked a legitimate rollback. It now resolves against `activeSchema`
 connection actually uses. This is exactly the class of defect that only appears when the gate is
 driven through its real path instead of unit-tested in isolation.
 
+### The pipeline order, verified against the script
+
+The gate is `export → reject empty evidence → validate → digest → durable write → read-back
+verification → destructive operations`, and the destructive step is unreachable if any earlier one
+fails. Each stage was tested by making it fail on purpose:
+
+| Stage | How it was made to fail | Outcome |
+|---|---|---|
+| export | exporter throws | refuse, exit 1, **nothing dropped** |
+| reject empty evidence | zero rows for the tenant | refuse, exit 1, nothing dropped |
+| validate | a record with no tenant | refuse, exit 1, nothing dropped |
+| durable write | evidence directory unwritable (`ENOTDIR`) | refuse, exit 1, nothing dropped |
+| read-back verification | file truncated/reordered after write | refuse (unit layer), nothing dropped |
+| schema identity | `--schema` ≠ connection's `search_path` | refuse, exit 1, nothing dropped |
+| destructive | all stages pass | **9 dropped, `Business` untouched**, evidence retained |
+
+**Schema-aware export outside `public`.** The export used to check table existence with a
+hardcoded `table_schema = 'public'`, so in any other schema it found nothing and refused with
+"the audit trail is missing". It now resolves against the connection's `activeSchema`. Verified by
+running the whole suite in a schema that is not `public` — the successful `--execute` case passes
+there, which it could not have done under the old code.
+
 ### The two incidents, precisely
 
 Both are recorded because "we had an incident" is not accountability unless the blast radius is

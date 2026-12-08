@@ -24,11 +24,57 @@ The distinction that matters for the review:
 
 ```bash
 # From the repository root, on branch arena/0e76ed7c-jata-aftercall
-git log -1 --format='%H %s'          # expect b71f00b or later on this branch
+git log -1 --format='%H %s'          # expect e121f63 or later on this branch
 npx next dev --webpack --port 3111 --hostname 0.0.0.0
 ```
 
-Then open `http://localhost:3111`. Two flags must be **off** for the workflow half of this
+Then open `http://localhost:3111`.
+
+**Verified that the server actually serves the editor** (this is *not* acceptance — no human has
+looked at it yet, and no screenshots exist):
+
+| Check | Result |
+|---|---|
+| `next dev` starts | **yes** — "Ready in 347ms" |
+| `/` | **200** |
+| `/dev/website-studio-preview` (the WebsiteStudio editor, no auth) | **200**, 119 KB |
+| `/dashboard/studio` | **307** (redirects — needs a signed-in owner) |
+| `/dashboard/businesses/<id>/studio` | the Studio editor behind auth (Part A) |
+| `/dashboard/erp/<businessId>/automation` | the workflow surface (Part B) |
+| editor controls present in the served bundle | **yes** — `Website sections`, `Section properties`, `Site JSON`, `Keyboard shortcuts`, `Version history` all found in `app/dev/website-studio-preview/page.js` |
+
+The controls are client-hydrated, so they do not appear in the server-rendered HTML — they are in
+the page bundle, which is why the check above fetches the chunk rather than grepping the HTML.
+**A 200 and a string in a bundle is not evidence that the UI works.** It is evidence that the
+server starts and ships the surface, which is what makes the walkthrough below executable.
+
+**Who can run Part A without an account:** use `/dev/website-studio-preview`. Part A's tenant
+isolation and publication steps still need a real signed-in owner.
+
+### The one limitation that affects the walkthrough itself
+
+In *this* sandbox the server starts and routes render, but **any database-backed query fails**:
+
+```
+prisma:error  Invalid `prisma.business.findMany()` invocation:
+Prisma Client could not locate the Query Engine for runtime "debian-openssl-3.0.x"
+```
+
+That is the same egress restriction that blocks `prisma generate` (the engine binaries live at
+`binaries.prisma.sh`, which this sandbox cannot reach). Consequences for the walkthrough:
+
+| Part | Runnable here? | Why |
+|---|---|---|
+| `/dev/website-studio-preview` (client-state editor) | **yes** | no database access on load |
+| A1–A5 editor controls, JSON drawer, shortcuts | **yes** — on that route | client-side state |
+| A6–A8 draft/publish/rollback | **no** | these hit the API and the database |
+| A9–A10 tenant isolation | **no** | requires authenticated, DB-backed requests |
+| B1–B10 the whole automation surface | **no** | every step is database-backed |
+
+So Part A's *inspection* steps can be demonstrated here, and everything that persists cannot. The
+walkthrough must be run in an environment with a working Prisma engine (a normal `npm install`
+with network access, or CI). **This is a limitation of the sandbox, not of the branch** — but it is
+stated here so nobody mistakes "the page rendered" for "the flow works". Two flags must be **off** for the workflow half of this
 walkthrough (they are off by default, and the walkthrough asserts that):
 
 ```bash
@@ -214,3 +260,59 @@ Three specific questions for the reviewer:
 3. Did invalid JSON in **Site JSON** leave the previous draft intact? (§A3.6)
 
 A "yes" to the first two, or a "no" to the third, is a defect and should block acceptance.
+
+---
+
+## Acceptance record — to be completed by the Platform Owner only
+
+**This table is deliberately empty.** No acceptance has been recorded, and none may be inferred from
+the automated suites. The technical gates under D1/D5 are evidence that mechanisms behave; they say
+nothing about whether a person can use the product.
+
+| Field | Value |
+|---|---|
+| Reviewer (Platform Owner) | _not recorded_ |
+| Date and time | _not recorded_ |
+| Branch / commit reviewed | _not recorded_ |
+| Environment (URL, browser, version) | _not recorded_ |
+| Part A — Website Studio | **NOT REVIEWED** |
+| Part B — Automation Engine | **NOT REVIEWED** |
+| Defects found (IDs / one line each) | _not recorded_ |
+| Decision | **NO DECISION RECORDED** |
+
+### Part A checklist — for the reviewer to tick
+
+| # | Step | Pass | Fail | Note |
+|---|---|---|---|---|
+| A1 | Editor opens; canvas, left rail, right rail, toolbar all present | ☐ | ☐ | |
+| A2 | Canvas toolbar and editing controls operate | ☐ | ☐ | |
+| A3 | JSON drawer opens; validation reports errors and refuses invalid JSON | ☐ | ☐ | |
+| A4 | Keyboard shortcuts match the documented set | ☐ | ☐ | |
+| A5 | Version history lists prior versions | ☐ | ☐ | |
+| A6 | Draft restores after reload | ☐ | ☐ | |
+| A7 | Publish makes the change live | ☐ | ☐ | |
+| A8 | Rollback restores a prior version | ☐ | ☐ | |
+| A9 | Rollback does **not** silently publish | ☐ | ☐ | |
+| A10 | Tenant isolation: another business's site is not reachable or editable | ☐ | ☐ | |
+
+### Part B checklist — for the reviewer to tick
+
+| # | Step | Pass | Fail | Note |
+|---|---|---|---|---|
+| B1 | Create a workflow | ☐ | ☐ | |
+| B2 | Edit and validate it | ☐ | ☐ | |
+| B3 | Save it | ☐ | ☐ | |
+| B4 | Reload; the workflow persisted | ☐ | ☐ | |
+| B5 | Trigger projection is visible and consistent with the definition | ☐ | ☐ | |
+| B6 | Status is accurate (never ACTIVE/Running when it cannot fire) | ☐ | ☐ | |
+| B7 | Execute a test run | ☐ | ☐ | |
+| B8 | Execution history lists the run | ☐ | ☐ | |
+| B9 | Retries behave as documented | ☐ | ☐ | |
+| B10 | A failure is handled and reported, not silently swallowed | ☐ | ☐ | |
+
+### Recording rule
+
+A gate becomes **HUMAN-ACCEPTED** only when this table is filled in by the reviewer, with the
+commit they reviewed. Until then it stays **NOT TESTED** for acceptance purposes, regardless of how
+many automated suites pass. Technical tests cannot establish this, and this packet does not pretend
+they do.

@@ -1,7 +1,7 @@
 # Human review packet — PR #157
 
 **PR:** https://github.com/POWERBot-1/Jata-Aftercall/pull/157
-**Source:** `arena/0e76ed7c-jata-aftercall` @ **`226534f`**
+**Source:** `arena/0e76ed7c-jata-aftercall` @ **`e121f63`**
 **Base:** `main` @ `ee59d95fb499136cb0a68640c9ac820b35b2aa4f` (unchanged; `origin/main` still equals it)
 **State:** OPEN, unmerged, `mergeStateStatus: BLOCKED`
 
@@ -17,15 +17,18 @@
 
 | | |
 |---|---|
-| Previous HEAD | `4217437` |
-| **Current HEAD** | **`226534f`** |
-| Commits | 27 |
-| Diff vs base | **119 files, +32,908 / −37** |
+| Previous HEAD | `0722a0e` |
+| **Current HEAD** | **`e121f63`** |
+| Commits | 29 |
+| Diff vs base | **123 files, +33,760 / −37** |
 
-**`226534f` replaces D1's mechanism.** The sentinel-trap design recorded at `4217437` was
-attacked on native PostgreSQL 16.2 and **failed** — both transactions committed duplicate rows.
-It is gone. The projection now claims the workflow by a status compare-and-swap, and the proof is
-**19/19** with the loser measurably blocked and a stale saver refused (§3.5.1, `transcripts/D1-native-concurrency-proof.txt`), plus **5/5** through the shipped module (`transcripts/D1-real-module-cas.txt`).
+**`e121f63` fixes D1's comparison value.** Three designs have now been tested and two were wrong.
+The sentinel trap (`4217437`) never serialized anything. The status-only claim (`0722a0e`)
+serialized simultaneous saves but admitted a **stale** one, because `status` returns to claimable
+`ACTIVE` after every commit (ABA). The claim now compares `version`, which is monotonic. Evidence:
+**19/19** SQL assertions (§3.5.1, `transcripts/D1-native-concurrency-proof.txt`) and **5/5**
+through the shipped module (`transcripts/D1-real-module-cas.txt`), with a mutation check proving
+the tests fail when the guard is removed.
 D5's suite was also rewritten to run only against a disposable database, and it found a real bug
 in the executor (§4).
 
@@ -798,11 +801,11 @@ The D5 suite now lives outside the default sweep (`vitest.rollback-gate.config.t
 shared database. Its **9** tests are therefore reported on their own line, not folded into the
 integration total.
 
-| Tier | Established figure | **Measured at `226534f`** | Arithmetic |
+| Tier | Established figure | **Measured at `e121f63`** | Arithmetic |
 |---|---|---|---|
 | **Targeted (22 suites)** | **274 / 274 passed** | **274 / 274 passed** | — |
 | **Unit** | 3,496 passed · 2 failed | **3,546 passed · 2 failed** | +50 |
-| **Integration (default sweep)** | 1,121 passed · 20 failed | **1,140 passed · 9 failed · 38 skipped** | see below |
+| **Integration (default sweep)** | 1,121 passed · 20 failed | **1,141 passed · 8 failed · 38 skipped** | see below |
 | **Integration (PGlite harness only)** | — | **953 passed · 0 failed · 234 skipped** | harness off: 27 real-DB files skip |
 | **D5 rollback gate (dedicated config)** | — | **9 / 9 passed** | disposable PostgreSQL |
 | **D1 real-module CAS (dedicated config)** | — | **5 / 5 passed** | own disposable database, native PG 16.2 |
@@ -811,14 +814,14 @@ integration total.
 | **`check-models`** | 2 problems (base parity) | **2 problems (base parity)** | unchanged |
 
 **Reported honestly, with one discrepancy the owner should see.** With the WASM harness enabled the
-integration run gives **1,140 passed / 9 failed / 38 skipped**, not the 1,150 / 20 the previous
+integration run gives **1,141 passed / 8 failed / 38 skipped**, not the 1,150 / 20 the previous
 packet recorded. The difference is that **9 of the baseline's 20 failures now pass** here, and the
 remaining 9 are **all timeouts**, not assertion failures:
 
-`erp-requisitions-postgres` (2), `pos-supplier-concurrency-postgres`, `pos-category-concurrency-postgres`,
-`pos-provider-reversal-postgres`, `pos-repayment-refund-race-postgres` — plus the same-file siblings.
+`pos-category-concurrency-postgres` (2), `pos-provider-reversal-postgres` (1),
+`pos-repayment-refund-race-postgres` (2), `pos-supplier-concurrency-postgres` (3).
 
-None of those five files is touched by this branch (`git diff ee59d95 --` is empty for each), and
+None of those four files is touched by this branch (`git diff ee59d95 --` is empty for each), and
 the timeouts were **reproduced at base `ee59d95` in a clean worktree** — `pos-supplier-concurrency`
 and `pos-category-concurrency` give the same hook/test timeouts there. They are a property of the
 single-connection PGlite harness under load, not of this change. The 9-now-passing are likewise
@@ -932,7 +935,7 @@ Four of the six previous decisions are now **built and tested**, and remain open
 
 | # | Decision | State | Why it still needs a human | My recommendation |
 |---|---|---|---|---|
-| **D1** | Defect 11 — atomic trigger projection (§3) | **implemented + tested**; concurrency **proven on native PG** | The mechanism is proven on a real server (19/19 SQL, 5/5 through the shipped module); running that proof in CI is a follow-up, not a gap in the guarantee (§3.5.1) | **Accept.** The sentinel design was replaced; no optional variant remains |
+| **D1** | Defect 11 — atomic trigger projection (§3) | **implemented + tested**; concurrency **proven on native PG**, stale-saver exclusion included | The comparison value is now monotonic (`version`), which is the property the review asked for; the SQL proof is 19/19 and the shipped module 5/5, with a mutation check (§3.5.1a). Running it in CI is a follow-up, not a gap in the guarantee | **Accept.** Both earlier designs (sentinel, status-only) were tested and rejected; no optional variant remains |
 | **D2** | The 3 pre-existing blockers | **documented**, untouched | Each needs an owner outside this branch | **Separate PRs**, per `PRE-EXISTING-BLOCKERS.md` |
 | **D3** | `ws` high / `next` moderate | **patch verified end-to-end** (high 1→0, no regression); separate branch **blocked by scope** | A separate PR is required, and this session may not create the branch | **Owner creates the branch and applies the patch; schedule `next`.** `transcripts/D3-ws-security-verification.md` |
 | **D4** | Human browser walkthrough | **procedure written**, not executed | No person has clicked through; this sandbox has no browser | **Required before merge.** `OWNER-WALKTHROUGH.md` |
@@ -943,14 +946,17 @@ Four of the six previous decisions are now **built and tested**, and remain open
 
 Stated plainly, because "done" is ambiguous:
 
-| Work item | Implemented | Tested | Human-accepted | Production-activated |
+| Work item | **IMPLEMENTED** | **TESTED** | **HUMAN-ACCEPTED** | **PRODUCTION-ACTIVATED** |
 |---|---|---|---|---|
-| D1 trigger projection | **yes** | **yes** — 131 tests + 19/19 native-PG proof + 5/5 real-module (§3.5.1) | no | no |
-| D2 blocker documentation | **yes** (documents) | n/a | no | no |
-| D3 security work | **yes** — patch **verified on a patched tree** | high 1→0, no regression; build NOT TESTED (egress) | no | **no** — not applied; separate PR blocked by scope |
-| D4 walkthrough | **yes** (procedure) | n/a — needs a human | **no** | no |
-| D5 rollback gate | **yes** — library **and** execution path | **yes** — 9/9 on disposable PostgreSQL | no | **no** — not wired into a deploy |
-| Regression re-run | n/a | **yes** — §6 | no | no |
+| D1 trigger projection | **yes** — version CAS | **yes** — 131 tests + 19/19 SQL + 5/5 real-module | **no** | **no** |
+| D2 pre-existing blockers | documents only | n/a | no | no |
+| D3 `ws` remediation | patch prepared, **not in this PR** | yes — high 1→0, no regression; **build NOT TESTED** | no | **no** |
+| D4 walkthrough | procedure + runnable server | n/a — needs a human | **no** | no |
+| D5 rollback gate | **yes**, in the real path | **yes** — 9/9 on a disposable database | no | **no** |
+
+These four states are independent and are not combined. "Tested" does not imply "accepted";
+"implemented" does not imply "activated". Nothing here is human-accepted, and nothing is active in
+production.
 
 **D5 is no longer a library-only claim.** The gate is invoked by
 `scripts/db/rollback-integration-programme.mjs`, and the runbook points at that command instead of
@@ -985,12 +991,19 @@ into a deployment is an activation step.
 | Rollback gate schema-identity check | **PASS** | `SHOW search_path` mismatch exits 1, nothing dropped |
 | Rollback suite without `DISPOSABLE_POSTGRES_URL` | **PASS (fails closed)** | exits **1**, does not skip green |
 | Rollback execute in the local PGlite harness | **NOT TESTED** | PGlite ignores PGOPTIONS/URL options; refusing is deliberate |
-| `ws` patch applies cleanly | **PASS** | `git apply --check` on `226534f` |
+| `ws` patch applies cleanly | **PASS** | `git apply --check` on the current HEAD |
 | `ws` patch removes the high finding | **PASS** | audit high 1→0; GHSA-37g9-w4hg-h9qr gone |
 | `ws` bump regresses nothing | **PASS** | unit 3546/2 (identical pre-existing), security 397/397, ws tests 12/12 |
 | `ws` build | **NOT TESTED** | Prisma engine download blocked by sandbox egress; must run in CI |
 | `ws` in a **separate branch/PR** | **BLOCKED** | this session may not create another branch; owner creates it |
 | `ws` patch applied to this PR | **NOT TESTED / not done** | by instruction: separate change |
+| **D4: dev server starts** | **PASS** | `next dev` ready in 347ms on 0.0.0.0:3111 |
+| **D4: Studio editor route serves** | **PASS** | `/dev/website-studio-preview` 200; 5 editor controls present in the served chunk |
+| **D4: database-backed flows runnable in this sandbox** | **FAIL (environment)** | every Prisma query fails: no native engine, `binaries.prisma.sh` unreachable |
+| **D4: human walkthrough performed** | **NOT TESTED** | no person has reviewed; acceptance table empty |
+| **D4: Platform Owner acceptance recorded** | **NOT TESTED** | nothing to record yet |
+| **D3: Next.js advisories remediated** | **NOT TESTED / open** | 7 open, `next` 16.4.2 in range 16.0.0–16.4.4; no patch supplied |
+| **D3: remotePatterns SVG exposure** | **OPEN** | `https://**` still configured; gated only by `dangerouslyAllowSVG` being unset |
 | `next` advisories assessed individually | **PASS** | per-advisory evidence in the proposal |
 | `next` upgrade | **NOT TESTED** | no patch supplied; separate PR |
 | Baseline figures preserved | **PASS** | 274/274, 3546/2, 397/397, 2 TS2307, check-models 2; integration figures and their movement stated in §6 |
