@@ -36,7 +36,9 @@ re-export in place (either is safe, but not a half-split).
 `lib/ai-front-desk.ts` gained one **optional** field on `AIOperationalDiagnostics`
 (`graph?`). It is optional, so removing it requires no call-site changes.
 
-### 1.2 Database (two additive migrations)
+#> **Identifier-length note (fixed during review).** The unique index on `AutomationWorkflowTrigger` was originally named by Prisma's generated 71-byte name. PostgreSQL truncates identifiers at 63 bytes, so the database received a *different* name than the schema expected — invisible at runtime, but it makes schema reconciliation report drift forever. The migration now states the index name explicitly (`AutomationWorkflowTrigger_workflow_kind_event_interval_key`, 58 bytes) and `schema.prisma` maps the unique constraint to the same name. No other identifier in either migration exceeds 63 bytes.
+
+## 1.2 Database (two additive migrations)
 
 `prisma/migrations/20261207000000_integration_programme/migration.sql` — verified contents:
 

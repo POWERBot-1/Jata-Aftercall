@@ -171,7 +171,9 @@ CREATE UNIQUE INDEX "AutomationWorkflow_businessId_name_key" ON "AutomationWorkf
 CREATE INDEX "AutomationWorkflow_businessId_status_idx" ON "AutomationWorkflow"("businessId", "status");
 CREATE INDEX "AutomationWorkflow_businessId_isEnabled_idx" ON "AutomationWorkflow"("businessId", "isEnabled");
 
-CREATE UNIQUE INDEX "AutomationWorkflowTrigger_workflowId_kind_eventType_intervalMinutes_key"
+-- Explicit short name: the generated name would be 71 bytes, and PostgreSQL truncates
+-- identifiers at 63, which would silently differ from the name Prisma expects.
+CREATE UNIQUE INDEX "AutomationWorkflowTrigger_workflow_kind_event_interval_key"
     ON "AutomationWorkflowTrigger"("workflowId", "kind", "eventType", "intervalMinutes");
 CREATE INDEX "AutomationWorkflowTrigger_businessId_kind_isEnabled_idx" ON "AutomationWorkflowTrigger"("businessId", "kind", "isEnabled");
 CREATE INDEX "AutomationWorkflowTrigger_eventType_isEnabled_idx" ON "AutomationWorkflowTrigger"("eventType", "isEnabled");

@@ -4899,7 +4899,7 @@ model AutomationWorkflowTrigger {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  @@unique([workflowId, kind, eventType, intervalMinutes])
+  @@unique([workflowId, kind, eventType, intervalMinutes], map: "AutomationWorkflowTrigger_workflow_kind_event_interval_key")
   @@index([businessId, kind, isEnabled])
   @@index([eventType, isEnabled])
 }
