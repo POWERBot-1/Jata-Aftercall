@@ -23,6 +23,14 @@ import { prismaWorkflowRunPersistence } from "./persistence";
 import { createDefaultNodeExecutor } from "./nodes";
 import type { SessionPayload } from "../auth";
 import { assertBusinessRole } from "../tenant";
+import {
+  projectTriggers,
+  planTriggerProjection,
+  describeRefusals,
+  archiveWorkflowAtomic,
+  inspectTriggerReadiness,
+  WORKFLOW_STATUS,
+} from "./triggerProjection";
 
 export type ServiceResult<T> =
   | { ok: true; data: T }
@@ -136,46 +144,25 @@ export async function scopeForSession(params: {
  * Manual triggers get no row, because nothing schedules them; the manual run endpoint calls the
  * engine directly.
  */
+/**
+ * Trigger projection now lives in `./triggerProjection`, where it is transactional and refuses
+ * rather than silently skips. This wrapper is retained only so the three call sites read the same
+ * way they did; it delegates entirely and adds nothing.
+ *
+ * @deprecated call `projectTriggers` directly.
+ */
 async function syncTriggers(params: {
   businessId: string;
   workflowId: string;
   definition: WorkflowDefinition;
   enabled: boolean;
-}): Promise<void> {
-  const triggers = params.definition.nodes.filter((node) => node.kind.startsWith("trigger."));
-
-  await prisma.automationWorkflowTrigger.deleteMany({
-    where: { businessId: params.businessId, workflowId: params.workflowId },
+}) {
+  return projectTriggers({
+    businessId: params.businessId,
+    workflowId: params.workflowId,
+    definition: params.definition,
+    enabled: params.enabled,
   });
-
-  for (const trigger of triggers) {
-    if (trigger.kind === "trigger.event") {
-      const eventType = typeof trigger.parameters.eventType === "string" ? trigger.parameters.eventType : "";
-      if (!eventType) continue;
-      await prisma.automationWorkflowTrigger.create({
-        data: {
-          businessId: params.businessId,
-          workflowId: params.workflowId,
-          kind: "EVENT",
-          eventType,
-          isEnabled: params.enabled,
-        },
-      });
-    } else if (trigger.kind === "trigger.schedule") {
-      const intervalMinutes = Number(trigger.parameters.intervalMinutes);
-      if (!Number.isInteger(intervalMinutes) || intervalMinutes < 5) continue;
-      await prisma.automationWorkflowTrigger.create({
-        data: {
-          businessId: params.businessId,
-          workflowId: params.workflowId,
-          kind: "SCHEDULE",
-          intervalMinutes,
-          isEnabled: params.enabled,
-        },
-      });
-    }
-    // trigger.manual needs no row: the run endpoint executes it directly.
-  }
 }
 
 export async function listWorkflows(scope: TenantScope) {
@@ -257,6 +244,13 @@ export async function createWorkflow(params: {
   });
   if (existing) return fail(409, "A workflow with that name already exists.", "CONFLICT");
 
+  // Refuse an unprojectable trigger set before creating anything. A workflow that exists but can
+  // never fire is worse than a save that says why it cannot be saved.
+  const plan = planTriggerProjection(params.definition as WorkflowDefinition, Boolean(params.enabled));
+  if (plan.refused.length > 0) {
+    return fail(400, describeRefusals(plan.refused), "TRIGGER_NOT_PROJECTABLE");
+  }
+
   const created = await prisma.automationWorkflow.create({
     data: {
       businessId: params.scope.tenantId,
@@ -264,19 +258,34 @@ export async function createWorkflow(params: {
       description: params.description ?? null,
       definitionJson: JSON.stringify(params.definition),
       validationJson: JSON.stringify(validation),
-      status: params.enabled ? "ACTIVE" : "DRAFT",
+      status: params.enabled ? WORKFLOW_STATUS.ACTIVE : WORKFLOW_STATUS.DRAFT,
       isEnabled: Boolean(params.enabled),
       maxSteps: effectiveMaxSteps(params.definition as WorkflowDefinition),
       createdById: params.scope.actorId ?? null,
     },
   });
   // Derived trigger rows, written from the definition that was just validated.
-  await syncTriggers({
+  const projection = await syncTriggers({
     businessId: params.scope.tenantId,
     workflowId: created.id,
     definition: params.definition as WorkflowDefinition,
     enabled: Boolean(params.enabled),
   });
+  if (projection.ok === false) {
+    platformAudit.record({
+      source: "automation_engine",
+      action: "workflow.created",
+      outcome: "FAILURE",
+      tenantId: params.scope.tenantId,
+      actorRole: params.scope.actorRole,
+      actorId: params.scope.actorId,
+      correlationId: params.correlationId,
+      subjectType: "AutomationWorkflow",
+      subjectId: created.id,
+      metadata: { blocked: projection.refusals.length },
+    });
+    return fail(409, projection.message, "TRIGGER_NOT_PROJECTABLE");
+  }
 
   platformAudit.record({
     source: "automation_engine",
@@ -341,7 +350,10 @@ export async function updateWorkflow(params: {
       }
     }
     data.isEnabled = params.patch.enabled;
-    data.status = params.patch.enabled ? "ACTIVE" : "DRAFT";
+    // Status is NOT decided here. The projection sets it inside the same transaction as the
+    // trigger rows, so an enabled workflow cannot be marked ACTIVE before its triggers exist.
+    // Until the projection runs, an enable leaves the row in its previous status.
+    if (params.patch.enabled === false) data.status = WORKFLOW_STATUS.DRAFT;
   }
 
   const updated = await prisma.automationWorkflow.update({ where: { id: params.workflowId }, data });
@@ -350,12 +362,30 @@ export async function updateWorkflow(params: {
     // Re-derive from the definition now stored, so editing the trigger type moves it and
     // disabling a workflow stops its trigger from being eligible.
     const stored = JSON.parse(updated.definitionJson) as WorkflowDefinition;
-    await syncTriggers({
+    const projection = await syncTriggers({
       businessId: params.scope.tenantId,
       workflowId: params.workflowId,
       definition: stored,
       enabled: updated.isEnabled,
     });
+    if (projection.ok === false) {
+      // The projection forced the workflow to BLOCKED and left the previous triggers intact.
+      // Report it rather than returning success: the caller asked to enable something that cannot
+      // fire, and needs to know.
+      platformAudit.record({
+        source: "automation_engine",
+        action: "workflow.updated",
+        outcome: "FAILURE",
+        tenantId: params.scope.tenantId,
+        actorRole: params.scope.actorRole,
+        actorId: params.scope.actorId,
+        correlationId: params.correlationId,
+        subjectType: "AutomationWorkflow",
+        subjectId: params.workflowId,
+        metadata: { blocked: projection.refusals.length },
+      });
+      return fail(409, projection.message, "TRIGGER_NOT_PROJECTABLE");
+    }
   }
   platformAudit.record({
     source: "automation_engine",
@@ -396,17 +426,12 @@ export async function deleteWorkflow(params: { scope: TenantScope; correlationId
   if (!existing) return fail(404, "Workflow not found.", "NOT_FOUND");
   // Deleting a workflow keeps its run history: the runs reference it, and an audit trail that
   // disappears with its subject is not an audit trail. Disabling is the reversible operation.
-  await prisma.automationWorkflow.update({
-    where: { id: params.workflowId },
-    data: { isEnabled: false, status: "ARCHIVED" },
-  });
-  // Archiving keeps the row, so the trigger rows must be switched off explicitly. The dispatcher
-  // also filters on workflow status, so this is belt and braces — but a trigger left enabled on
-  // an archived workflow is the kind of stale state that makes a later "why did nothing run?"
-  // investigation point at the wrong row.
-  await prisma.automationWorkflowTrigger.updateMany({
-    where: { businessId: params.scope.tenantId, workflowId: params.workflowId },
-    data: { isEnabled: false },
+  // Archiving keeps the row, so the trigger rows must be switched off explicitly. Both writes
+  // happen in one transaction: an archived workflow with a still-eligible trigger is the kind of
+  // stale state that makes a later "why did nothing run?" investigation point at the wrong row.
+  await archiveWorkflowAtomic({
+    businessId: params.scope.tenantId,
+    workflowId: params.workflowId,
   });
   platformAudit.record({
     source: "automation_engine",
@@ -582,12 +607,17 @@ export async function createFromTemplate(params: {
   });
   // A template starts disabled, so its trigger rows exist but are not eligible yet. Without
   // this, enabling the template later would flip a flag that no dispatcher query consults.
-  await syncTriggers({
+  const projection = await syncTriggers({
     businessId: params.scope.tenantId,
     workflowId: created.id,
     definition,
     enabled: false,
   });
+  if (projection.ok === false) {
+    // A template is validated before it is stored, so this should be unreachable. If it ever is
+    // reached, the template is a platform defect and saying so beats returning a broken workflow.
+    return fail(500, projection.message, "TEMPLATE_TRIGGER_NOT_PROJECTABLE");
+  }
 
   return {
     ok: true as const,

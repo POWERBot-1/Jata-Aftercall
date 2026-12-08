@@ -7,6 +7,7 @@ import { getWorkflow, listCatalogue, scopeForSession } from "@/lib/automation/se
 import { automatableToolNames } from "@/lib/automation/nodeCatalogue";
 import { JATA_EVENT_TYPES } from "@/lib/integration/events";
 import WorkflowEditor, { type EditorDefinition } from "@/components/automation/WorkflowEditor";
+import { describeWorkflowReadiness } from "@/lib/automation/triggerProjection";
 import { formatDateTime } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +49,9 @@ export default async function WorkflowDetailPage({
   const result = await getWorkflow(scoped.data.scope, workflowId);
   if (result.ok === false) notFound();
   const workflow = result.data;
+  // Readiness comes from status, not from isEnabled alone: a workflow whose triggers could not be
+  // applied reads "Blocked" here and carries an explanation, rather than claiming to be running.
+  const readiness = describeWorkflowReadiness(workflow);
 
   // Whether this person may edit is decided here, not discovered on save.
   const mayAuthor = await scopeForSession({
@@ -69,10 +73,12 @@ export default async function WorkflowDetailPage({
       />
 
       <div className="erp-kpis">
-        <Badge tone={workflow.isEnabled ? "good" : "neutral"}>{workflow.isEnabled ? "Running" : "Draft"}</Badge>
+        <Badge tone={readiness.tone}>{readiness.label}</Badge>
         <Badge tone="neutral">version {workflow.version}</Badge>
         <Badge tone="neutral">max {workflow.maxSteps} steps</Badge>
       </div>
+
+      {readiness.detail ? <Notice tone="warn">{readiness.detail}</Notice> : null}
 
       {mayAuthor.ok === false ? (
         <Notice tone="warn">You can read this workflow but not change it. {mayAuthor.error}</Notice>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { loadErpWorkspace } from "@/lib/erp/workspace";
 import { Badge, EmptyState, Notice, PageHead, humanise } from "@/components/erp/ErpBits";
 import { listWorkflows, scopeForSession } from "@/lib/automation/service";
+import { describeWorkflowReadiness } from "@/lib/automation/triggerProjection";
 import { getSession } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
 
@@ -85,7 +86,7 @@ export default async function WorkflowsPage({ params }: { params: Promise<{ busi
                   <td>{workflow.summary?.triggerKind ? humanise(workflow.summary.triggerKind) : "—"}</td>
                   <td>{workflow.summary?.nodeCount ?? 0}</td>
                   <td>
-                    <Badge tone={workflow.isEnabled ? "good" : "neutral"}>{workflow.isEnabled ? "Running" : "Draft"}</Badge>
+                    <Badge tone={describeWorkflowReadiness(workflow).tone}>{describeWorkflowReadiness(workflow).label}</Badge>
                   </td>
                   <td>{formatDateTime(workflow.updatedAt)}</td>
                 </tr>
