@@ -416,3 +416,206 @@ suite(`durable automation worker (${engineLabel})`, () => {
     expect(runs).toHaveLength(1);
   });
 });
+
+/**
+ * Schedule concurrency — the claim that a bucketed schedule cannot double-fire.
+ *
+ * `drainTenantSchedules` derives an idempotency key from the workflow and the time bucket, and
+ * relies on the run table's unique (businessId, idempotencyKey) to absorb a second drainer. Two
+ * worker passes over the same interval must produce one run, not two.
+ */
+suite(`schedule concurrency (${engineLabel})`, () => {
+  it("two concurrent schedule drains in the same bucket produce exactly one run", async () => {
+    const { drainTenantSchedules } = await import("@/lib/automation/dispatcher");
+    const business = await makeBusiness("sched-race");
+
+    const workflow = await prisma.automationWorkflow.create({
+      data: {
+        businessId: business.id,
+        name: "Race schedule",
+        definitionJson: JSON.stringify({
+          schemaVersion: 1,
+          nodes: [
+            { id: "on_schedule", name: "on schedule", kind: "trigger.schedule", parameters: { intervalMinutes: 5 } },
+            { id: "stop", name: "stop", kind: "control.stop", parameters: { reason: "done" } },
+          ],
+          connections: [{ from: "on_schedule", output: "main", to: "stop" }],
+        }),
+        status: "ACTIVE",
+        isEnabled: true,
+        createdById: ids.owner,
+      },
+    });
+    await prisma.automationWorkflowTrigger.create({
+      data: { businessId: business.id, workflowId: workflow.id, kind: "SCHEDULE", intervalMinutes: 5, isEnabled: true },
+    });
+
+    // Same instant for both callers, so both derive the same bucket.
+    const at = () => Date.now();
+    const [first, second] = await Promise.all([
+      drainTenantSchedules({ tenantId: business.id, now: at }),
+      drainTenantSchedules({ tenantId: business.id, now: at }),
+    ]);
+
+    expect([...first.results, ...second.results].length).toBeGreaterThan(0);
+
+    const runs = await prisma.automationWorkflowRun.findMany({ where: { workflowId: workflow.id } });
+    expect(runs).toHaveLength(1);
+  });
+
+  it("a disabled schedule trigger fires nothing, even when its interval has elapsed", async () => {
+    const { drainTenantSchedules } = await import("@/lib/automation/dispatcher");
+    const business = await makeBusiness("sched-off");
+
+    const workflow = await prisma.automationWorkflow.create({
+      data: {
+        businessId: business.id,
+        name: "Disabled schedule",
+        definitionJson: JSON.stringify({
+          schemaVersion: 1,
+          nodes: [
+            { id: "on_schedule", name: "s", kind: "trigger.schedule", parameters: { intervalMinutes: 5 } },
+            { id: "stop", name: "stop", kind: "control.stop", parameters: { reason: "done" } },
+          ],
+          connections: [{ from: "on_schedule", output: "main", to: "stop" }],
+        }),
+        status: "ACTIVE",
+        isEnabled: true,
+        createdById: ids.owner,
+      },
+    });
+    await prisma.automationWorkflowTrigger.create({
+      data: { businessId: business.id, workflowId: workflow.id, kind: "SCHEDULE", intervalMinutes: 5, isEnabled: false },
+    });
+
+    const drained = await drainTenantSchedules({ tenantId: business.id });
+    expect(drained.started).toBe(0);
+    expect(await prisma.automationWorkflowRun.count({ where: { workflowId: workflow.id } })).toBe(0);
+  });
+
+  it("an archived workflow's schedule does not fire even if its trigger row was left enabled", async () => {
+    const { drainTenantSchedules } = await import("@/lib/automation/dispatcher");
+    const business = await makeBusiness("sched-archived");
+
+    const workflow = await prisma.automationWorkflow.create({
+      data: {
+        businessId: business.id,
+        name: "Archived schedule",
+        definitionJson: JSON.stringify({
+          schemaVersion: 1,
+          nodes: [
+            { id: "on_schedule", name: "s", kind: "trigger.schedule", parameters: { intervalMinutes: 5 } },
+            { id: "stop", name: "stop", kind: "control.stop", parameters: { reason: "done" } },
+          ],
+          connections: [{ from: "on_schedule", output: "main", to: "stop" }],
+        }),
+        status: "ARCHIVED",
+        isEnabled: false,
+        createdById: ids.owner,
+      },
+    });
+    // Deliberately enabled: the dispatcher must still refuse on workflow status, not just the flag.
+    await prisma.automationWorkflowTrigger.create({
+      data: { businessId: business.id, workflowId: workflow.id, kind: "SCHEDULE", intervalMinutes: 5, isEnabled: true },
+    });
+
+    const drained = await drainTenantSchedules({ tenantId: business.id });
+    expect(drained.started).toBe(0);
+    expect(await prisma.automationWorkflowRun.count({ where: { workflowId: workflow.id } })).toBe(0);
+  });
+});
+
+/**
+ * Poison messages — a corrupt stored payload must not wedge the queue.
+ *
+ * `dispatchEvent` parses `payloadJson`. If a row is written by a migration, a manual repair or a
+ * future producer bug with unparseable JSON, a worker that throws on it would fail every pass on
+ * the same row forever, starving every other tenant's events behind it. The property that
+ * matters is not "the bad row succeeds" but "the bad row is contained and the good rows still run".
+ */
+suite(`poison message containment (${engineLabel})`, () => {
+  it("an unparseable payload fails its own row without stopping a healthy event", async () => {
+    const { claimDueEvents, processClaimedEvents } = await import("@/lib/automation/worker");
+    const business = await makeBusiness("poison");
+
+    const poison = await prisma.integrationEventRecord.create({
+      data: {
+        businessId: business.id,
+        eventId: `evt_poison_${stamp}`,
+        eventType: "enquiry.created",
+        direction: "OUTBOUND",
+        status: "PENDING",
+        correlationId: `cor_poison_${stamp}`,
+        payloadJson: "{ this is not json",
+        availableAt: new Date(),
+      },
+    });
+
+    const healthyWorkflow = await makeWorkflow(business.id, "Healthy after poison");
+    const healthy = await makeEvent(business.id, `evt_healthy_${stamp}`);
+
+    const claimed = await claimDueEvents({ identity: IDENTITY("worker_poison"), limit: 100 });
+    const mine = claimed.filter((claim) => claim.id === poison.id || claim.id === healthy.id);
+    expect(mine).toHaveLength(2);
+
+    // The pass must complete, not throw.
+    const processed = await processClaimedEvents({ identity: IDENTITY("worker_poison"), claimed: mine });
+    expect(processed.claimed).toBe(2);
+
+    const poisonRow = await prisma.integrationEventRecord.findUnique({ where: { id: poison.id } });
+    // Contained: counted as a failed attempt, not stuck PROCESSING.
+    expect(poisonRow?.status).not.toBe("PROCESSING");
+    expect(poisonRow?.attempts).toBeGreaterThanOrEqual(1);
+
+    // The healthy event still ran: a poison row must not starve its neighbours.
+    const healthyRow = await prisma.integrationEventRecord.findUnique({ where: { id: healthy.id } });
+    expect(healthyRow?.status).toBe("DELIVERED");
+    expect(await prisma.automationWorkflowRun.count({ where: { workflowId: healthyWorkflow.id } })).toBe(1);
+  });
+
+  it("a payload naming a different tenant is refused, not dispatched", async () => {
+    const { dispatchEvent } = await import("@/lib/automation/dispatcher");
+    const owner = await makeBusiness("env-owner");
+    const other = await makeBusiness("env-other");
+
+    const record = await prisma.integrationEventRecord.create({
+      data: {
+        businessId: owner.id,
+        eventId: `evt_cross_${stamp}`,
+        eventType: "enquiry.created",
+        direction: "OUTBOUND",
+        status: "PENDING",
+        correlationId: `cor_cross_${stamp}`,
+        // The envelope claims a different tenant than the row it is stored on.
+        payloadJson: JSON.stringify({
+          id: `evt_cross_${stamp}`,
+          type: "enquiry.created",
+          tenantId: other.id,
+          correlationId: `cor_cross_${stamp}`,
+          data: { subjectKind: "CustomerEnquiry", subjectId: "enq_x" },
+        }),
+        availableAt: new Date(),
+      },
+    });
+
+    await expect(
+      dispatchEvent({ tenantId: owner.id, eventRecordId: record.id }),
+    ).rejects.toThrow(/different tenant/i);
+
+    // And it never produced a run for either business.
+    expect(await prisma.automationWorkflowRun.count({ where: { businessId: { in: [owner.id, other.id] } } })).toBe(0);
+  });
+
+  it("refuses to dispatch a row owned by another tenant even when asked directly", async () => {
+    const { dispatchEvent } = await import("@/lib/automation/dispatcher");
+    const owner = await makeBusiness("row-owner");
+    const attacker = await makeBusiness("row-attacker");
+
+    const record = await makeEvent(owner.id, `evt_steal_${stamp}`);
+
+    // A dispatch call scoped to a different tenant must find nothing, not run the row.
+    await expect(
+      dispatchEvent({ tenantId: attacker.id, eventRecordId: record.id }),
+    ).rejects.toThrow(/not owned by this tenant/i);
+  });
+});
