@@ -1,16 +1,16 @@
 
 native concurrency proof — PostgreSQL 16.2, max_connections=50
-scratch schema: conc_proof_1796718233294
+scratch schema: conc_proof_1796721463694
 
 0. baseline: what the unique index actually constrains
   PASS  unique index does NOT prevent duplicate SCHEDULE rows (NULLs are distinct)
         two identical SCHEDULE rows accepted — inert for this kind
 
 1. two concurrent projections with the status claim
-   T1: {"outcome":"committed","elapsed":710}
-   T2: {"outcome":"committed"}  (waited 706ms)
+   T1: {"outcome":"committed","elapsed":708}
+   T2: {"outcome":"committed"}  (waited 705ms)
   PASS  the second projection BLOCKS on the claim until the first commits
-        T2 waited 706ms while T1 held the claim ~700ms
+        T2 waited 705ms while T1 held the claim ~700ms
   PASS  both transactions terminate — no deadlock, no hang
         committed / committed
   PASS  concurrent: ACTIVE implies the trigger rows the dispatcher needs exist
@@ -41,4 +41,16 @@ scratch schema: conc_proof_1796718233294
   PASS  control: an unserialized pair interleaves to a blended result
         rows=[{"kind":"EVENT","eventType":"enquiry.created","intervalMinutes":null},{"kind":"SCHEDULE","eventType":null,"intervalMinutes":30}] (a single projection would leave exactly one)
 
-14/14 assertions passed
+4. stale-saver race: does the comparison value ever return to a claimable state?
+  PASS  stale saver takes the claim at version 1
+        rows=1
+  PASS  newer save moves the version
+        rows=1
+  PASS  a stale saver is NOT admitted once a newer version has committed
+        version predicate matched nothing; stored version is 2
+  PASS  the committed trigger set still describes the newest definition
+        live=enquiry.created stored={"trigger":"v1"} status=ACTIVE
+  PASS  control: the status-only predicate DOES admit the stale saver
+        rows=1 — status returned to claimable ACTIVE, which is the ABA the version predicate closes
+
+19/19 assertions passed

@@ -24,6 +24,10 @@ export default defineConfig({
       // sweep; it has its own config and script (test:db:rollback-gate) so it can only ever be
       // pointed at a disposable database named by DISPOSABLE_POSTGRES_URL.
       "tests/integration/rollback-command-gate.test.ts",
+      // The D1 CAS suite creates its own disposable database on NATIVE_POSTGRES_URL and drives
+      // the real projection module against it. Same reasoning: own config, own script, explicit
+      // opt-in (test:db:trigger-cas).
+      "tests/integration/trigger-projection-cas-native.test.ts",
     ],
     setupFiles: websiteStudioPostgresTests
       ? ["tests/helpers/server-only-setup.ts"]

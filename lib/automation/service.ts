@@ -156,12 +156,15 @@ async function syncTriggers(params: {
   workflowId: string;
   definition: WorkflowDefinition;
   enabled: boolean;
+  /** The workflow version the caller read; the claim refuses if the row has moved on. */
+  expectedVersion?: number;
 }) {
   return projectTriggers({
     businessId: params.businessId,
     workflowId: params.workflowId,
     definition: params.definition,
     enabled: params.enabled,
+    expectedVersion: params.expectedVersion,
   });
 }
 
@@ -333,7 +336,9 @@ export async function updateWorkflow(params: {
     data.definitionJson = JSON.stringify(params.patch.definition);
     data.validationJson = JSON.stringify(validation);
     data.maxSteps = effectiveMaxSteps(params.patch.definition as WorkflowDefinition);
-    data.version = existing.version + 1;
+    // Bumped by the database, not computed from this read: `existing.version + 1` computed here
+    // would hand two concurrent saves the same number, since both read before either writes.
+    data.version = { increment: 1 };
   }
   if (params.patch.enabled !== undefined) {
     // Enabling needs a valid definition even if the caller only toggles the flag.
@@ -367,6 +372,13 @@ export async function updateWorkflow(params: {
       workflowId: params.workflowId,
       definition: stored,
       enabled: updated.isEnabled,
+      // The version to project at is the one the row ACTUALLY has now — `updated.version`, from
+      // the write that just happened — not `existing.version + 1`, which is only right when this
+      // patch bumped the definition. A toggle or a name-only save leaves `version` untouched, and
+      // computing `+ 1` there made every second toggle fail with a bogus "newer save" conflict.
+      // `updated` is the row as committed by the statement above, so this is read-after-write, not
+      // an assumption about which branch ran.
+      expectedVersion: updated.version,
     });
     if (projection.ok === false) {
       // The projection forced the workflow to BLOCKED and left the previous triggers intact.

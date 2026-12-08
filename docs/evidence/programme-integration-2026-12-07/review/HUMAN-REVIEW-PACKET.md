@@ -25,7 +25,7 @@
 **`226534f` replaces D1's mechanism.** The sentinel-trap design recorded at `4217437` was
 attacked on native PostgreSQL 16.2 and **failed** — both transactions committed duplicate rows.
 It is gone. The projection now claims the workflow by a status compare-and-swap, and the proof is
-14/14 with the loser measurably blocked (§3.5.1, `transcripts/D1-native-concurrency-proof.txt`).
+**19/19** with the loser measurably blocked and a stale saver refused (§3.5.1, `transcripts/D1-native-concurrency-proof.txt`), plus **5/5** through the shipped module (`transcripts/D1-real-module-cas.txt`).
 D5's suite was also rewritten to run only against a disposable database, and it found a real bug
 in the executor (§4).
 
@@ -431,8 +431,8 @@ fired: each transaction deleted the other's sentinel and both committed duplicat
 Without a lock, the sentinel serialized nothing at all. The claim that a unique-index violation
 decided the race was **false**, and it has been withdrawn from the module header as well as here.
 
-**The mechanism that shipped is a status claim by compare-and-swap.** A projection claims the
-workflow:
+**The first replacement — a status-only claim — was also wrong, and was caught in review.** The
+claim compared `status` against the claimable set:
 
 ```sql
 UPDATE "AutomationWorkflow" SET status = 'PROJECTING'
@@ -440,30 +440,73 @@ UPDATE "AutomationWorkflow" SET status = 'PROJECTING'
    AND status IN ('DRAFT','ACTIVE','PAUSED','BLOCKED')
 ```
 
-Zero rows updated means a competitor holds the claim, and the loser raises a typed
-`ProjectionConflictError` and writes nothing. The winner proceeds to delete and recreate the
-trigger rows and write the real status, all in the **same transaction**, and commits. Because the
-claim takes a **row lock that is held until COMMIT**, and PostgreSQL's READ COMMITTED re-evaluates
-the predicate after a waiting update is released, the loser blocks and then sees a status it cannot
-claim. ACTIVE is therefore only ever committed by the transaction that wrote its rows.
+That serializes two *simultaneous* saves, but it does **not** exclude a stale one. `status` is not
+monotonic: every successful projection commits it back to `ACTIVE`, which is itself claimable. That
+is an **ABA cycle**, and the review question "can the comparison value return to a state that
+permits a stale competing claim?" had the answer **yes**. Measured on native PG 16.2: a saver
+holding an older definition waited, was admitted once the newer save committed `ACTIVE`, and wrote
+its old trigger rows over the new ones — leaving `status=ACTIVE`, the stored definition saying
+`enquiry.created`, and the live trigger saying `order.created`.
 
-**What is proven, exactly, and what is not** — evidence is
-`transcripts/D1-native-concurrency-proof.txt`, 14/14 assertions on native PostgreSQL 16.2:
+**The mechanism that shipped compares `version`, which is monotonic:**
+
+```sql
+UPDATE "AutomationWorkflow" SET status = 'PROJECTING'
+ WHERE id = $1 AND "businessId" = $2
+   AND status IN ('DRAFT','ACTIVE','PAUSED','BLOCKED')
+   AND "version" = $3          -- the version this save read
+```
+
+Zero rows matches ⇒ typed `ProjectionConflictError`, nothing written. `version` only ever
+increases, so a stale claimant can never satisfy an equality predicate on it. Two further defects
+were found and fixed while proving this:
+
+| Defect | Consequence | Fix |
+|---|---|---|
+| `version` computed as `existing.version + 1` from a read **outside** the write transaction | two concurrent saves computed the **same** number, so an equality CAS would have admitted both | increment in the database (`{ increment: 1 }`) |
+| `expectedVersion` passed as `existing.version + 1` | wrong whenever the patch did **not** bump the version — every second toggle failed with a bogus "newer save" conflict (caught by `automation-api-routes`, 11 tests) | pass `updated.version`, the row as actually committed |
+| the refusal path's `writeStatus` had **no** `businessId` filter and no version guard | a superseded save could stomp a live workflow back to `BLOCKED` | scoped and version-guarded |
+
+The winner still deletes and recreates the trigger rows and writes the real status in the **same
+transaction**. The claim takes a **row lock held until COMMIT**, so ACTIVE is only ever committed by
+the transaction that wrote its rows.
+
+**What is proven, exactly** — three independent layers, none of which alone would be enough:
+
+| Layer | Evidence | Result |
+|---|---|---|
+| the **SQL** excludes a stale claim, and the status-only predicate does not | `transcripts/D1-native-concurrency-proof.txt` | **19/19** on native PG 16.2 |
+| the **shipped module** excludes it (not a re-implementation of its SQL) | `transcripts/D1-real-module-cas.txt` | **5/5** through `projectTriggers` on real PostgreSQL |
+| the tests actually bind — remove the guard and they fail | mutation check (§3.5.1a) | **5/5 fail** with the version predicate removed |
 
 | Claim | Status | How |
 |---|---|---|
-| the unique index exists but serializes nothing for EVENT/SCHEDULE rows | **PASS** | NULLs are DISTINCT; demonstrated by inserting two such rows |
-| two independent connections on one workflow are serialized | **PASS** | T2 was measurably blocked **706 ms** while T1 held the claim (~700 ms) |
-| the loser receives a typed conflict and writes nothing | **PASS** | concurrent final state: `status=ACTIVE`, exactly **1** trigger row |
-| a failed competitor leaves the prior valid projection intact | **PASS** | `EVENT|order.created` survived; status still describes the surviving rows |
-| no `PROJECTING` claim survives both transactions | **PASS** | asserted after the race |
-| the control genuinely interleaves | **PASS** | with neither claim nor lock: two blended rows (`EVENT|enquiry.created` + `SCHEDULE|30`) |
+| two independent connections on one workflow are serialized | **PASS** | T2 measurably blocked **708 ms** while T1 held the claim |
+| a **stale** saver is refused once a newer version committed | **PASS** | version predicate matched nothing; stored version 2 |
+| the committed trigger set still describes the newest definition | **PASS** | `live=enquiry.created`, status ACTIVE |
+| **control: the status-only predicate DOES admit the stale saver** | **PASS** | `rows=1` — the ABA the version predicate closes |
+| a failed competitor preserves the prior valid projection | **PASS** | `EVENT\|order.created` survived |
+| no `PROJECTING` claim survives a commit or a rollback | **PASS** | asserted after every path |
+| zero-row claim ⇒ typed `ProjectionConflictError` | **PASS** | real module, wrong `expectedVersion` ⇒ typed error, rows untouched |
+| ACTIVE and its rows commit atomically | **PASS** | a second connection mid-transaction never sees the new rows |
 | isolation level | — | READ COMMITTED, the server default; nothing sets it explicitly |
-| row lock held from claim to COMMIT | — | that, not the index, is the serializer |
+| row lock held from claim to COMMIT | — | that, not any index, is the serializer |
 
-That the control produces a blended two-row state is what makes the passing race meaningful: the
-same interleaving *does* corrupt when the claim is absent, so serialization is being demonstrated,
-not assumed.
+The unique index is still present and still **inert** for EVENT/SCHEDULE rows (NULLs are DISTINCT).
+It is not the mechanism and is not claimed to be.
+
+### 3.5.1a Does the test actually bind?
+
+A passing concurrency test proves nothing if it would pass with the mechanism removed. So the guard
+was deleted and the suite re-run:
+
+```
+versionClause = ``; // MUTATION: drop the version guard
+```
+
+Result: **5 of 5 fail**, including the stale-saver case and the typed-conflict case. The guard was
+then restored and the suite returned to 5/5. Without this step "5/5 passes" would be an observation
+about a test file, not about the mechanism.
 
 ### 3.5.2 The four failure modes from the previous version, re-checked
 
@@ -745,7 +788,7 @@ Neither is a green light. I am reporting them as **not executed**.
 
 ## 6. Test figures — preserved exactly
 
-Re-measured at `226534f`. The four automation regression suites total **62** (per-file: 10 + 16 + 11 + 25), with `tsc`
+Re-measured at the round-2 HEAD. The four automation regression suites total **62** (per-file: 10 + 16 + 11 + 25), with `tsc`
 unchanged at 2. The previous packet said 63; that was a miscount. The four files are unmodified by
 this branch — `git diff HEAD -- <each>` is empty — so 62 is their true count, and it is reported
 here rather than quietly restated.
@@ -761,7 +804,8 @@ integration total.
 | **Unit** | 3,496 passed · 2 failed | **3,546 passed · 2 failed** | +50 |
 | **Integration (default sweep)** | 1,121 passed · 20 failed | **1,140 passed · 9 failed · 38 skipped** | see below |
 | **Integration (PGlite harness only)** | — | **953 passed · 0 failed · 234 skipped** | harness off: 27 real-DB files skip |
-| **D5 rollback gate (dedicated config)** | — | **9 / 9 passed** | disposable PostgreSQL, `226534f` |
+| **D5 rollback gate (dedicated config)** | — | **9 / 9 passed** | disposable PostgreSQL |
+| **D1 real-module CAS (dedicated config)** | — | **5 / 5 passed** | own disposable database, native PG 16.2 |
 | **Security** | 397 / 397 passed | **397 / 397 passed** | unchanged |
 | **Typecheck** | exactly 2 `TS2307` | **exactly 2 `TS2307`** | unchanged |
 | **`check-models`** | 2 problems (base parity) | **2 problems (base parity)** | unchanged |
@@ -888,7 +932,7 @@ Four of the six previous decisions are now **built and tested**, and remain open
 
 | # | Decision | State | Why it still needs a human | My recommendation |
 |---|---|---|---|---|
-| **D1** | Defect 11 — atomic trigger projection (§3) | **implemented + tested**; concurrency **proven on native PG** | The mechanism is proven on a real server (14/14); running that proof in CI is a follow-up, not a gap in the guarantee (§3.5.1) | **Accept.** The sentinel design was replaced; no optional variant remains |
+| **D1** | Defect 11 — atomic trigger projection (§3) | **implemented + tested**; concurrency **proven on native PG** | The mechanism is proven on a real server (19/19 SQL, 5/5 through the shipped module); running that proof in CI is a follow-up, not a gap in the guarantee (§3.5.1) | **Accept.** The sentinel design was replaced; no optional variant remains |
 | **D2** | The 3 pre-existing blockers | **documented**, untouched | Each needs an owner outside this branch | **Separate PRs**, per `PRE-EXISTING-BLOCKERS.md` |
 | **D3** | `ws` high / `next` moderate | **patch verified end-to-end** (high 1→0, no regression); separate branch **blocked by scope** | A separate PR is required, and this session may not create the branch | **Owner creates the branch and applies the patch; schedule `next`.** `transcripts/D3-ws-security-verification.md` |
 | **D4** | Human browser walkthrough | **procedure written**, not executed | No person has clicked through; this sandbox has no browser | **Required before merge.** `OWNER-WALKTHROUGH.md` |
@@ -901,7 +945,7 @@ Stated plainly, because "done" is ambiguous:
 
 | Work item | Implemented | Tested | Human-accepted | Production-activated |
 |---|---|---|---|---|
-| D1 trigger projection | **yes** | **yes** — 46 tests + 14/14 native-PG proof (§3.5.1) | no | no |
+| D1 trigger projection | **yes** | **yes** — 131 tests + 19/19 native-PG proof + 5/5 real-module (§3.5.1) | no | no |
 | D2 blocker documentation | **yes** (documents) | n/a | no | no |
 | D3 security work | **yes** — patch **verified on a patched tree** | high 1→0, no regression; build NOT TESTED (egress) | no | **no** — not applied; separate PR blocked by scope |
 | D4 walkthrough | **yes** (procedure) | n/a — needs a human | **no** | no |
@@ -925,11 +969,14 @@ into a deployment is an activation step.
 | Unique index exists with the documented columns | **PASS** | queried from `pg_indexes` |
 | Unique index **serializes** EVENT/SCHEDULE projections | **FAIL** | NULLs are DISTINCT; index is inert for those rows — never claim otherwise |
 | Sentinel-trap design establishes serialization | **FAIL** | attacked on native PG 16.2; both transactions committed duplicates |
-| **Two independent connections are serialized by the status claim** | **PASS** | native PG 16.2, 14/14 assertions; T2 blocked 706 ms |
+| **Two independent connections are serialized by the version CAS** | **PASS** | native PG 16.2, 19/19 assertions; T2 blocked 708 ms |
+| **A stale saver is refused after a newer version commits** | **PASS** | version predicate matched nothing; control (status-only) admits it |
+| **The shipped module refuses it too** | **PASS** | 5/5 through `projectTriggers`; mutation check fails 5/5 without the guard |
 | **Loser gets a typed `ProjectionConflictError` and writes nothing** | **PASS** | concurrent state `status=ACTIVE`, exactly 1 row |
 | **Failed competitor preserves the prior valid projection** | **PASS** | `EVENT\|order.created` survived; status consistent |
 | **Control genuinely interleaves without the claim** | **PASS** | blended `EVENT\|enquiry.created` + `SCHEDULE\|30` |
 | **Native-PostgreSQL run of the concurrency proof** | **PASS** | `transcripts/D1-native-concurrency-proof.txt` (local PG 16.2) |
+| **Real-module suite (own disposable database, dedicated config)** | **PASS** | `test:db:trigger-cas`, 5/5, exit 0; excluded from the default sweep |
 | **Same proof in CI** | **NOT TESTED** | run locally, not in CI; CI logs unreadable via API |
 | Rollback gate refuses without evidence | **PASS** | command exits 1, tables asserted intact |
 | Rollback gate runs before any DROP | **PASS** | fixed order in code; dry-run leaves tables |

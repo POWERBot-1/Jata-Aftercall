@@ -36,10 +36,30 @@
  *
  * Why this is a real guarantee and the sentinel was not:
  *
- *   - `UPDATE ... WHERE id = ?` takes a row lock that **PostgreSQL releases only at COMMIT**. The
- *     second transaction blocks on it, and when it finally runs, its own `WHERE status IN (...)`
- *     is re-evaluated against the *new* committed row (`ACTIVE`), so it is admitted and projects
- *     over the first — serialized, last-writer-wins, and internally consistent.
+ *   - `UPDATE ... WHERE id = ?` takes a row lock that **PostgreSQL releases only at COMMIT**, so a
+ *     competing projection waits and then re-evaluates its predicate against the committed row.
+ *
+ * WHY THE COMPARISON VALUE IS `version` AND NOT `status`
+ *
+ *   `status` alone is a bad comparison value, because it is **not monotonic**: every successful
+ *   projection commits it back to `ACTIVE`, which is itself claimable. That is an ABA cycle, and it
+ *   admits a *stale* saver: a projection that started from an older definition waits, is admitted
+ *   after the newer one commits (because it sees a claimable `ACTIVE`), and then writes its old
+ *   trigger rows over the new ones. Measured on native PG 16.2 before this was fixed — the stored
+ *   definition said `enquiry.created` while the live trigger said `order.created`, status `ACTIVE`.
+ *   See `scripts/verification/native-concurrency-proof.mjs`, section 4.
+ *
+ *   The claim therefore compares the workflow's **`version`**, which only ever increases: a save
+ *   states the version it read, and the claim succeeds only if the stored value is *still* that
+ *   version. A saver whose document was superseded states a stale number, matches nothing, and is
+ *   refused. `version` cannot return to a previous value, so no stale claimant can satisfy an
+ *   equality CAS. The status predicate is kept as a second guard, so an ARCHIVED workflow still
+ *   cannot be raced back into service.
+ *
+ *   `version` is only sound because `updateWorkflow` now increments it **in the database**
+ *   (`{ increment: 1 }`) rather than computing `existing.version + 1` from an out-of-transaction
+ *   read — the latter gave two concurrent saves the same number and would have made the CAS admit
+ *   both.
  *   - The loser can never observe a partial state, because the winner's writes are invisible until
  *     it commits.
  *   - Most importantly, the status claim is what makes an inconsistent state unrepresentable:
@@ -246,6 +266,15 @@ export async function projectTriggers(params: {
   workflowId: string;
   definition: WorkflowDefinition;
   enabled: boolean;
+  /**
+   * The workflow `version` this caller read and is projecting.
+   *
+   * Omit it to claim on status alone — correct for create, where the caller owns a row nobody
+   * else has seen. Pass it for an update: the claim then also requires the stored version to be
+   * *exactly* this value, so a saver whose document was superseded matches zero rows and is
+   * refused.
+   */
+  expectedVersion?: number;
   /** Test-only fault injection, invoked after the delete and before the creates. */
   __faultAfterDelete?: () => void | Promise<void>;
   /**
@@ -262,7 +291,15 @@ export async function projectTriggers(params: {
   // transaction that would rewrite them.
   if (plan.refused.length > 0) {
     const message = describeRefusals(plan.refused);
-    await writeStatus(params.workflowId, WORKFLOW_STATUS.BLOCKED);
+    // Marking BLOCKED is still a write to the same row, so it takes the same version guard. A
+    // refusal from a saver whose document was already superseded must not stomp the newer
+    // workflow back to BLOCKED — that would turn a rejected stale save into a live outage.
+    await writeStatus({
+      businessId: params.businessId,
+      workflowId: params.workflowId,
+      status: WORKFLOW_STATUS.BLOCKED,
+      expectedVersion: params.expectedVersion,
+    });
     return { ok: false, status: WORKFLOW_STATUS.BLOCKED, refusals: plan.refused, message };
   }
 
@@ -275,24 +312,67 @@ export async function projectTriggers(params: {
       // committed. It takes a row lock that PostgreSQL holds until COMMIT, so a competing
       // projection either waits here or matches zero rows and aborts. Requiring the current
       // status to be claimable also means an ARCHIVED workflow cannot be raced back into service.
-      const claim = await tx.automationWorkflow.updateMany({
-        where: {
-          id: params.workflowId,
-          businessId: params.businessId,
-          status: { in: [...CLAIMABLE_STATUSES] },
-        },
-        data: { status: PROJECTING_STATUS },
-      });
+      // The claim is a compare-and-swap on a MONOTONIC value. `status` alone would be an ABA:
+      // it returns to claimable 'ACTIVE' after every successful projection, which lets a stale
+      // saver in after a newer one has committed. `version` only ever increases, so a claimant
+      // holding an older number can never satisfy the equality predicate.
+      //
+      // `updateMany` cannot express a column-to-parameter comparison, so this is a guarded raw
+      // UPDATE. It still runs inside `tx`, so the row lock is held until COMMIT exactly as before.
+      // The version predicate is the exclusion. `expectedVersion` set => equality CAS: the row
+      // must still be at the version this caller read. Omitted => the caller is creating the row
+      // and there is nothing to be stale against.
+      //
+      // The IN-list is built as placeholders rather than with `Prisma.join`. `$executeRaw` tags
+      // its SQL with the `Prisma` namespace imported by THIS module, and a driver-adapter client
+      // (the WASM harness) creates that fragment from its own namespace instance. The two do not
+      // match, the fragment fails to interpolate, and the statement silently affects zero rows —
+      // a claim that always "conflicts" looks like correct behaviour and is not. Placeholders are
+      // namespace-free and behave identically on both engines.
+      const claimable = [...CLAIMABLE_STATUSES];
+      // $1 status, $2 workflow id, $3 business id, $4.. the claimable statuses, then optionally
+      // the expected version.
+      const inList = claimable.map((_, i) => `$${4 + i}`).join(", ");
+      const params_: unknown[] = [PROJECTING_STATUS, params.workflowId, params.businessId, ...claimable];
+      let versionClause = "";
+      if (params.expectedVersion !== undefined) {
+        params_.push(params.expectedVersion);
+        versionClause = ` AND "version" = $${4 + claimable.length}`;
+      }
+      const claim = await tx.$executeRawUnsafe(
+        `UPDATE "AutomationWorkflow"
+            SET status = $1
+          WHERE id = $2
+            AND "businessId" = $3
+            AND status IN (${inList})${versionClause}`,
+        ...params_,
+      );
 
-      if (claim.count === 0) {
-        // Distinguish "gone", "archived" and "someone else claimed it" so the caller can act.
-        const existing = await tx.automationWorkflow.findFirst({
-          where: { id: params.workflowId, businessId: params.businessId },
-          select: { status: true },
-        });
+      if (claim === 0) {
+        // Distinguish "gone", "archived", "superseded" and "someone else holds it" so the caller
+        // can act. A superseded save is a distinct outcome from a concurrent one: the caller's
+        // definition is older than what is already stored, so retrying it would be wrong.
+        // A raw read rather than `tx.automationWorkflow.findFirst`, so it runs on the transaction's
+        // own connection and therefore resolves tables through the same `search_path` the claim
+        // just used. The typed model query builds its own schema-qualified SQL from the datasource,
+        // which under a per-connection `search_path` can address a different schema than the
+        // statement that failed — and a diagnostic that reads the wrong table is worse than none.
+        const existingRows = await tx.$queryRaw<Array<{ status: string; version: number }>>`
+          SELECT status, version FROM "AutomationWorkflow"
+           WHERE id = ${params.workflowId} AND "businessId" = ${params.businessId}
+           LIMIT 1
+        `;
+        const existing = existingRows[0];
         if (!existing) return { won: false as const, reason: "This workflow no longer exists." };
         if (existing.status === WORKFLOW_STATUS.ARCHIVED) {
           return { won: false as const, reason: "This workflow is archived; a save cannot re-enable it." };
+        }
+        if (params.expectedVersion !== undefined && existing.version !== params.expectedVersion) {
+          return {
+            won: false as const,
+            reason:
+              "A newer save of this workflow has already been applied. Nothing was changed; reload before saving again.",
+          };
         }
         return { won: false as const, reason: "Another save for this workflow is in progress. Nothing was changed; retry in a moment." };
       }
@@ -358,8 +438,24 @@ export function describeRefusals(refusals: ProjectionRefusal[]): string {
  * enable path's refusal branch. Kept separate from `projectTriggers` so a status change alone can
  * never accidentally delete live trigger rows.
  */
-async function writeStatus(workflowId: string, status: string): Promise<void> {
-  await prisma.automationWorkflow.update({ where: { id: workflowId }, data: { status } });
+async function writeStatus(params: {
+  businessId: string;
+  workflowId: string;
+  status: string;
+  /** When set, the write applies only if the row is still at this version. */
+  expectedVersion?: number;
+}): Promise<void> {
+  // Scoped by businessId as well as id: an id-only filter would let a status write cross a tenant
+  // boundary if a caller ever passed an id it did not own. `updateMany` so a zero-row match is a
+  // quiet no-op rather than a P2025 throw — a superseded refusal is not an error worth raising.
+  await prisma.automationWorkflow.updateMany({
+    where: {
+      id: params.workflowId,
+      businessId: params.businessId,
+      ...(params.expectedVersion === undefined ? {} : { version: params.expectedVersion }),
+    },
+    data: { status: params.status },
+  });
 }
 
 /** Mark a workflow ARCHIVED and disable its triggers, atomically. */
