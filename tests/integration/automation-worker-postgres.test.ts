@@ -127,8 +127,20 @@ afterAll(async () => {
   await prisma.$disconnect().catch(() => undefined);
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.restoreAllMocks();
+  if (!realPrismaConfigured || created.businessIds.length === 0) return;
+  // The worker operates on a *global* due-event window by design. Other integration files share
+  // this database, and earlier tests in this file deliberately leave rows leased. Releasing this
+  // file's own leftovers keeps each case independent of execution order without narrowing the
+  // worker's real query — the cross-tenant behaviour of that query is asserted deliberately in
+  // cross-platform-journeys.test.ts, not accidentally here.
+  await prisma.integrationEventRecord
+    .updateMany({
+      where: { businessId: { in: created.businessIds }, status: { in: ["PENDING", "FAILED", "PROCESSING"] } },
+      data: { status: "PENDING", leaseOwner: null, leaseExpiresAt: null, availableAt: new Date() },
+    })
+    .catch(() => undefined);
 });
 
 suite(`durable automation worker (${engineLabel})`, () => {
@@ -137,9 +149,17 @@ suite(`durable automation worker (${engineLabel})`, () => {
     const business = await makeBusiness("claim");
     const event = await makeEvent(business.id, `evt_claim_${stamp}`);
 
+    // A previous case in this file may have left rows leased. Release this file's own rows so
+    // the race is decided by the two claims below and nothing else — while leaving the worker's
+    // real (unscoped) due-event query untouched.
+    await prisma.integrationEventRecord.updateMany({
+      where: { businessId: { in: created.businessIds }, status: "PROCESSING", leaseExpiresAt: null },
+      data: { status: "PENDING" },
+    });
+
     const [first, second] = await Promise.all([
-      claimDueEvents({ identity: IDENTITY("worker_a"), limit: 10 }),
-      claimDueEvents({ identity: IDENTITY("worker_b"), limit: 10 }),
+      claimDueEvents({ identity: IDENTITY("worker_a"), limit: 100 }),
+      claimDueEvents({ identity: IDENTITY("worker_b"), limit: 100 }),
     ]);
 
     // Exactly one of the two racing claims owns the row.
