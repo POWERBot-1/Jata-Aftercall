@@ -1,7 +1,7 @@
 # Human review packet — PR #157
 
 **PR:** https://github.com/POWERBot-1/Jata-Aftercall/pull/157
-**Source:** `arena/0e76ed7c-jata-aftercall` @ **`e121f63`**
+**Source:** `arena/0e76ed7c-jata-aftercall` @ **`7b418ff`**
 **Base:** `main` @ `ee59d95fb499136cb0a68640c9ac820b35b2aa4f` (unchanged; `origin/main` still equals it)
 **State:** OPEN, unmerged, `mergeStateStatus: BLOCKED`
 
@@ -17,10 +17,18 @@
 
 | | |
 |---|---|
-| Previous HEAD | `0722a0e` |
-| **Current HEAD** | **`e121f63`** |
-| Commits | 29 |
-| Diff vs base | **123 files, +33,760 / −37** |
+| Previous HEAD | `6a16524` |
+| **Current HEAD** | **`7b418ff`** |
+| Commits | 32 |
+| Diff vs base | **124 files, +34,048 / −37** |
+
+**Two commits since `e121f63` are corrective, and one of them fixed a regression this work
+introduced:**
+
+| Commit | What it did |
+|---|---|
+| `6a16524` | **restored `next-env.d.ts`** to its build-mode paths. Running `next dev` for the D4 walkthrough rewrote the generated file to `./.next/dev/types/…` and `git add -A` committed it. `next-env-build-mode.test.ts` caught it; the fix is byte-identical to base and the guard is 3/3. |
+| `7b418ff` | added `BASELINE-TS-BLOCKER-PROPOSAL.md` — analysis only, **no application file changed** |
 
 **`e121f63` fixes D1's comparison value.** Three designs have now been tested and two were wrong.
 The sentinel trap (`4217437`) never serialized anything. The status-only claim (`0722a0e`)
@@ -937,7 +945,7 @@ Four of the six previous decisions are now **built and tested**, and remain open
 |---|---|---|---|---|
 | **D1** | Defect 11 — atomic trigger projection (§3) | **implemented + tested**; concurrency **proven on native PG**, stale-saver exclusion included | The comparison value is now monotonic (`version`), which is the property the review asked for; the SQL proof is 19/19 and the shipped module 5/5, with a mutation check (§3.5.1a). Running it in CI is a follow-up, not a gap in the guarantee | **Accept.** Both earlier designs (sentinel, status-only) were tested and rejected; no optional variant remains |
 | **D2** | The 3 pre-existing blockers | **documented**, untouched | Each needs an owner outside this branch | **Separate PRs**, per `PRE-EXISTING-BLOCKERS.md` |
-| **D3** | `ws` high / `next` moderate | **patch verified end-to-end** (high 1→0, no regression); separate branch **blocked by scope** | A separate PR is required, and this session may not create the branch | **Owner creates the branch and applies the patch; schedule `next`.** `transcripts/D3-ws-security-verification.md` |
+| **D3** | `ws` high / `next` moderate | **patch verified on a throwaway copy only** (high 1→0 there); **on this branch the high advisory is OPEN** (`ws` 8.22.1 per the lockfile); separate branch **blocked by scope** | A separate PR is required, and this session may not create the branch | **Owner creates the branch and applies the patch; schedule `next`.** `transcripts/D3-ws-security-verification.md` |
 | **D4** | Human browser walkthrough | **procedure written**, not executed | No person has clicked through; this sandbox has no browser | **Required before merge.** `OWNER-WALKTHROUGH.md` |
 | **D5** | Audit-export rollback gate | **implemented in the real rollback path** | Its strictness is an owner call, and `--execute` is CI-only tested | **Adopt the command as the only Level 3 path.** `ROLLBACK-GATE.md` |
 | **D6** | Merge on human review rather than a green board | **open** | `mergeStateStatus: BLOCKED` | **Yes** — the reds are attributable; none is a new defect |
@@ -1087,3 +1095,70 @@ Stated so it cannot be assumed:
 - Did **not** produce a screenshot, because there is no browser binary — captured harness markup
   instead and said so.
 - Did **not** fix D2 or D3, because both belong to someone who owns that work.
+
+---
+
+## 10. Release disposition at `7b418ff`
+
+**PR #157 is OPEN and UNMERGED. Nothing was deployed.** The Platform Owner's conditional
+authorization to merge and deploy stands and is not re-requested; it cannot be exercised because
+mandatory gates are failed, blocked, or untested.
+
+### 10.1 The four classifications, kept independent
+
+| Work item | **IMPLEMENTED** | **TESTED** | **HUMAN-ACCEPTED** | **PRODUCTION-ACTIVATED** |
+|---|---|---|---|---|
+| D1 — version CAS | yes, in the branch | **yes** — 19/19 SQL, 5/5 shipped-module, mutation-checked | no | **no** |
+| D5 — rollback gate | yes, in the real path | **yes** — 9/9 disposable DB | no | **no** |
+| D3 — `ws` remediation | patch prepared, **not in this PR** | partial — build NOT TESTED | no | **no** |
+| D4 — walkthrough | procedure + runnable server | n/a | **no** — 0 of 20 boxes | no |
+| Baseline TS repair | **no** — proposal only | n/a | n/a | n/a |
+
+"Tested" does not imply "accepted". "Implemented" does not imply "activated".
+
+### 10.2 Gates
+
+| Gate | Status | Evidence / reason |
+|---|---|---|
+| **D1 — version CAS** | **PASS** | 19/19 native PostgreSQL 16.2 assertions; 5/5 through the shipped module; mutation check drops the guard and all 5 fail |
+| **D5 — rollback safeguards** | **PASS** | 9/9 on a disposable database; fail-closed on missing/empty/malformed evidence, unwritable dir, schema mismatch, production target |
+| Generated-file guard | **PASS** | `next-env.d.ts` byte-identical to base; guard 3/3 |
+| Unit suite | **PASS (baseline)** | 3,546 passed · 2 failed — the same two, pre-existing, proven at base |
+| Security suite | **PASS** | 397/397 |
+| Typecheck | **FAIL** | exactly 2 `TS2307`, both from the orphaned store, identical at base |
+| `check:models` | **FAIL** | 2 findings, same orphaned file, identical at base |
+| Build / aggregate release gate | **FAIL** | 16 of 22 CI checks red; **7 cite the orphaned store directly** (verified by scanning every failing job's annotations), 2 to pre-existing `autopilot-*` tests |
+| **D3 — `ws`** | **BLOCKED** | branch authorization exists; session scope allows only `arena/0e76ed7c-jata-aftercall`; `binaries.prisma.sh` unreachable (HTTP 000, TLS failure) so no engine and no build |
+| **D4 — human acceptance** | **NOT TESTED** | acceptance record empty, 0 of 20 ticked; persistence-dependent steps unresolvable without a Prisma engine |
+| **Deployment** | **BLOCKED** | `api.vercel.com` unreachable (HTTP 000); no Vercel CLI or project link in this environment. Deployment readiness is **not** claimed. |
+
+### 10.3 Unresolved security findings
+
+| Finding | Status |
+|---|---|
+| `ws` — GHSA-37g9-w4hg-h9qr, high, CVSS 7.5 | **OPEN in this branch.** Patch verified (audit high 1→0), but deliberately not applied here. |
+| `next` — 7 advisories, `16.0.0–16.4.4` (installed 16.4.2) | **OPEN.** No patch supplied. |
+| `remotePatterns: https://**` + `dangerouslyAllowSVG` unset | **OPEN.** SVG exposure is gated by one config default, **not** waived as unreachable. |
+| `cross-spawn` critical | pre-existing, unrelated, untouched |
+
+### 10.4 Exact scope limitations
+
+| Limitation | Consequence |
+|---|---|
+| Session may work only on `arena/0e76ed7c-jata-aftercall` | the separate `ws` branch cannot be created here |
+| `binaries.prisma.sh` unreachable | no Prisma query engine ⇒ no build, no typecheck-clean run, no persistence-dependent walkthrough |
+| `api.vercel.com` unreachable | no deployment, no post-deploy smoke test |
+| Orphaned store is outside this PR's scope | build stays red until the separate baseline repair lands |
+
+### 10.5 What unblocks the release
+
+1. **Baseline repair** — `BASELINE-MAINTENANCE-HANDOFF.md`, Option A: delete
+   `lib/admin/product-lifecycle-execution-store.ts` (1 file, zero importers). Resolves 8 of 16 checks.
+2. **The two pre-existing `autopilot-*` tests** — separate ownership, separate change.
+3. **D4 walkthrough** — performed by the Platform Owner in a Prisma-capable environment, 20-item
+   record completed.
+4. **D3** — separate authorized branch, built and audited where the engine is reachable.
+
+When all four hold, and a green aggregate release gate is obtained on the exact PR head, the
+existing authorization permits merge and deployment without further approval — provided a
+Vercel-capable environment is available.

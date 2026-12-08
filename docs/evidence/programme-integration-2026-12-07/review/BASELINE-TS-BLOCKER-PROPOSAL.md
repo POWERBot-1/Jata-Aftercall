@@ -121,8 +121,8 @@ should land on its own branch as Option C with the models and tests together.
 
 ## 6. What this means for the release gate
 
-This single orphan file explains **8 of the 16** failing checks (every job that runs `tsc` or the
-production build). With it resolved — and with the 2 pre-existing
+This single orphan file explains **7 of the 16** failing checks cite it directly (verified by scanning every
+failing job's annotations); further jobs fail downstream of those. With it resolved — and with the 2 pre-existing
 `autopilot-*` test failures addressed separately — the build and typecheck jobs become reachable.
 
 It does **not** unblock D4: human acceptance is still absent, and persistence-dependent steps still
