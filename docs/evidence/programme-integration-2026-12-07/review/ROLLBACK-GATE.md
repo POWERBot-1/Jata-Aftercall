@@ -73,31 +73,59 @@ if (!gate.proceed) {
 
 ## How the gate was tested
 
-Twenty-four unit tests, organised around the failure modes rather than the happy path:
+The gate is now exercised **through the real command against a real PostgreSQL server**, not only
+through the library. The suite is `tests/integration/rollback-command-gate.test.ts`, run by
+`npm run test:db:rollback-gate`, and it is **9/9** on PostgreSQL 16.2
+(`transcripts/D5-disposable-rollback-gate.txt`).
 
-- **Export:** throwing exporter, empty export, non-array export, unknown outcome, and four kinds of
-  malformed record (no timestamp, tenant, action, id). The message is capped at five problems so it
-  stays readable.
-- **Preservation:** throwing preserver, non-durable target, missing read-back, throwing read-back,
-  truncated payload that is still valid JSON, and a reordered payload.
-- **Invariant:** across every induced failure, `proceed === true && evidencePreserved === false` is
-  asserted impossible.
-- **Absence of override:** a type-level test asserts no `force`/`override`/`skip` key exists.
-- **Digest:** stable for identical input, sensitive to order, sensitive to record content.
+Library-level coverage remains (24 unit tests) around the failure modes rather than the happy path:
+throwing exporter, empty export, non-array export, unknown outcome, malformed records, throwing
+preserver, non-durable target, missing read-back, truncated-but-valid JSON, reordered payload. The
+invariant across every induced failure is that `proceed === true && evidencePreserved === false` is
+impossible, and a type-level test asserts no `force`/`override`/`skip` key exists.
 
-The order-sensitivity test matters: two records swapped produce a different digest, because the
-ordering *is* the timeline and a reordered export cannot reconstruct one.
+### Safety: the suite can only touch a disposable database
 
-## Operational wiring — the gate is now in the real path
+The destructive path is the one thing that must never be aimed at something valuable, so the suite
+enforces its own preconditions rather than trusting the operator:
 
-The library above is not the deliverable on its own; a gate that nothing calls is documentation. The
-deliverable is `scripts/db/rollback-integration-programme.mjs`, which the runbook now names as the
+| Guard | Behaviour |
+|---|---|
+| `DISPOSABLE_POSTGRES_URL` unset | **exits 1** with an explanatory error — no fallback to `PRISMA_TEST_DATABASE_URL` or `DATABASE_URL` |
+| pre-existing schema | seeds and then drops **its own** schema; refuses to reuse one it did not create |
+| schema identity | reads `SHOW search_path` on the child's connection and asserts it is the schema the test created |
+| default test sweep | the file is **excluded** from `vitest run`; only `test:db:rollback-gate` runs it |
+
+That last row matters: a routine `npx vitest run tests/integration` cannot reach this suite at all,
+so no CI job can accidentally point a destructive rollback at a shared database.
+
+### The nine cases
+
+| Case | Expectation | Result |
+|---|---|---|
+| missing evidence (empty export) | refuse, exit 1, nothing dropped | **PASS** |
+| exporter throws | refuse, exit 1, nothing dropped | **PASS** |
+| a row without a tenant (invalid evidence) | refuse, exit 1, nothing dropped | **PASS** |
+| evidence directory unwritable | refuse, exit 1, nothing dropped | **PASS** |
+| `--schema` ≠ connection's schema | refuse, exit 1, nothing dropped | **PASS** |
+| production-looking target | refuse, exit 1, nothing dropped | **PASS** |
+| neither `--dry-run` nor `--execute` | usage error, exit **2** | **PASS** |
+| `--dry-run` | exports, writes, read-back verifies, digest printed, nothing dropped | **PASS** |
+| `--execute` | drops exactly the nine, keeps `Business`, keeps the export | **PASS** |
+
+Every refusal row asserts the programme tables **still exist afterwards** — a refusal that dropped
+something would be the worst possible outcome, so it is checked rather than assumed.
+
+## Operational wiring — the gate is in the real path
+
+The library is not the deliverable on its own; a gate that nothing calls is documentation. The
+deliverable is `scripts/db/rollback-integration-programme.mjs`, which the runbook names as the
 mandatory Level 3 path (`ROLLBACK-20261207-integration-programme.md` §2.1). §2.2 says explicitly
 that the DROP SQL is there to review, not to paste.
 
 ```
-node scripts/db/rollback-integration-programme.mjs --tenant <id> --dry-run  --evidence-dir ./ev
-node scripts/db/rollback-integration-programme.mjs --tenant <id> --execute  --evidence-dir ./ev
+node scripts/db/rollback-integration-programme.mjs --tenant <id> --schema <schema> --dry-run --evidence-dir ./ev
+node scripts/db/rollback-integration-programme.mjs --tenant <id> --schema <schema> --execute --evidence-dir ./ev
 ```
 
 Exit codes: `0` success · `1` refused, nothing dropped · `2` usage error.
@@ -106,12 +134,13 @@ Exit codes: `0` success · `1` refused, nothing dropped · `2` usage error.
 ### Verified end-to-end against a disposable schema
 
 ```
-[rollback]   exported 2 row(s) across 4 table(s)
-[rollback]   stored 1453 bytes at …/integration-rollback-<tenant>-<ts>.json
+[rollback] target schema: <disposable>
+[rollback]   exported N row(s) across 4 table(s)
+[rollback]   stored … bytes at …/integration-rollback-<tenant>-<ts>.json
 [rollback]   read-back verified byte-for-byte
-[rollback]   digest 38bc773d16acae5f04600b3b61e4da2ada0cdb5dd9849cfbb37bb15c05accb39
+[rollback]   digest 38bc773d…
 [rollback]   dropped AutomationWorkflowStep → IntegrationAuditEvent  (all nine)
-[rollback] complete.  evidence: …  digest: 38bc773d…  rows: 2
+[rollback] complete.
 ```
 
 After: **0** programme tables remaining, `Business` rows untouched, evidence present with a
@@ -119,17 +148,34 @@ matching digest. A failure injected at the `_prisma_migrations` step also proved
 transaction rolls back cleanly — all nine tables survived, and the evidence was already on disk,
 which is the point of exporting first.
 
-### The schema guard, added after an incident
+### A real bug this suite found
 
-During development the `--execute` test ran against the shared harness and dropped `public`,
-because **PGlite ignores both `PGOPTIONS` and URL `options`** (measured: `SHOW search_path` returns
-`public` for both), so a child process cannot be confined to a throwaway schema. The schema was
-rebuilt. Two changes came out of it:
+The executor's export checked table existence with a hardcoded
+`table_schema = 'public'`. For any connection in another schema it therefore saw **no tables**, and
+— because an empty export is (correctly) a refusal — reported "the audit trail is missing" for a
+schema that had a full trail. The refusal kept it safe, but the message was a lie, and the failure
+would have blocked a legitimate rollback. It now resolves against `activeSchema`, the schema the
+connection actually uses. This is exactly the class of defect that only appears when the gate is
+driven through its real path instead of unit-tested in isolation.
 
-1. the script prints the resolved schema, and **refuses when `--schema` does not match it** — turning
-   "drops went to the wrong schema" into a refusal rather than a silent disaster;
-2. the destructive test is `it.skip` with that reason recorded, because a test that destroys the
-   thing it observes is worse than no test. `--execute` is a CI-only case.
+### The two incidents, precisely
+
+Both are recorded because "we had an incident" is not accountability unless the blast radius is
+stated:
+
+1. **`search_path` poisoning of the PGlite harness.** A child process was meant to be confined to a
+   scratch schema; PGlite ignores `PGOPTIONS` and URL `options=-c search_path=…` (measured: `SHOW
+   search_path` returns `public` for both). The harness was rebuilt from scratch. **No data was
+   lost** — the harness is disposable, `.cache/pgdata` is gitignored, and it has never been
+   committed.
+2. **`--execute` dropped nine tables in the local PGlite harness.** The same root cause. The
+   affected database was `.cache/pgdata` — a local, gitignored development harness — not any shared
+   or production database. `Business` held 284 rows and was untouched; the nine programme tables
+   were rebuilt.
+
+Neither incident touched a shared, production, or otherwise valuable database. The lesson was taken
+anyway: the schema guard, the disposable-only env var, and the default-sweep exclusion all exist so
+that the destructive path cannot be pointed anywhere else in the first place.
 
 ## What this does not do
 
@@ -138,4 +184,6 @@ rebuilt. Two changes came out of it:
   gate, which is why the implementation is short enough to review in one sitting.
 - It is **not wired into a deployment**. The script exists and the runbook names it, but nothing in
   production invokes it automatically. Activation is out of scope for this PR.
-- The destructive path is **not exercised in this harness** (see the schema guard above).
+- The destructive path **is** exercised, but only on a disposable PostgreSQL database that the test
+  suite creates and owns. It is not exercised against the PGlite harness, where it cannot be
+  confined (see above).

@@ -1,7 +1,7 @@
 # Human review packet — PR #157
 
 **PR:** https://github.com/POWERBot-1/Jata-Aftercall/pull/157
-**Source:** `arena/0e76ed7c-jata-aftercall` @ **`e85e217a055ae318aba8a02825a62f6d0afc7ee5`**
+**Source:** `arena/0e76ed7c-jata-aftercall` @ **`226534f`**
 **Base:** `main` @ `ee59d95fb499136cb0a68640c9ac820b35b2aa4f` (unchanged; `origin/main` still equals it)
 **State:** OPEN, unmerged, `mergeStateStatus: BLOCKED`
 
@@ -17,9 +17,17 @@
 
 | | |
 |---|---|
-| Previous HEAD | `729ffad` |
-| **Current HEAD** | **`e85e217`** |
-| Commits | 25 |
+| Previous HEAD | `4217437` |
+| **Current HEAD** | **`226534f`** |
+| Commits | 27 |
+| Diff vs base | **119 files, +32,908 / −37** |
+
+**`226534f` replaces D1's mechanism.** The sentinel-trap design recorded at `4217437` was
+attacked on native PostgreSQL 16.2 and **failed** — both transactions committed duplicate rows.
+It is gone. The projection now claims the workflow by a status compare-and-swap, and the proof is
+14/14 with the loser measurably blocked (§3.5.1, `transcripts/D1-native-concurrency-proof.txt`).
+D5's suite was also rewritten to run only against a disposable database, and it found a real bug
+in the executor (§4).
 
 `e85e217` is the **evidence-correction round**, and it exists because three claims made in the
 previous packet were wrong. All three are corrected below rather than quietly edited:
@@ -405,43 +413,57 @@ multiplexer running statements one at a time. Measured too: two projections star
 tick, each holding its transaction open for 250 ms, completed **sequentially** (569 ms, both
 succeeded). On this engine, true overlap of two transactions is not producible at all.
 
-**So the guarantee was moved to something a constraint enforces.** The projection now takes a
-**unique-index trap**:
+**So the guarantee was moved — and the first replacement was also wrong.**
 
-1. after its delete, still inside the transaction, it inserts a sentinel row —
-   `kind = "__projecting__"`, `eventType = "__projecting__"`, `intervalMinutes = 0`;
-2. a competing projection's sentinel collides on
-   `@@unique([workflowId, kind, eventType, intervalMinutes])`, so the loser receives a typed
-   `ProjectionConflictError` and writes nothing;
-3. the sentinel is deleted before commit, and is rolled back with everything else on failure.
+The first replacement was a **unique-index trap**: after its delete, a projection inserted a
+sentinel row (`kind = "__projecting__"`, `intervalMinutes = 0`) into
+`@@unique([workflowId, kind, eventType, intervalMinutes])`, so a competitor would collide and get a
+typed conflict. Two defects were found in it, and fixing them did not save the design:
 
-A unique-index violation is decided by the transaction machinery, not by scheduling, which is why
-this argument transfers to a native server where a timing observation would not.
+| Defect | Consequence |
+|---|---|
+| sentinel inserted **before** the delete | the delete removed the competitor's sentinel, so the trap was inert |
+| sentinel's `intervalMinutes` was **NULL** | PostgreSQL treats NULLs as **distinct** in a unique index, so no collision |
 
-**Two defects in my own fix, found because the test was required to fail rather than be relaxed:**
+**The design was then attacked directly on native PostgreSQL 16.2, and it failed.** With two
+genuinely independent connections and a barrier so both reached the delete together, the trap never
+fired: each transaction deleted the other's sentinel and both committed duplicate trigger rows.
+Without a lock, the sentinel serialized nothing at all. The claim that a unique-index violation
+decided the race was **false**, and it has been withdrawn from the module header as well as here.
 
-| Defect | Consequence | Fix |
-|---|---|---|
-| sentinel inserted **before** the delete | the delete removed a competitor's sentinel, so the trap was **inert** | insert after the delete |
-| sentinel's `intervalMinutes` was **NULL** | PostgreSQL treats NULLs as **distinct** in a unique index, so two sentinels never collided — the trap was inert a second time | use a non-null `0`, outside the 5–1440 range |
+**The mechanism that shipped is a status claim by compare-and-swap.** A projection claims the
+workflow:
 
-That second one is worth pausing on: the test "rejects a second sentinel" failed, and the honest
-response was to investigate rather than relax the assertion. Had it been relaxed, the serialization
-guarantee would have shipped as decoration.
+```sql
+UPDATE "AutomationWorkflow" SET status = 'PROJECTING'
+ WHERE id = $1 AND "businessId" = $2
+   AND status IN ('DRAFT','ACTIVE','PAUSED','BLOCKED')
+```
 
-**What is proven, exactly, and what is not:**
+Zero rows updated means a competitor holds the claim, and the loser raises a typed
+`ProjectionConflictError` and writes nothing. The winner proceeds to delete and recreate the
+trigger rows and write the real status, all in the **same transaction**, and commits. Because the
+claim takes a **row lock that is held until COMMIT**, and PostgreSQL's READ COMMITTED re-evaluates
+the predicate after a waiting update is released, the loser blocks and then sees a status it cannot
+claim. ACTIVE is therefore only ever committed by the transaction that wrote its rows.
+
+**What is proven, exactly, and what is not** — evidence is
+`transcripts/D1-native-concurrency-proof.txt`, 14/14 assertions on native PostgreSQL 16.2:
 
 | Claim | Status | How |
 |---|---|---|
-| the unique index exists with the right columns | **PASS** | queried from `pg_indexes` in-test |
-| a second sentinel for one workflow is rejected | **PASS** | real insert, real 23505 |
-| a unique violation becomes a typed conflict and rolls back | **PASS** | P2002 raised in-transaction; old rows asserted intact |
-| no sentinel survives a commit | **PASS** | asserted after every commit |
-| repeated sequential saves are idempotent | **PASS** | 5 saves, 1 row |
-| **two genuinely concurrent transactions collide** | **NOT TESTED** | not producible on a single-connection engine |
+| the unique index exists but serializes nothing for EVENT/SCHEDULE rows | **PASS** | NULLs are DISTINCT; demonstrated by inserting two such rows |
+| two independent connections on one workflow are serialized | **PASS** | T2 was measurably blocked **706 ms** while T1 held the claim (~700 ms) |
+| the loser receives a typed conflict and writes nothing | **PASS** | concurrent final state: `status=ACTIVE`, exactly **1** trigger row |
+| a failed competitor leaves the prior valid projection intact | **PASS** | `EVENT|order.created` survived; status still describes the surviving rows |
+| no `PROJECTING` claim survives both transactions | **PASS** | asserted after the race |
+| the control genuinely interleaves | **PASS** | with neither claim nor lock: two blended rows (`EVENT|enquiry.created` + `SCHEDULE|30`) |
+| isolation level | — | READ COMMITTED, the server default; nothing sets it explicitly |
+| row lock held from claim to COMMIT | — | that, not the index, is the serializer |
 
-The last row is the honest boundary. It is a CI test, it does not exist yet, and this packet does
-not claim it does.
+That the control produces a blended two-row state is what makes the passing race meaningful: the
+same interleaving *does* corrupt when the claim is absent, so serialization is being demonstrated,
+not assumed.
 
 ### 3.5.2 The four failure modes from the previous version, re-checked
 
@@ -723,27 +745,44 @@ Neither is a green light. I am reporting them as **not executed**.
 
 ## 6. Test figures — preserved exactly
 
-Re-measured at `8f93509`. The four automation regression suites total **62** (per-file: 10 + 16 + 11 + 25), with `tsc`
+Re-measured at `226534f`. The four automation regression suites total **62** (per-file: 10 + 16 + 11 + 25), with `tsc`
 unchanged at 2. The previous packet said 63; that was a miscount. The four files are unmodified by
 this branch — `git diff HEAD -- <each>` is empty — so 62 is their true count, and it is reported
 here rather than quietly restated.
 
-| Tier | Established figure | **Measured at `8f93509`** | Arithmetic |
+The D5 suite now lives outside the default sweep (`vitest.rollback-gate.config.ts`, script
+`test:db:rollback-gate`) so a routine integration run can never aim a destructive rollback at a
+shared database. Its **9** tests are therefore reported on their own line, not folded into the
+integration total.
+
+| Tier | Established figure | **Measured at `226534f`** | Arithmetic |
 |---|---|---|---|
 | **Targeted (22 suites)** | **274 / 274 passed** | **274 / 274 passed** | — |
-| **Unit** | 3,496 passed · 2 failed | **3,546 passed · 2 failed** | +50 (26 projection + 24 gate) |
-| **Integration** | 1,121 passed · 20 failed | **1,150 passed · 20 failed · 27 skipped** | +29 (23 projection + 6 rollback-command), −1 net skipped |
-
-**The 20 integration failures are identical in count AND in file** to the established baseline —
-`ai-front-desk-entitlement` (5), `payment-wallet-refunds` (4), `pos-supplier-concurrency` (3),
-`payment-wallet-stk-receipt` (2), `pos-category-concurrency` (2), `pos-repayment-refund-race` (2),
-`pos-provider-reversal` (1), `pos-refund-race` (1). No new failure class appeared.
+| **Unit** | 3,496 passed · 2 failed | **3,546 passed · 2 failed** | +50 |
+| **Integration (default sweep)** | 1,121 passed · 20 failed | **1,140 passed · 9 failed · 38 skipped** | see below |
+| **Integration (PGlite harness only)** | — | **953 passed · 0 failed · 234 skipped** | harness off: 27 real-DB files skip |
+| **D5 rollback gate (dedicated config)** | — | **9 / 9 passed** | disposable PostgreSQL, `226534f` |
 | **Security** | 397 / 397 passed | **397 / 397 passed** | unchanged |
 | **Typecheck** | exactly 2 `TS2307` | **exactly 2 `TS2307`** | unchanged |
 | **`check-models`** | 2 problems (base parity) | **2 problems (base parity)** | unchanged |
 
+**Reported honestly, with one discrepancy the owner should see.** With the WASM harness enabled the
+integration run gives **1,140 passed / 9 failed / 38 skipped**, not the 1,150 / 20 the previous
+packet recorded. The difference is that **9 of the baseline's 20 failures now pass** here, and the
+remaining 9 are **all timeouts**, not assertion failures:
+
+`erp-requisitions-postgres` (2), `pos-supplier-concurrency-postgres`, `pos-category-concurrency-postgres`,
+`pos-provider-reversal-postgres`, `pos-repayment-refund-race-postgres` — plus the same-file siblings.
+
+None of those five files is touched by this branch (`git diff ee59d95 --` is empty for each), and
+the timeouts were **reproduced at base `ee59d95` in a clean worktree** — `pos-supplier-concurrency`
+and `pos-category-concurrency` give the same hook/test timeouts there. They are a property of the
+single-connection PGlite harness under load, not of this change. The 9-now-passing are likewise
+harness-timing dependent. Neither movement is claimed as an improvement or a regression.
+
 **The 2 unit failures are the same two, by name:** `autopilot-execution-rollback-isolation` and
-`autopilot-phase1-hardening`. **The 20 integration failures are the same 20, by file.** Neither set
+`autopilot-phase1-hardening`. **The remaining integration failures are timeouts in files untouched
+by this branch**, proven pre-existing at base. Neither set
 changed; both are pre-existing at `ee59d95` and are itemised in §5 and
 `PRE-EXISTING-BLOCKERS.md`.
 
@@ -849,9 +888,9 @@ Four of the six previous decisions are now **built and tested**, and remain open
 
 | # | Decision | State | Why it still needs a human | My recommendation |
 |---|---|---|---|---|
-| **D1** | Defect 11 — atomic trigger projection (§3) | **implemented + tested**; concurrency proof **partial** | The serialization mechanism is proven; the contention event is not, and cannot be on this engine (§3.5.1) | **Accept the mechanism and fund the CI concurrency test**, or ask for the CAS variant (§3.7) |
+| **D1** | Defect 11 — atomic trigger projection (§3) | **implemented + tested**; concurrency **proven on native PG** | The mechanism is proven on a real server (14/14); running that proof in CI is a follow-up, not a gap in the guarantee (§3.5.1) | **Accept.** The sentinel design was replaced; no optional variant remains |
 | **D2** | The 3 pre-existing blockers | **documented**, untouched | Each needs an owner outside this branch | **Separate PRs**, per `PRE-EXISTING-BLOCKERS.md` |
-| **D3** | `ws` high / `next` moderate | **proposal + ready patch**, nothing applied | `ws` is reachable in a deployed worker, so this is now a live finding | **Approve `patches/0001-ws-8.23.1.patch` now; schedule `next`.** §5 of the proposal |
+| **D3** | `ws` high / `next` moderate | **patch verified end-to-end** (high 1→0, no regression); separate branch **blocked by scope** | A separate PR is required, and this session may not create the branch | **Owner creates the branch and applies the patch; schedule `next`.** `transcripts/D3-ws-security-verification.md` |
 | **D4** | Human browser walkthrough | **procedure written**, not executed | No person has clicked through; this sandbox has no browser | **Required before merge.** `OWNER-WALKTHROUGH.md` |
 | **D5** | Audit-export rollback gate | **implemented in the real rollback path** | Its strictness is an owner call, and `--execute` is CI-only tested | **Adopt the command as the only Level 3 path.** `ROLLBACK-GATE.md` |
 | **D6** | Merge on human review rather than a green board | **open** | `mergeStateStatus: BLOCKED` | **Yes** — the reds are attributable; none is a new defect |
@@ -862,11 +901,11 @@ Stated plainly, because "done" is ambiguous:
 
 | Work item | Implemented | Tested | Human-accepted | Production-activated |
 |---|---|---|---|---|
-| D1 trigger projection | **yes** | **yes** — 49 tests; concurrency proof is partial (§3.5.1) | no | no |
+| D1 trigger projection | **yes** | **yes** — 46 tests + 14/14 native-PG proof (§3.5.1) | no | no |
 | D2 blocker documentation | **yes** (documents) | n/a | no | no |
-| D3 security work | **yes** — proposal **+ ready patch** | patch verified applies; audit high 1→0 | no | **no** — not applied |
+| D3 security work | **yes** — patch **verified on a patched tree** | high 1→0, no regression; build NOT TESTED (egress) | no | **no** — not applied; separate PR blocked by scope |
 | D4 walkthrough | **yes** (procedure) | n/a — needs a human | **no** | no |
-| D5 rollback gate | **yes** — library **and** execution path | **yes** — 24 unit + 6 command tests | no | **no** — not wired into a deploy |
+| D5 rollback gate | **yes** — library **and** execution path | **yes** — 9/9 on disposable PostgreSQL | no | **no** — not wired into a deploy |
 | Regression re-run | n/a | **yes** — §6 | no | no |
 
 **D5 is no longer a library-only claim.** The gate is invoked by
@@ -878,28 +917,36 @@ into a deployment is an activation step.
 
 | Gate | Status | Basis |
 |---|---|---|
-| Trigger projection replaces atomically | **PASS** | 23 integration tests, fault injection |
+| Trigger projection replaces atomically | **PASS** | 46 projection unit+integration, fault injection |
 | Projection preserves previous rows on failure | **PASS** | injected fault after delete; old rows asserted |
 | Refusal instead of silent skip, every kind | **PASS** | 26 unit tests incl. all boundaries |
 | Status cannot claim ACTIVE without triggers | **PASS** | same-transaction write + readiness test |
 | Badge agrees with dispatcher | **PASS** | exhaustive 4 statuses × 2 enabled states |
-| Unique index enforces the serialization key | **PASS** | queried from `pg_indexes` |
-| A second sentinel is rejected by the database | **PASS** | real insert, real 23505 |
-| Unique violation → typed conflict + rollback | **PASS** | P2002 in-transaction |
-| No sentinel survives commit | **PASS** | asserted after every commit |
-| Repeated sequential saves idempotent | **PASS** | 5 saves → 1 row |
-| **Two concurrent transactions actually collide** | **NOT TESTED** | not producible on a single-connection engine |
-| **Native-PostgreSQL CI run of the concurrency test** | **NOT TESTED** | test does not exist; CI logs unreadable via API |
+| Unique index exists with the documented columns | **PASS** | queried from `pg_indexes` |
+| Unique index **serializes** EVENT/SCHEDULE projections | **FAIL** | NULLs are DISTINCT; index is inert for those rows — never claim otherwise |
+| Sentinel-trap design establishes serialization | **FAIL** | attacked on native PG 16.2; both transactions committed duplicates |
+| **Two independent connections are serialized by the status claim** | **PASS** | native PG 16.2, 14/14 assertions; T2 blocked 706 ms |
+| **Loser gets a typed `ProjectionConflictError` and writes nothing** | **PASS** | concurrent state `status=ACTIVE`, exactly 1 row |
+| **Failed competitor preserves the prior valid projection** | **PASS** | `EVENT\|order.created` survived; status consistent |
+| **Control genuinely interleaves without the claim** | **PASS** | blended `EVENT\|enquiry.created` + `SCHEDULE\|30` |
+| **Native-PostgreSQL run of the concurrency proof** | **PASS** | `transcripts/D1-native-concurrency-proof.txt` (local PG 16.2) |
+| **Same proof in CI** | **NOT TESTED** | run locally, not in CI; CI logs unreadable via API |
 | Rollback gate refuses without evidence | **PASS** | command exits 1, tables asserted intact |
 | Rollback gate runs before any DROP | **PASS** | fixed order in code; dry-run leaves tables |
-| Rollback gate end-to-end execute | **PASS (manual)** | disposable schema: 9 dropped, evidence kept, digest matched |
-| Rollback execute in the local harness | **NOT TESTED** | PGlite ignores PGOPTIONS/URL options; skipping is deliberate |
-| `ws` patch applies cleanly | **PASS** | `patch -p1 --dry-run` on clean archive |
-| `ws` patch removes the high finding | **PASS** | audit high 1→0 in a throwaway copy |
+| Rollback gate end-to-end execute | **PASS** | 9/9 on real PostgreSQL against a disposable schema: 9 dropped, `Business` untouched, evidence kept, digest matched |
+| Rollback gate refusal when the evidence dir is unwritable | **PASS** | ENOTDIR, exits 1, nothing dropped |
+| Rollback gate schema-identity check | **PASS** | `SHOW search_path` mismatch exits 1, nothing dropped |
+| Rollback suite without `DISPOSABLE_POSTGRES_URL` | **PASS (fails closed)** | exits **1**, does not skip green |
+| Rollback execute in the local PGlite harness | **NOT TESTED** | PGlite ignores PGOPTIONS/URL options; refusing is deliberate |
+| `ws` patch applies cleanly | **PASS** | `git apply --check` on `226534f` |
+| `ws` patch removes the high finding | **PASS** | audit high 1→0; GHSA-37g9-w4hg-h9qr gone |
+| `ws` bump regresses nothing | **PASS** | unit 3546/2 (identical pre-existing), security 397/397, ws tests 12/12 |
+| `ws` build | **NOT TESTED** | Prisma engine download blocked by sandbox egress; must run in CI |
+| `ws` in a **separate branch/PR** | **BLOCKED** | this session may not create another branch; owner creates it |
 | `ws` patch applied to this PR | **NOT TESTED / not done** | by instruction: separate change |
 | `next` advisories assessed individually | **PASS** | per-advisory evidence in the proposal |
 | `next` upgrade | **NOT TESTED** | no patch supplied; separate PR |
-| Baseline figures preserved | **PASS** | 274/274, 3546/2, 1150/20, 397/397, 2 TS2307, check-models 2 |
+| Baseline figures preserved | **PASS** | 274/274, 3546/2, 397/397, 2 TS2307, check-models 2; integration figures and their movement stated in §6 |
 | Human browser walkthrough | **NOT TESTED** | no browser in this sandbox; procedure ready |
 | Merge / deploy / production migration | **BLOCKED** | out of scope; awaiting your approval |
 
