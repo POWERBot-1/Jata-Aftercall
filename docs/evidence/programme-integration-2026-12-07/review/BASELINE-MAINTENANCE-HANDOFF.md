@@ -112,18 +112,35 @@ grep -rn "product-lifecycle-execution-store" --include=*.ts --include=*.tsx .  \
 
 ## What this does and does not unblock
 
-**Unblocks:** the `tsc`/build jobs — this one file is cited directly in **7 of the 16** failing
-checks in PR #157's CI, verified by scanning every failing job's annotations:
-`Schema reconciliation proposal closes the drift`, `Production build path on PostgreSQL 18`,
-`Real-Chrome six-viewport capture`, `Static (install, generate, lint, typecheck, audit)`, `capture`,
-`Exact candidate applies on disposable PostgreSQL 18`, `Voice readiness, webhook, pipeline and media
-worker tests`. Further jobs fail downstream of those.
+**Unblocks:** the `tsc`/build jobs. Of the 16 failing checks, **7 cite the missing modules
+directly** — verified by scanning every failing job's annotations on `ca15c5e`:
 
-**Does not unblock:** two separate pre-existing test failures,
-`tests/unit/autopilot-phase1-hardening.test.ts` and
-`tests/unit/autopilot-execution-rollback-isolation.test.ts`, which fail identically at base
-`ee59d95` (`2 failed | 8 passed`) and are the only 2 failing tests left in `full-suite`. Separate
-ownership.
+| # | Check (cites TS2307 directly) |
+|---|---|
+| 1 | `Static (install, generate, lint, typecheck, audit)` |
+| 2 | `Production build path on PostgreSQL 18` |
+| 3 | `Schema reconciliation proposal closes the drift` |
+| 4 | `Voice readiness, webhook, pipeline and media worker tests` |
+| 5 | `Exact candidate applies on disposable PostgreSQL 18` |
+| 6 | `Real-Chrome six-viewport capture on a disposable database` |
+| 7 | `capture` |
+
+The other **8 failures are downstream or independently caused**, and this repair fixes only the
+part of them that flows from the build:
+
+| Check | Relationship to this repair |
+|---|---|
+| `Release gate (aggregate)` | aggregates the above — becomes passable once they do |
+| `Schema, types, unit suite, build` | build-gated; also carries the two `autopilot-*` test failures |
+| `Prisma, tenant tests, typecheck and production build` | build-gated; **also** carries an unrelated `ENTITLEMENT_REQUIRED` assertion |
+| `Migrations + schema on PostgreSQL 18` | same `ENTITLEMENT_REQUIRED` assertion |
+| `full-suite` | **independent**: 4 failing suites, 2 failing tests, both pre-existing |
+| `Journey against a real database`, `D2 — build, audit and controls`, `programme-completeness` | gated on the build / repo-wide acceptance |
+
+**Be precise about the payoff:** deleting the orphan does not turn 16 red checks green by itself.
+It removes the build blocker that **7 checks name directly** and that the aggregate gate depends on;
+the remaining failures need their own fixes — the two pre-existing `autopilot-*` tests, the
+`ENTITLEMENT_REQUIRED` assertion, and the repo-wide programme-acceptance requirement.
 
 **Also does not unblock:** D4 human acceptance, which needs a person in a Prisma-capable
 environment, and deployment, which needs a Vercel-capable environment.
@@ -169,3 +186,25 @@ committed truth. The correct statement for PR #157 is:
 
 > **`ws` 8.22.1 is installed per the lockfile and the high advisory GHSA-37g9-w4hg-h9qr is OPEN on
 > this branch.** The remediation is verified but deliberately lives outside this PR.
+
+---
+
+## Checklist for the baseline owner
+
+To close this handoff, the baseline-maintenance workstream should provide:
+
+| # | Deliverable | Evidence |
+|---|---|---|
+| 1 | Decision recorded: Option A (delete the orphan) or Option C (finish the feature) | a commit message or PR description stating which, and why |
+| 2 | If Option A: the deletion, on a branch **other than** `arena/0e76ed7c-jata-aftercall` | `git diff --stat` showing 1 file, 331 deletions |
+| 3 | `npx tsc --noEmit -p tsconfig.json` → **0 errors** (currently 2) | pasted output |
+| 4 | `npm run check:models` → **0 findings** (currently 2) | pasted output |
+| 5 | `npm run build` → **success** (currently fails on the above) | pasted output, and which Node/engine versions |
+| 6 | Confirmation that no other code references the deleted file | remainder of the repo-wide grep |
+| 7 | If Option C: the three Prisma models, a migration, and tests | migration filename and test names |
+
+Once items 3–5 are green on `main`, PR #157's build-related failures can be re-measured. Note that
+`full-suite` will still show **2 failing tests** from
+`tests/unit/autopilot-phase1-hardening.test.ts` and
+`tests/unit/autopilot-execution-rollback-isolation.test.ts` — a separate, pre-existing defect that
+this handoff does not cover.
