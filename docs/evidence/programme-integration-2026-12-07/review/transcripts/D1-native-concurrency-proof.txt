@@ -1,0 +1,44 @@
+
+native concurrency proof — PostgreSQL 16.2, max_connections=50
+scratch schema: conc_proof_1796718233294
+
+0. baseline: what the unique index actually constrains
+  PASS  unique index does NOT prevent duplicate SCHEDULE rows (NULLs are distinct)
+        two identical SCHEDULE rows accepted — inert for this kind
+
+1. two concurrent projections with the status claim
+   T1: {"outcome":"committed","elapsed":710}
+   T2: {"outcome":"committed"}  (waited 706ms)
+  PASS  the second projection BLOCKS on the claim until the first commits
+        T2 waited 706ms while T1 held the claim ~700ms
+  PASS  both transactions terminate — no deadlock, no hang
+        committed / committed
+  PASS  concurrent: ACTIVE implies the trigger rows the dispatcher needs exist
+        status=ACTIVE, rows=1, enabled=1
+  PASS  concurrent: no duplicated trigger rows
+        keys=["SCHEDULE|null|30"]
+  PASS  concurrent: no PROJECTING claim survives both transactions
+        status=ACTIVE
+  PASS  final rows are exactly one complete projection, not a blend
+        [{"kind":"SCHEDULE","eventType":null,"intervalMinutes":30,"isEnabled":true}]
+  PASS  the surviving rows pair with the committed status
+        status=ACTIVE, rows=1
+
+2. a failed projection preserves the previous trigger set
+  PASS  after failure: ACTIVE implies the trigger rows the dispatcher needs exist
+        status=ACTIVE, rows=1, enabled=1
+  PASS  after failure: no duplicated trigger rows
+        keys=["EVENT|order.created|null"]
+  PASS  after failure: no PROJECTING claim survives both transactions
+        status=ACTIVE
+  PASS  the previously committed trigger row survives a failed projection
+        [{"kind":"EVENT","eventType":"order.created","intervalMinutes":null,"isEnabled":true}]
+  PASS  status still describes the surviving rows
+        status=ACTIVE
+
+3. control: the same race with neither the claim nor a row lock
+   control final rows: [{"kind":"EVENT","eventType":"enquiry.created","intervalMinutes":null},{"kind":"SCHEDULE","eventType":null,"intervalMinutes":30}]
+  PASS  control: an unserialized pair interleaves to a blended result
+        rows=[{"kind":"EVENT","eventType":"enquiry.created","intervalMinutes":null},{"kind":"SCHEDULE","eventType":null,"intervalMinutes":30}] (a single projection would leave exactly one)
+
+14/14 assertions passed

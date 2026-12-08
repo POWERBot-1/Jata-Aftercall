@@ -37,10 +37,9 @@ import {
   inspectTriggerReadiness,
   archiveWorkflowAtomic,
   ProjectionConflictError,
-  PROJECTION_SENTINEL_KIND,
-  PROJECTION_SENTINEL_EVENT,
-  PROJECTION_SENTINEL_INTERVAL,
+  PROJECTING_STATUS,
   WORKFLOW_STATUS,
+  describeWorkflowReadiness,
 } from "@/lib/automation/triggerProjection";
 import type { WorkflowDefinition } from "@/lib/automation/workflow";
 
@@ -331,131 +330,39 @@ suite("archive", () => {
 });
 
 /**
- * Concurrency — what can and cannot be shown here.
+ * Concurrency — the mechanism, and what a single-connection engine cannot show.
  *
- * The local harness is PGlite: a **single-connection** engine multiplexed by a socket layer. Its
- * own source says its concurrency evidence "is weaker than a native server's", and measurement
- * bears that out — two projections started in the same tick, each holding its transaction open for
- * 250 ms, still ran **sequentially** (569 ms total, both succeeded). There is only one backend, so
- * two transactions cannot be open at once and a unique-index collision between them cannot be
- * produced.
+ * The local harness is PGlite: a **single-connection** engine multiplexed by a socket layer, whose
+ * own source says its concurrency evidence "is weaker than a native server's". Two transactions
+ * cannot be open at once there, so a genuine race cannot be produced and a test claiming to
+ * exercise one would be theatre. The native-PostgreSQL proof lives in
+ * `scripts/verification/native-concurrency-proof.mjs` and its transcript in the review packet.
  *
- * Therefore this file does **not** claim to prove concurrent serialization. What it proves is the
- * two things that together constitute the guarantee:
- *
- *   1. the unique index that enforces it exists in the database (queried from `pg_indexes`), and
- *   2. the projection **refuses** with a typed conflict when another projection's sentinel is
- *      present — the exact rejection path a real collision would take.
- *
- * Whether two overlapping transactions on native PostgreSQL actually collide is **NOT TESTED
- * locally**. That test belongs in CI, and the packet records it as outstanding rather than passing.
+ * What is asserted here is the mechanism's structure, which does not need a race:
+ *   - the claim moves the row to PROJECTING, and PROJECTING is not operational;
+ *   - a save against an ARCHIVED workflow is refused (the claim matches zero rows);
+ *   - a failed rewrite rolls back the claim AND the rows, leaving the previous projection intact;
+ *   - repeated sequential saves stay idempotent.
  */
-describe("concurrency — the enforcement mechanism (not a concurrency proof)", () => {
-  it("has the unique index that makes an overlapping projection impossible", async () => {
-    // The guarantee is a constraint, so assert the constraint rather than trusting the schema file.
-    // `name` and `text` columns need explicit casts; Prisma cannot deserialize PostgreSQL's
-    // internal `name` type directly.
-    const rows = await prisma.$queryRawUnsafe(
-      `SELECT indexname::text AS indexname, indexdef::text AS indexdef
-         FROM pg_indexes
-        WHERE schemaname = 'public' AND tablename = 'AutomationWorkflowTrigger'`,
-    ) as Array<{ indexname: string; indexdef: string }>;
-    const unique = rows.find((r) => /UNIQUE/i.test(r.indexdef) && /workflowId/i.test(r.indexdef) && /kind/i.test(r.indexdef));
-    expect(unique).toBeDefined();
-    // It must cover the columns the sentinel collides on.
-    expect(unique!.indexdef).toMatch(/eventType/i);
-    expect(unique!.indexdef).toMatch(/intervalMinutes/i);
-  });
-
-  it("rejects a second sentinel for the same workflow, which is the collision the trap relies on", async () => {
-    const wf = await makeWorkflow("sentinel uniqueness");
-    const sentinel = {
-      businessId,
-      workflowId: wf.id,
-      kind: PROJECTION_SENTINEL_KIND,
-      eventType: PROJECTION_SENTINEL_EVENT,
-      intervalMinutes: PROJECTION_SENTINEL_INTERVAL,
-      isEnabled: false,
-    };
-    await prisma.automationWorkflowTrigger.create({ data: sentinel });
-
-    // This is the exact operation a competing projection performs. The database must refuse it.
-    await expect(prisma.automationWorkflowTrigger.create({ data: sentinel })).rejects.toThrow(
-      /unique constraint|duplicate key/i,
-    );
-
-    await prisma.automationWorkflowTrigger.deleteMany({
-      where: { workflowId: wf.id, kind: PROJECTION_SENTINEL_KIND },
-    });
-  });
-
-  it("turns a unique violation into a typed conflict and rolls back, leaving the old rows", async () => {
-    const wf = await makeWorkflow("conflict mapping");
+suite("concurrency mechanism — structure, not a race", () => {
+  it("refuses a save against an archived workflow, because the claim matches no row", async () => {
+    const wf = await makeWorkflow("archived claim");
     await projectTriggers({ businessId, workflowId: wf.id, definition: eventDef, enabled: true });
-
-    // The real collision cannot be produced on a single-connection engine (see the block comment),
-    // so we raise the identical error Prisma raises for it — P2002 — from inside the transaction,
-    // after the delete. This exercises the true code path: catch → classify → typed conflict →
-    // rollback.
-    const p2002 = Object.assign(new Error("Unique constraint failed"), {
-      code: "P2002",
-      meta: { target: ["workflowId", "kind", "eventType", "intervalMinutes"] },
-    });
+    await archiveWorkflowAtomic({ businessId, workflowId: wf.id });
 
     await expect(
-      projectTriggers({
-        businessId,
-        workflowId: wf.id,
-        definition: scheduleDef,
-        enabled: true,
-        __faultAfterDelete: () => {
-          throw p2002;
-        },
-      }),
+      projectTriggers({ businessId, workflowId: wf.id, definition: scheduleDef, enabled: true }),
     ).rejects.toBeInstanceOf(ProjectionConflictError);
 
-    // The loser wrote nothing: the previously committed EVENT row is exactly as it was.
-    expect(await triggersFor(wf.id)).toEqual([
-      { kind: "EVENT", eventType: "enquiry.created", intervalMinutes: null, isEnabled: true },
-    ]);
+    const after = await prisma.automationWorkflow.findUniqueOrThrow({ where: { id: wf.id } });
+    expect(after.status).toBe(WORKFLOW_STATUS.ARCHIVED);
+    expect((await triggersFor(wf.id)).every((t) => t.isEnabled === false)).toBe(true);
   });
 
-  it("reports a leaked sentinel as drift rather than as readiness", async () => {
-    const wf = await makeWorkflow("leaked sentinel");
+  it("rolls the claim back with the rows when the rewrite fails", async () => {
+    const wf = await makeWorkflow("claim rollback");
     await projectTriggers({ businessId, workflowId: wf.id, definition: eventDef, enabled: true });
-    // A sentinel can only leak if a process dies between the insert and the delete — inside a
-    // transaction, so in practice rollback removes it. Force the state anyway and check the
-    // read-back path does not count it as a real trigger.
-    await prisma.automationWorkflowTrigger.create({
-      data: {
-        businessId,
-        workflowId: wf.id,
-        kind: PROJECTION_SENTINEL_KIND,
-        eventType: PROJECTION_SENTINEL_EVENT,
-        intervalMinutes: PROJECTION_SENTINEL_INTERVAL,
-        isEnabled: false,
-      },
-    });
 
-    const readiness = await inspectTriggerReadiness({ businessId, workflowId: wf.id, definition: eventDef });
-    expect(readiness.actual).toBe(1); // the sentinel is not counted
-    expect(readiness.ready).toBe(true);
-
-    await prisma.automationWorkflowTrigger.deleteMany({
-      where: { workflowId: wf.id, kind: PROJECTION_SENTINEL_KIND },
-    });
-  });
-
-  it("never leaves a sentinel visible after a normal commit", async () => {
-    const wf = await makeWorkflow("no leaked sentinel");
-    await projectTriggers({ businessId, workflowId: wf.id, definition: eventDef, enabled: true });
-    const rows = await triggersFor(wf.id);
-    expect(rows.some((r) => r.kind === PROJECTION_SENTINEL_KIND)).toBe(false);
-  });
-
-  it("keeps the previously committed set when a projection fails mid-flight", async () => {
-    const wf = await makeWorkflow("mid-flight failure");
-    await projectTriggers({ businessId, workflowId: wf.id, definition: eventDef, enabled: true });
     await expect(
       projectTriggers({
         businessId,
@@ -467,12 +374,24 @@ describe("concurrency — the enforcement mechanism (not a concurrency proof)", 
         },
       }),
     ).rejects.toThrow(/injected fault/);
+
+    const after = await prisma.automationWorkflow.findUniqueOrThrow({ where: { id: wf.id } });
+    // The claim was written and then rolled back: no PROJECTING status survives a failed save.
+    expect(after.status).toBe(WORKFLOW_STATUS.ACTIVE);
     expect(await triggersFor(wf.id)).toEqual([
       { kind: "EVENT", eventType: "enquiry.created", intervalMinutes: null, isEnabled: true },
     ]);
   });
 
-  it("keeps repeated sequential saves idempotent, which is the common case", async () => {
+  it("treats PROJECTING as not operational, so a stuck claim fails closed", async () => {
+    const wf = await makeWorkflow("stuck claim");
+    await projectTriggers({ businessId, workflowId: wf.id, definition: eventDef, enabled: true });
+    await prisma.automationWorkflow.update({ where: { id: wf.id }, data: { status: PROJECTING_STATUS } });
+    expect(describeWorkflowReadiness({ status: PROJECTING_STATUS, isEnabled: true }).operational).toBe(false);
+    await prisma.automationWorkflow.update({ where: { id: wf.id }, data: { status: WORKFLOW_STATUS.ACTIVE } });
+  });
+
+  it("keeps repeated sequential saves idempotent", async () => {
     const wf = await makeWorkflow("sequential idempotent");
     for (let i = 0; i < 5; i += 1) {
       await projectTriggers({ businessId, workflowId: wf.id, definition: eventDef, enabled: true });

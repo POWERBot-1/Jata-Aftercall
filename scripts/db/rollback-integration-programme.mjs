@@ -146,9 +146,12 @@ async function main() {
     try {
       rows = {};
       for (const table of EVIDENCE_TABLES) {
+        // Resolve against the schema this connection actually uses, not a hardcoded 'public'.
+        // Hardcoding it made the export silently return zero rows for any other schema — which,
+        // because an empty export is a refusal, turned into a misleading "the trail is missing".
         const exists = await client.query(
-          `SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = $1`,
-          [table],
+          `SELECT 1 FROM information_schema.tables WHERE table_schema = $2 AND table_name = $1`,
+          [table, activeSchema],
         );
         if (exists.rowCount === 0) {
           rows[table] = [];

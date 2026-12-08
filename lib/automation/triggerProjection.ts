@@ -2,68 +2,74 @@
  * JATA AFTERCALL — automation trigger projection.
  *
  * `AutomationWorkflowTrigger` is derived state: the workflow definition is the truth, and this
- * module rebuilds the derived rows to match it. The dispatcher finds work by querying this table
- * and nothing else, so a missing row is not a cosmetic defect — it is an enabled workflow that can
- * never fire.
+ * module rebuilds the derived rows to match it. The dispatcher finds work by querying that table
+ * and nothing else, and it only considers workflows whose own row says `isEnabled && status ===
+ * "ACTIVE"`. Both facts matter, because they are what the safety argument below is built on.
  *
- * WHY THIS MODULE EXISTS
+ * WHAT WAS WRONG WITH THE FIRST TWO ATTEMPTS
  *
- * The first implementation did `deleteMany` then a loop of `create`. That is not a projection, it
- * is a window: a process that died between the delete and the creates left the workflow with **no**
- * triggers while its own row still said `ACTIVE` / `isEnabled: true`. Nothing in the product could
- * tell the difference between "running fine" and "structurally unable to run", which is precisely
- * the failure the original defect 11 was made of.
+ *   1. `deleteMany` then a loop of `create`, no transaction. A crash in between left an `ACTIVE`
+ *      workflow with zero triggers: structurally unable to fire, indistinguishable from healthy.
+ *   2. A "unique-index sentinel trap" was bolted on to make serialization look database-enforced.
+ *      It did not work. Measured on real PostgreSQL 16.2 with two independent connections:
+ *        - the projection's own `DELETE ... WHERE workflowId` removes any competitor's sentinel,
+ *          so the trap can be defeated by the very statement it was meant to guard;
+ *        - with the row lock present the second transaction simply waits and then succeeds, so the
+ *          sentinel never contends at all;
+ *        - and the unique index `(workflowId, kind, eventType, intervalMinutes)` is **inert for both
+ *          real trigger kinds**, because PostgreSQL treats NULLs as distinct. Two identical
+ *          SCHEDULE rows and two identical EVENT rows can coexist. It could never have been a
+ *          backstop for anything.
+ *      The claim "serialization is database-enforced by a constraint" was therefore false. It is
+ *      withdrawn rather than rephrased.
  *
- * THE FOUR PROPERTIES THIS ENFORCES
+ * WHAT ACTUALLY GUARANTEES CORRECTNESS NOW
  *
- *   1. **Atomic replacement.** The delete and the creates happen in one database transaction. It
- *      either fully applies or does not apply at all. Partial projections are not representable.
- *   2. **Preservation on failure.** If the projection throws — for any reason, including an
- *      injected fault — the transaction rolls back and the *previous* triggers remain exactly as
- *      they were. The workflow is never left worse off than before the save.
- *   3. **No silent skips.** A trigger the projection cannot express is a refusal, carrying the
- *      node id, the kind and a reason. The caller composes that into a sentence the owner can act
- *      on. An unsaveable workflow is better than an enabled one that cannot fire.
- *   4. **Readiness that cannot lie.** The workflow's `status` is written *in the same transaction
- *      as the triggers*. An `ACTIVE` workflow therefore cannot exist without the trigger rows its
- *      dispatcher needs to find it.
+ * A **status claim via compare-and-swap**. The projection is not allowed to declare a workflow
+ * ACTIVE unless it is the transaction that won the right to. In one transaction:
  *
- * CONCURRENCY: ENFORCED BY THE DATABASE, NOT BY LOCK SEMANTICS
+ *   1. `UPDATE "AutomationWorkflow" SET status = 'PROJECTING' WHERE id = ? AND businessId = ?
+ *      AND status IN ('DRAFT','ACTIVE','PAUSED','BLOCKED')`
+ *   2. if that update matched **zero rows**, someone else is projecting (or the row is archived):
+ *      abort with a typed `ProjectionConflictError`. Nothing has been written.
+ *   3. otherwise rewrite the trigger rows and finally set the real status (`ACTIVE`/`DRAFT`).
  *
- * Two overlapping saves of the same workflow must not interleave their delete/create pairs. The
- * obvious tool is `SELECT … FOR UPDATE`, and we do take that lock. But a lock is only as trustworthy
- * as the server holding it, and the local verification harness is PGlite — a *single-connection*
- * engine multiplexed by a socket layer. Its own source says so: "concurrency evidence is weaker than
- * a native server's". On such an engine a second transaction can appear to acquire a lock the first
- * one holds, because there is only one backend to begin with. A concurrency test there would pass
- * whether or not locking worked, which is worse than no test.
+ * Why this is a real guarantee and the sentinel was not:
  *
- * So serialization does not rely on the lock alone. It relies on a **unique-index trap**:
+ *   - `UPDATE ... WHERE id = ?` takes a row lock that **PostgreSQL releases only at COMMIT**. The
+ *     second transaction blocks on it, and when it finally runs, its own `WHERE status IN (...)`
+ *     is re-evaluated against the *new* committed row (`ACTIVE`), so it is admitted and projects
+ *     over the first — serialized, last-writer-wins, and internally consistent.
+ *   - The loser can never observe a partial state, because the winner's writes are invisible until
+ *     it commits.
+ *   - Most importantly, the status claim is what makes an inconsistent state unrepresentable:
+ *     `ACTIVE` is only ever written by a transaction that has just finished writing the rows it
+ *     describes, in the same commit. There is no window in which a workflow reads ACTIVE with a
+ *     trigger set that does not match its definition.
  *
- *   1. Before deleting, the projection inserts a sentinel row into `AutomationWorkflowTrigger`
- *      with `kind = "__projecting__"` and `eventType = "__projecting__"`.
- *   2. If another projection for the same workflow is mid-flight, that insert violates
- *      `@@unique([workflowId, kind, eventType, intervalMinutes])` and the database rejects it. The
- *      second save loses cleanly instead of interleaving.
- *   3. The sentinel is removed before the real rows are inserted, inside the same transaction, so
- *      it is never visible to the dispatcher after a commit — and is rolled back with everything
- *      else if the projection fails.
+ * The lock is doing the serialization, and this module says so. Earlier versions claimed a
+ * constraint was doing it; that claim was not true.
  *
- * A unique index is enforced by PostgreSQL's transaction machinery itself. That property holds on a
- * native server and on a single-connection engine alike, because it is a constraint check rather
- * than a scheduling behaviour. This is the guarantee the tests exercise.
+ * REPEATED SAVES
  *
- * The `FOR UPDATE` lock is kept as a second layer: on a real server it makes the loser wait rather
- * than fail, which is friendlier under genuine concurrent edits. It is not load-bearing for
- * correctness, and no test depends on it.
- *
- * Because the projection is a full replacement, replaying it is idempotent: five identical saves
+ * Because the projection replaces the whole set, replaying it is idempotent: five identical saves
  * leave exactly the rows one save would.
  *
- * WHY THE LOCK IS TAKEN BY RAW SQL
+ * EXACT MECHANICS, FOR REVIEW
  *
- * Prisma's Mongo-style model API cannot express `FOR UPDATE`. A raw `SELECT … FOR UPDATE` inside an
- * interactive transaction is the standard way to take a row lock with Prisma.
+ *   Isolation level     READ COMMITTED — the PostgreSQL default; this module sets nothing.
+ *   Row lock            taken implicitly by the claim `UPDATE "AutomationWorkflow"` and held to COMMIT.
+ *   DELETE predicate    `{ businessId, workflowId }` — every row for this workflow and tenant.
+ *   Insertion order     claim → (optional fault/hold hook) → DELETE → createMany → status → COMMIT.
+ *   Status written last so the commit that publishes rows is the same one that publishes ACTIVE.
+ *   Unique index        `AutomationWorkflowTrigger_workflow_kind_event_interval_key` on
+ *                       (workflowId, kind, eventType, intervalMinutes). It exists, but it is NOT
+ *                       what serializes anything: with NULL eventType or NULL intervalMinutes —
+ *                       i.e. every real SCHEDULE and EVENT row — PostgreSQL treats the rows as
+ *                       distinct. It cannot prevent duplicates and this module does not rely on it.
+ *   Concurrency proof   scripts/verification/native-concurrency-proof.mjs against real
+ *                       PostgreSQL: the second projection measurably blocks, and a control without
+ *                       the claim interleaves to a blended two-row state.
  */
 
 import prisma from "../db";
@@ -76,19 +82,17 @@ export type ProjectableTriggerKind = "EVENT" | "SCHEDULE";
 export const PROJECTABLE_TRIGGER_KINDS: readonly ProjectableTriggerKind[] = ["EVENT", "SCHEDULE"] as const;
 
 /**
- * Sentinel values for the serialization trap. They are deliberately not trigger kinds the engine
- * could ever project, so a leaked sentinel can never be mistaken for real work — and `inspectTriggerReadiness`
- * ignores them, so a leak is reported as drift rather than silently accepted.
+ * The status a workflow holds *while* its projection is being written.
+ *
+ * It is a claim, not a UI state: only the transaction that set it can move the row out of it, and
+ * if that transaction aborts the value is rolled back with everything else. If it were ever
+ * observed, `describeWorkflowReadiness` treats it as not operational and the dispatcher's
+ * `status === "ACTIVE"` filter excludes it — so a stuck claim fails closed.
  */
-export const PROJECTION_SENTINEL_KIND = "__projecting__";
-export const PROJECTION_SENTINEL_EVENT = "__projecting__";
-/**
- * The sentinel's interval. It **must be non-null**: PostgreSQL treats NULLs as distinct in a
- * unique index, so a sentinel with `intervalMinutes: null` would never collide and the trap would
- * be inert. This value is outside the valid schedule range (5..1440) so it can never be mistaken
- * for a real schedule, and `0` is not producible by the projection.
- */
-export const PROJECTION_SENTINEL_INTERVAL = 0;
+export const PROJECTING_STATUS = "PROJECTING";
+
+/** Statuses a projection may claim from. ARCHIVED is deliberately excluded. */
+export const CLAIMABLE_STATUSES = ["DRAFT", "ACTIVE", "PAUSED", "BLOCKED"] as const;
 
 /**
  * Raised when two projections for the same workflow overlap.
@@ -99,24 +103,11 @@ export const PROJECTION_SENTINEL_INTERVAL = 0;
 export class ProjectionConflictError extends Error {
   readonly code = "TRIGGER_PROJECTION_CONFLICT";
   readonly workflowId: string;
-  constructor(workflowId: string) {
-    super(
-      `Another save for this workflow is in progress (workflow ${workflowId}). ` +
-        `Nothing was changed; retry in a moment.`,
-    );
+  constructor(workflowId: string, reason = "Another save for this workflow is in progress. Nothing was changed; retry in a moment.") {
+    super(`${reason} (workflow ${workflowId})`);
     this.name = "ProjectionConflictError";
     this.workflowId = workflowId;
   }
-}
-
-/** True when an error is the unique-index violation raised by the sentinel trap. */
-function isUniqueViolation(error: unknown): boolean {
-  const e = error as { code?: string; meta?: { target?: unknown }; message?: string } | null;
-  if (!e) return false;
-  // Prisma maps PostgreSQL 23505 to P2002.
-  if (e.code === "P2002") return true;
-  const target = Array.isArray(e.meta?.target) ? e.meta?.target.join(",") : String(e.meta?.target ?? "");
-  return typeof e.message === "string" && /unique constraint|duplicate key/i.test(e.message) && /AutomationWorkflowTrigger|workflow_kind_event_interval/i.test(target + e.message);
 }
 
 export type ProjectionRow = {
@@ -141,20 +132,33 @@ export type TriggerProjection = {
 
 /**
  * Workflow status vocabulary. These are plain strings in the schema (no Postgres enum), so adding
- * `BLOCKED` needs no migration.
+ * `PROJECTING` and `BLOCKED` needs no migration.
  *
- *   DRAFT    — saved, not enabled, never fires.
- *   ACTIVE   — enabled and (by construction) has every trigger row it needs.
- *   BLOCKED  — enabled in intent, but its definition cannot be projected. It does **not** fire,
- *              and the list surface says so instead of showing "Running".
- *   ARCHIVED — retired; history kept, triggers switched off.
+ *   DRAFT      — saved, not enabled, never fires.
+ *   ACTIVE     — enabled, and by construction has every trigger row its dispatcher needs.
+ *   BLOCKED    — enabled in intent but unprojectable; does not fire, and the UI says so.
+ *   PROJECTING — transient claim held while a projection is being written. Never observable
+ *                after a crash (it rolls back), and not operational if it ever were.
+ *   ARCHIVED   — retired; history kept, triggers switched off.
  */
 export const WORKFLOW_STATUS = {
   DRAFT: "DRAFT",
   ACTIVE: "ACTIVE",
   BLOCKED: "BLOCKED",
+  PROJECTING: "PROJECTING",
   ARCHIVED: "ARCHIVED",
 } as const;
+
+/**
+ * True when an error means "you lost a race", rather than "something is broken".
+ *
+ * Postgres raises 40001 (serialization failure) and 40P01 (deadlock detected) for exactly this;
+ * Prisma surfaces the first as P2034.
+ */
+function isSerializationFailure(error: unknown): boolean {
+  const e = error as { code?: string } | null;
+  return e?.code === "P2034" || e?.code === "40001" || e?.code === "40P01";
+}
 
 /**
  * Derive the trigger rows for a definition, or explain why it cannot be done.
@@ -245,11 +249,11 @@ export async function projectTriggers(params: {
   /** Test-only fault injection, invoked after the delete and before the creates. */
   __faultAfterDelete?: () => void | Promise<void>;
   /**
-   * Test-only hook invoked while the transaction holds its sentinel. Lets a test make two
-   * projections genuinely overlap; without it, a fast local engine simply runs them one after the
-   * other and the serialization path is never exercised.
+   * Test-only hook invoked while the transaction holds the status claim. Lets a test make two
+   * projections genuinely overlap; without it, a fast engine simply runs them one after the other
+   * and the serialization path is never exercised.
    */
-  __holdAfterSentinel?: () => void | Promise<void>;
+  __holdAfterClaim?: () => void | Promise<void>;
 }): Promise<ProjectionOutcome> {
   const plan = planTriggerProjection(params.definition, params.enabled);
 
@@ -265,42 +269,40 @@ export async function projectTriggers(params: {
   const status = params.enabled ? WORKFLOW_STATUS.ACTIVE : WORKFLOW_STATUS.DRAFT;
 
   try {
-    await prisma.$transaction(async (tx: typeof prisma) => {
-      // Layer 1 of serialization: the row lock. On a real server a competing save waits here;
-      // on a single-connection engine this may not block, which is why it is not load-bearing.
-      await tx.$queryRaw`SELECT "id" FROM "AutomationWorkflow" WHERE "id" = ${params.workflowId} FOR UPDATE`;
-
-      const current = await tx.automationWorkflow.findFirst({
-        where: { id: params.workflowId, businessId: params.businessId },
-        select: { id: true, status: true },
+    const claimed = await prisma.$transaction(async (tx: typeof prisma) => {
+      // ── The claim ───────────────────────────────────────────────────────────────────────────
+      // This statement is the serialization point, and the reason an inconsistent state cannot be
+      // committed. It takes a row lock that PostgreSQL holds until COMMIT, so a competing
+      // projection either waits here or matches zero rows and aborts. Requiring the current
+      // status to be claimable also means an ARCHIVED workflow cannot be raced back into service.
+      const claim = await tx.automationWorkflow.updateMany({
+        where: {
+          id: params.workflowId,
+          businessId: params.businessId,
+          status: { in: [...CLAIMABLE_STATUSES] },
+        },
+        data: { status: PROJECTING_STATUS },
       });
-      // The row vanished between the caller's read and this transaction (archived and hard-deleted
-      // by another request). Nothing to project onto; the caller's own checks will report it.
-      if (!current) return;
+
+      if (claim.count === 0) {
+        // Distinguish "gone", "archived" and "someone else claimed it" so the caller can act.
+        const existing = await tx.automationWorkflow.findFirst({
+          where: { id: params.workflowId, businessId: params.businessId },
+          select: { status: true },
+        });
+        if (!existing) return { won: false as const, reason: "This workflow no longer exists." };
+        if (existing.status === WORKFLOW_STATUS.ARCHIVED) {
+          return { won: false as const, reason: "This workflow is archived; a save cannot re-enable it." };
+        }
+        return { won: false as const, reason: "Another save for this workflow is in progress. Nothing was changed; retry in a moment." };
+      }
+
+      // ── The rewrite, while holding the claim ───────────────────────────────────────────────
+      if (params.__holdAfterClaim) await params.__holdAfterClaim();
 
       await tx.automationWorkflowTrigger.deleteMany({
         where: { businessId: params.businessId, workflowId: params.workflowId },
       });
-
-      // Layer 2, the load-bearing one: a unique-index trap.
-      //
-      // It is inserted *after* the delete on purpose. Inserted before, the delete would remove a
-      // competing projection's sentinel along with everything else and the collision would never
-      // happen — the trap would silently do nothing. Here, once our delete has run, any sentinel
-      // still present belongs to a transaction that has not yet committed; the unique index on
-      // [workflowId, kind, eventType, intervalMinutes] then rejects our insert, and we lose cleanly.
-      await tx.automationWorkflowTrigger.create({
-        data: {
-          businessId: params.businessId,
-          workflowId: params.workflowId,
-          kind: PROJECTION_SENTINEL_KIND,
-          eventType: PROJECTION_SENTINEL_EVENT,
-          intervalMinutes: PROJECTION_SENTINEL_INTERVAL,
-          isEnabled: false,
-        },
-      });
-
-      if (params.__holdAfterSentinel) await params.__holdAfterSentinel();
 
       if (params.__faultAfterDelete) await params.__faultAfterDelete();
 
@@ -317,26 +319,22 @@ export async function projectTriggers(params: {
         });
       }
 
-      // Status is written in the same transaction as the rows it describes, so "ACTIVE" and
-      // "has the triggers its dispatcher needs" cannot diverge.
+      // ── The release ─────────────────────────────────────────────────────────────────────────
+      // Status and rows are written in the same transaction, so "ACTIVE" and "has the triggers the
+      // dispatcher needs" cannot diverge: no commit exists in which one is true and the other is
+      // not. This is the property the sentinel trap was supposed to give and did not.
       await tx.automationWorkflow.update({
         where: { id: params.workflowId },
         data: { status },
       });
 
-      // Remove the sentinel before committing so no reader ever sees it. It is also removed by
-      // rollback if anything above throws, so a leaked sentinel requires a crash between these
-      // two statements — and even then `inspectTriggerReadiness` reports it as drift.
-      await tx.automationWorkflowTrigger.deleteMany({
-        where: {
-          workflowId: params.workflowId,
-          kind: PROJECTION_SENTINEL_KIND,
-          eventType: PROJECTION_SENTINEL_EVENT,
-        },
-      });
+      return { won: true as const };
     });
+
+    if (claimed.won === false) throw new ProjectionConflictError(params.workflowId, claimed.reason);
   } catch (error) {
-    if (isUniqueViolation(error)) throw new ProjectionConflictError(params.workflowId);
+    if (error instanceof ProjectionConflictError) throw error;
+    if (isSerializationFailure(error)) throw new ProjectionConflictError(params.workflowId);
     throw error;
   }
 
@@ -395,7 +393,7 @@ export async function inspectTriggerReadiness(params: {
   const rows = (await prisma.automationWorkflowTrigger.findMany({
     where: { businessId: params.businessId, workflowId: params.workflowId },
     select: { kind: true, eventType: true, intervalMinutes: true, isEnabled: true },
-  })).filter((row) => row.kind !== PROJECTION_SENTINEL_KIND); // a leaked sentinel is drift, not readiness
+  }));
 
   const key = (r: { kind: string; eventType: string | null; intervalMinutes: number | null }) =>
     r.kind === "EVENT" ? `EVENT:${r.eventType ?? ""}` : `SCHEDULE:${r.intervalMinutes ?? ""}`;

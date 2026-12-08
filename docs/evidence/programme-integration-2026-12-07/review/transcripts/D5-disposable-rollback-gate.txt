@@ -1,0 +1,18 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/home/user/Jata-Aftercall[39m
+
+ [32m✓[39m tests/integration/rollback-command-gate.test.ts[2m > [22mrollback command — the gate is wired into the real path[2m > [22mREFUSES on missing evidence and drops nothing[32m 143[2mms[22m[39m
+ [32m✓[39m tests/integration/rollback-command-gate.test.ts[2m > [22mrollback command — the gate is wired into the real path[2m > [22mREFUSES when the export throws, and drops nothing[32m 103[2mms[22m[39m
+ [32m✓[39m tests/integration/rollback-command-gate.test.ts[2m > [22mrollback command — the gate is wired into the real path[2m > [22mREFUSES on a row without a tenant (invalid evidence), and drops nothing[32m 105[2mms[22m[39m
+ [32m✓[39m tests/integration/rollback-command-gate.test.ts[2m > [22mrollback command — the gate is wired into the real path[2m > [22mREFUSES when the evidence directory cannot be written, and drops nothing[32m 118[2mms[22m[39m
+ [32m✓[39m tests/integration/rollback-command-gate.test.ts[2m > [22mrollback command — the gate is wired into the real path[2m > [22mREFUSES when --schema does not match the connection's schema, and drops nothing[32m 128[2mms[22m[39m
+ [32m✓[39m tests/integration/rollback-command-gate.test.ts[2m > [22mrollback command — the gate is wired into the real path[2m > [22mREFUSES a production-looking target[32m 54[2mms[22m[39m
+ [32m✓[39m tests/integration/rollback-command-gate.test.ts[2m > [22mrollback command — the gate is wired into the real path[2m > [22mREFUSES with a usage error when neither --dry-run nor --execute is given[32m 53[2mms[22m[39m
+ [32m✓[39m tests/integration/rollback-command-gate.test.ts[2m > [22mrollback command — the gate is wired into the real path[2m > [22mPASSES a dry run with evidence, preserves it durably, and drops nothing[32m 141[2mms[22m[39m
+ [32m✓[39m tests/integration/rollback-command-gate.test.ts[2m > [22mrollback command — the gate is wired into the real path[2m > [22mEXECUTES with evidence: drops the nine programme tables, keeps Business, keeps the export[32m 161[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m9 passed[39m[22m[90m (9)[39m
+[2m   Start at [22m 08:23:56
+[2m   Duration [22m 1.28s[2m (transform 82ms, setup 45ms, import 68ms, tests 1.04s, environment 0ms)[22m
+
