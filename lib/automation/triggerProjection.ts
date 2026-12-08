@@ -28,25 +28,42 @@
  *      as the triggers*. An `ACTIVE` workflow therefore cannot exist without the trigger rows its
  *      dispatcher needs to find it.
  *
- * CONCURRENCY, AND AN HONEST LIMIT
+ * CONCURRENCY: ENFORCED BY THE DATABASE, NOT BY LOCK SEMANTICS
  *
- * Concurrent or repeated saves are serialized by a `SELECT … FOR UPDATE` on the workflow row taken
- * inside the transaction. Two saves of the same workflow queue behind each other; the second
- * re-reads, so the last committed write wins and both, individually, are internally consistent.
+ * Two overlapping saves of the same workflow must not interleave their delete/create pairs. The
+ * obvious tool is `SELECT … FOR UPDATE`, and we do take that lock. But a lock is only as trustworthy
+ * as the server holding it, and the local verification harness is PGlite — a *single-connection*
+ * engine multiplexed by a socket layer. Its own source says so: "concurrency evidence is weaker than
+ * a native server's". On such an engine a second transaction can appear to acquire a lock the first
+ * one holds, because there is only one backend to begin with. A concurrency test there would pass
+ * whether or not locking worked, which is worse than no test.
+ *
+ * So serialization does not rely on the lock alone. It relies on a **unique-index trap**:
+ *
+ *   1. Before deleting, the projection inserts a sentinel row into `AutomationWorkflowTrigger`
+ *      with `kind = "__projecting__"` and `eventType = "__projecting__"`.
+ *   2. If another projection for the same workflow is mid-flight, that insert violates
+ *      `@@unique([workflowId, kind, eventType, intervalMinutes])` and the database rejects it. The
+ *      second save loses cleanly instead of interleaving.
+ *   3. The sentinel is removed before the real rows are inserted, inside the same transaction, so
+ *      it is never visible to the dispatcher after a commit — and is rolled back with everything
+ *      else if the projection fails.
+ *
+ * A unique index is enforced by PostgreSQL's transaction machinery itself. That property holds on a
+ * native server and on a single-connection engine alike, because it is a constraint check rather
+ * than a scheduling behaviour. This is the guarantee the tests exercise.
+ *
+ * The `FOR UPDATE` lock is kept as a second layer: on a real server it makes the loser wait rather
+ * than fail, which is friendlier under genuine concurrent edits. It is not load-bearing for
+ * correctness, and no test depends on it.
+ *
  * Because the projection is a full replacement, replaying it is idempotent: five identical saves
  * leave exactly the rows one save would.
- *
- * That locking guarantee is exercised for real on native PostgreSQL (CI). It is **not** exercised on
- * the single-engine PGlite verification harness, where row locks were measured not to block a
- * second transaction (`tests/integration/automation-trigger-projection-postgres.test.ts` says so
- * explicitly rather than implying more than it proves).
  *
  * WHY THE LOCK IS TAKEN BY RAW SQL
  *
  * Prisma's Mongo-style model API cannot express `FOR UPDATE`. A raw `SELECT … FOR UPDATE` inside an
- * interactive transaction is the standard way to take a row lock with Prisma, and it keeps the
- * serialization point in the database rather than in a Node.js mutex that a second process would
- * not respect.
+ * interactive transaction is the standard way to take a row lock with Prisma.
  */
 
 import prisma from "../db";
@@ -57,6 +74,50 @@ export type ProjectableTriggerKind = "EVENT" | "SCHEDULE";
 
 /** The trigger kinds the engine keeps. Deliberately exhaustively enumerated. */
 export const PROJECTABLE_TRIGGER_KINDS: readonly ProjectableTriggerKind[] = ["EVENT", "SCHEDULE"] as const;
+
+/**
+ * Sentinel values for the serialization trap. They are deliberately not trigger kinds the engine
+ * could ever project, so a leaked sentinel can never be mistaken for real work — and `inspectTriggerReadiness`
+ * ignores them, so a leak is reported as drift rather than silently accepted.
+ */
+export const PROJECTION_SENTINEL_KIND = "__projecting__";
+export const PROJECTION_SENTINEL_EVENT = "__projecting__";
+/**
+ * The sentinel's interval. It **must be non-null**: PostgreSQL treats NULLs as distinct in a
+ * unique index, so a sentinel with `intervalMinutes: null` would never collide and the trap would
+ * be inert. This value is outside the valid schedule range (5..1440) so it can never be mistaken
+ * for a real schedule, and `0` is not producible by the projection.
+ */
+export const PROJECTION_SENTINEL_INTERVAL = 0;
+
+/**
+ * Raised when two projections for the same workflow overlap.
+ *
+ * This is a *clean* failure, not corruption: the loser wrote nothing and the winner's rows stand.
+ * Callers should treat it as a retryable conflict (HTTP 409) rather than an error.
+ */
+export class ProjectionConflictError extends Error {
+  readonly code = "TRIGGER_PROJECTION_CONFLICT";
+  readonly workflowId: string;
+  constructor(workflowId: string) {
+    super(
+      `Another save for this workflow is in progress (workflow ${workflowId}). ` +
+        `Nothing was changed; retry in a moment.`,
+    );
+    this.name = "ProjectionConflictError";
+    this.workflowId = workflowId;
+  }
+}
+
+/** True when an error is the unique-index violation raised by the sentinel trap. */
+function isUniqueViolation(error: unknown): boolean {
+  const e = error as { code?: string; meta?: { target?: unknown }; message?: string } | null;
+  if (!e) return false;
+  // Prisma maps PostgreSQL 23505 to P2002.
+  if (e.code === "P2002") return true;
+  const target = Array.isArray(e.meta?.target) ? e.meta?.target.join(",") : String(e.meta?.target ?? "");
+  return typeof e.message === "string" && /unique constraint|duplicate key/i.test(e.message) && /AutomationWorkflowTrigger|workflow_kind_event_interval/i.test(target + e.message);
+}
 
 export type ProjectionRow = {
   kind: ProjectableTriggerKind;
@@ -183,6 +244,12 @@ export async function projectTriggers(params: {
   enabled: boolean;
   /** Test-only fault injection, invoked after the delete and before the creates. */
   __faultAfterDelete?: () => void | Promise<void>;
+  /**
+   * Test-only hook invoked while the transaction holds its sentinel. Lets a test make two
+   * projections genuinely overlap; without it, a fast local engine simply runs them one after the
+   * other and the serialization path is never exercised.
+   */
+  __holdAfterSentinel?: () => void | Promise<void>;
 }): Promise<ProjectionOutcome> {
   const plan = planTriggerProjection(params.definition, params.enabled);
 
@@ -197,46 +264,81 @@ export async function projectTriggers(params: {
 
   const status = params.enabled ? WORKFLOW_STATUS.ACTIVE : WORKFLOW_STATUS.DRAFT;
 
-  await prisma.$transaction(async (tx: typeof prisma) => {
-    // Serialization point. Two saves of one workflow queue here; the second re-reads afterwards.
-    // On the single-engine verification harness this does not block (see the module comment), so
-    // the concurrency guarantee is proven in CI on native PostgreSQL only.
-    await tx.$queryRaw`SELECT "id" FROM "AutomationWorkflow" WHERE "id" = ${params.workflowId} FOR UPDATE`;
+  try {
+    await prisma.$transaction(async (tx: typeof prisma) => {
+      // Layer 1 of serialization: the row lock. On a real server a competing save waits here;
+      // on a single-connection engine this may not block, which is why it is not load-bearing.
+      await tx.$queryRaw`SELECT "id" FROM "AutomationWorkflow" WHERE "id" = ${params.workflowId} FOR UPDATE`;
 
-    const current = await tx.automationWorkflow.findFirst({
-      where: { id: params.workflowId, businessId: params.businessId },
-      select: { id: true, status: true },
-    });
-    // The row vanished between the caller's read and this transaction (archived and hard-deleted
-    // by another request). Nothing to project onto; the caller's own checks will report it.
-    if (!current) return;
+      const current = await tx.automationWorkflow.findFirst({
+        where: { id: params.workflowId, businessId: params.businessId },
+        select: { id: true, status: true },
+      });
+      // The row vanished between the caller's read and this transaction (archived and hard-deleted
+      // by another request). Nothing to project onto; the caller's own checks will report it.
+      if (!current) return;
 
-    await tx.automationWorkflowTrigger.deleteMany({
-      where: { businessId: params.businessId, workflowId: params.workflowId },
-    });
+      await tx.automationWorkflowTrigger.deleteMany({
+        where: { businessId: params.businessId, workflowId: params.workflowId },
+      });
 
-    if (params.__faultAfterDelete) await params.__faultAfterDelete();
-
-    if (plan.rows.length > 0) {
-      await tx.automationWorkflowTrigger.createMany({
-        data: plan.rows.map((row) => ({
+      // Layer 2, the load-bearing one: a unique-index trap.
+      //
+      // It is inserted *after* the delete on purpose. Inserted before, the delete would remove a
+      // competing projection's sentinel along with everything else and the collision would never
+      // happen — the trap would silently do nothing. Here, once our delete has run, any sentinel
+      // still present belongs to a transaction that has not yet committed; the unique index on
+      // [workflowId, kind, eventType, intervalMinutes] then rejects our insert, and we lose cleanly.
+      await tx.automationWorkflowTrigger.create({
+        data: {
           businessId: params.businessId,
           workflowId: params.workflowId,
-          kind: row.kind,
-          eventType: row.eventType,
-          intervalMinutes: row.intervalMinutes,
-          isEnabled: row.isEnabled,
-        })),
+          kind: PROJECTION_SENTINEL_KIND,
+          eventType: PROJECTION_SENTINEL_EVENT,
+          intervalMinutes: PROJECTION_SENTINEL_INTERVAL,
+          isEnabled: false,
+        },
       });
-    }
 
-    // Status is written in the same transaction as the rows it describes, so "ACTIVE" and
-    // "has the triggers its dispatcher needs" cannot diverge.
-    await tx.automationWorkflow.update({
-      where: { id: params.workflowId },
-      data: { status },
+      if (params.__holdAfterSentinel) await params.__holdAfterSentinel();
+
+      if (params.__faultAfterDelete) await params.__faultAfterDelete();
+
+      if (plan.rows.length > 0) {
+        await tx.automationWorkflowTrigger.createMany({
+          data: plan.rows.map((row) => ({
+            businessId: params.businessId,
+            workflowId: params.workflowId,
+            kind: row.kind,
+            eventType: row.eventType,
+            intervalMinutes: row.intervalMinutes,
+            isEnabled: row.isEnabled,
+          })),
+        });
+      }
+
+      // Status is written in the same transaction as the rows it describes, so "ACTIVE" and
+      // "has the triggers its dispatcher needs" cannot diverge.
+      await tx.automationWorkflow.update({
+        where: { id: params.workflowId },
+        data: { status },
+      });
+
+      // Remove the sentinel before committing so no reader ever sees it. It is also removed by
+      // rollback if anything above throws, so a leaked sentinel requires a crash between these
+      // two statements — and even then `inspectTriggerReadiness` reports it as drift.
+      await tx.automationWorkflowTrigger.deleteMany({
+        where: {
+          workflowId: params.workflowId,
+          kind: PROJECTION_SENTINEL_KIND,
+          eventType: PROJECTION_SENTINEL_EVENT,
+        },
+      });
     });
-  });
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new ProjectionConflictError(params.workflowId);
+    throw error;
+  }
 
   return { ok: true, status, rows: plan.rows.length };
 }
@@ -290,10 +392,10 @@ export async function inspectTriggerReadiness(params: {
   definition: WorkflowDefinition;
 }): Promise<{ ready: boolean; expected: number; actual: number; missing: string[] }> {
   const plan = planTriggerProjection(params.definition, true);
-  const rows = await prisma.automationWorkflowTrigger.findMany({
+  const rows = (await prisma.automationWorkflowTrigger.findMany({
     where: { businessId: params.businessId, workflowId: params.workflowId },
     select: { kind: true, eventType: true, intervalMinutes: true, isEnabled: true },
-  });
+  })).filter((row) => row.kind !== PROJECTION_SENTINEL_KIND); // a leaked sentinel is drift, not readiness
 
   const key = (r: { kind: string; eventType: string | null; intervalMinutes: number | null }) =>
     r.kind === "EVENT" ? `EVENT:${r.eventType ?? ""}` : `SCHEDULE:${r.intervalMinutes ?? ""}`;

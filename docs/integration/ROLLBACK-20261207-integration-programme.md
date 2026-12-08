@@ -155,10 +155,53 @@ Turns the programme off at the product level while leaving code and data intact.
 ### Level 3 — Revert the database
 
 Only needed if the schema itself must return to its previous shape. Because the migration is
-additive and nothing pre-existing depends on the new tables, this is a clean drop:
+additive and nothing pre-existing depends on the new tables, this is a clean drop.
+
+> **Do not run the SQL below by hand. Use the command in §2.1.** It performs the audit export,
+> validates it, stores it durably, verifies the read-back, and only then executes these drops —
+> in one transaction. The SQL is reproduced here so you can review exactly what will be executed,
+> not so that it can be pasted into a shell.
+
+#### 2.1 The rollback command (mandatory path)
+
+```bash
+# 1. Rehearse. Runs the full gate, prints the digest and evidence path, drops NOTHING.
+node scripts/db/rollback-integration-programme.mjs \
+  --tenant "$TENANT_ID" --dry-run --evidence-dir ./rollback-evidence
+
+# 2. Only if step 1 exited 0 and the preserved file is where you expect it:
+node scripts/db/rollback-integration-programme.mjs \
+  --tenant "$TENANT_ID" --execute --evidence-dir ./rollback-evidence
+```
+
+**The gate is fail-closed.** It refuses, exits `1`, and drops nothing if:
+
+| Condition | Message |
+|---|---|
+| `IntegrationAuditEvent`, `AutomationWorkflowRun`, `AutomationWorkflowStep` and `IntegrationEventRecord` are all empty for the tenant | `the audit export is empty` |
+| the export query throws | `the audit export could not be generated` |
+| a row has no `businessId` | `the audit export failed validation` |
+| the digest does not survive serialisation | `the audit export digest failed to verify` |
+| the evidence directory cannot be written | `the audit export could not be preserved` |
+| read-back differs from what was written | `the stored audit export does not match` |
+| the target looks like a production database | `the target looks like a production database` |
+
+An empty export is a refusal on purpose: before a rollback of a programme that ran, zero rows
+means the trail is missing, not that the programme was quiet.
+
+There is **no bypass flag.** `ALLOW_PRODUCTION_ROLLBACK=true` exists only to let the production
+guard be satisfied deliberately, and it still runs the gate. To skip the gate entirely you would
+have to edit the script, which makes the decision visible in review.
+
+Record the printed digest and evidence path in the incident log. Without them the rollback has no
+verifiable record of what the programme did.
+
+Exit codes: `0` success · `1` refused, nothing dropped · `2` usage error.
+
+#### 2.2 What the command executes
 
 ```sql
--- staging only. Order matters: children before parents.
+-- staging only. Order matters: children before parents. Executed by the command above.
 BEGIN;
 DROP TABLE IF EXISTS "AutomationWorkflowStep";
 DROP TABLE IF EXISTS "AutomationWorkflowTrigger";
@@ -182,14 +225,10 @@ Notes that make this safe rather than merely possible:
   the explicit drops above simply make the order obvious.
 - Removing the `_prisma_migrations` row is what allows the migration to be re-applied later.
   Leave it if the intent is "schema down, history up".
-- **Before dropping, export what is worth keeping**, because this is destructive:
-
-  ```sql
-  COPY (SELECT * FROM "IntegrationAuditEvent" WHERE "businessId" = $tenantId)
-    TO STDOUT WITH CSV HEADER;
-  COPY (SELECT * FROM "AutomationWorkflowRun" WHERE "businessId" = $tenantId)
-    TO STDOUT WITH CSV HEADER;
-  ```
+- **The export is no longer advice.** The command in §2.1 exports these tables, verifies the
+  digest, writes the envelope to `--evidence-dir`, reads it back byte-for-byte, and only then
+  drops. The manual `COPY` commands this paragraph used to suggest have been removed: advice was
+  the defect.
 
 - **Verify:** `information_schema.tables` no longer lists the nine tables; `business` row count
   and every pre-existing table's row count are unchanged.
