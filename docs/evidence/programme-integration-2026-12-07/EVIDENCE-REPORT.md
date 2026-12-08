@@ -205,8 +205,8 @@ see §9.
 Run together, from this branch, against the PGlite PostgreSQL harness:
 
 ```
-Test Files  20 passed (20)
-     Tests  259 passed (259)
+Test Files  22 passed (22)
+     Tests  274 passed (274)
 ```
 
 | Suite | Tests | Kind |
@@ -223,56 +223,127 @@ Test Files  20 passed (20)
 | `tests/unit/studio-design-tokens.test.ts` | 9 | unit (WCAG AA audit) |
 | `tests/unit/automation-worker-route.test.ts` | 8 | unit (cron route refusal paths) |
 | `tests/unit/ai-chat-graph-flag.test.ts` | 4 | unit (one turn per message) |
+| `tests/unit/ai-chat-graph-grounding.test.ts` | 6 | unit (engine-first grounding, interrupt, degrade) |
 | `tests/integration/automation-api-routes.test.ts` | 11 | **PostgreSQL + real route handlers** |
-| `tests/integration/automation-worker-postgres.test.ts` | 10 | **PostgreSQL (leasing, recovery)** |
+| `tests/integration/automation-worker-postgres.test.ts` | 16 | **PostgreSQL (leasing, recovery, concurrency)** |
 | `tests/integration/workflow-authoring-journey.test.ts` | 10 | **PostgreSQL + real endpoints** |
 | `tests/integration/producer-order-booking-payment.test.ts` | 8 | **PostgreSQL** |
 | `tests/integration/cross-platform-journeys.test.ts` | 7 | **PostgreSQL (four platforms)** |
 | `tests/integration/automation-engine-postgres.test.ts` | 7 | **PostgreSQL** |
 | `tests/integration/order-route-emits-event.test.ts` | 5 | **PostgreSQL + real order route** |
 | `tests/integration/enquiry-emits-automation-event.test.ts` | 4 | **PostgreSQL, real enquiry service** |
+| `tests/integration/booking-route-emits-event.test.ts` | 3 | **PostgreSQL + real storefront booking route** |
 
-Every one of the 20 files passes. The five PostgreSQL suites that exercise the worker and the
-authoring journey were each observed failing first — the lease test caught the PENDING→PENDING
-claim, the authoring journey caught the missing trigger rows, and the editor suite caught the
-three validator field mismatches.
+Every one of the 22 files passes.
 
-**On the exit code.** Running these 20 files together makes Vitest exit non-zero, and that
-needs explaining rather than hiding. The run reports `Test Files 20 passed (20)` and
-`Tests 259 passed (259)` with `success: true`, but also `Errors 1 error` — an
-*unhandled rejection*, not a failing test. It is a `PrismaClientInitializationError` from
-`node_modules/@prisma/client` trying to load a native query-engine binary that this sandbox has
-no download for; it surfaces asynchronously from a module import and is attributed to whichever
-suite was running. The same class of error is present in the pre-programme baseline log 79 times
-(`logs/vitest-baseline.log`), and in the current full run 63 times — it is environmental, it
-predates this programme, and it has *decreased*. No individual suite exits non-zero when run
-alone; only the combined invocation surfaces the stray rejection. The machine-readable totals
-above come from `--reporter=json`, which reports `numFailedTests: 0`.
-
-### 7.2 Full unit suite after the programme
+**How 274 relates to the previously recorded 259.** The `259` figure was correct for the
+20-file set as it stood at commit `bad0b39` and is preserved here rather than re-derived:
+I reproduced it exactly by checking that commit out into a scratch worktree and running the
+identical 20-file invocation — `numPassedTests: 259`, `numFailedTests: 0`. The current 274 is
+that same 259 plus tests added afterwards, and the arithmetic is checked in both directions:
 
 ```
-Test Files  2 failed | 292 passed (294)
-     Tests  2 failed | 3490 passed (3492)
+259  established 20-file total at bad0b39
+ +6  automation-worker-postgres: 10 -> 16  (schedule concurrency, poison containment, lease race)
+ +6  ai-chat-graph-grounding (new file)
+ +3  booking-route-emits-event (new file)
+---
+274  current 22-file total
 ```
 
-The baseline for this figure, taken before the programme began, was `2 failed | 3453 passed`
-across 291 files. Every subsequent run in this record has held the two failures constant while
-the passing count grew — 3453 → 3461 (worker lease) → 3486 (authoring UI) → 3490 (graph flag).
-The two failures are identical in every run; nothing has been skipped, muted or re-baselined.
+Subtracting those three increments from the 22-file sum reproduces 259, and the per-file
+column sums to 274 independently of the run's own total. The count is read from
+`--reporter=json` assertion records, never from grepping for `it(` — that over-counts because
+`it(` also matches `wait(`, `emit(` and `submit(`.
 
-Both failures are **pre-existing** and are expired-fixture date failures, recorded in the
-baseline *before* this programme began:
+The five PostgreSQL suites that exercise the worker and the authoring journey were each
+observed failing first — the lease test caught the PENDING→PENDING claim, the authoring journey
+caught the missing trigger rows, and the editor suite caught the three validator field
+mismatches.
+
+**On the exit code.** These 22 files now complete with `numFailedTests: 0` and a zero exit
+status. Earlier in the programme a combined invocation exited non-zero on an *unhandled
+rejection* — a `PrismaClientInitializationError` from `node_modules/@prisma/client` trying to
+load a native query-engine binary this sandbox has no download for, surfacing asynchronously
+from a module import and attributed to whichever suite was running. The same class of error is
+present in the pre-programme baseline log 79 times, and 63 times in the current full run: it is
+environmental, predates this programme, and has decreased.
+
+### 7.2 Full suites after the programme
+
+**Unit tier** (`npx vitest run tests/unit --reporter=json`):
+
+```
+Test Files  2 failed | 1051 passed (1055)
+     Tests  2 failed | 3496 passed (3498)
+```
+
+**Integration tier** (`npx vitest run tests/integration --reporter=json`, PostgreSQL harness):
+
+```
+Test Files  8 failed | 301 passed (309)
+     Tests  8 failed | 1121 passed (1167)   38 skipped
+```
+
+**Security tier**: `40 files / 397 tests, all passed` (§5).
+
+Both failures in the unit tier are the same **pre-existing** expired-fixture date failures that
+were recorded in the baseline before this programme began:
 
 - `tests/unit/autopilot-execution-rollback-isolation.test.ts` — "executes and rolls back
   CREATE_OR_UPDATE_OFFER and RESOLVE_UNANSWERED_FAQ"
 - `tests/unit/autopilot-phase1-hardening.test.ts` — "Priority 2: blocks actionType/payload
   confusion…"
 
-Baseline (before the programme): `2 failed | 4677 passed | 343 skipped`.
-The unit-only run above excludes the integration files that skip without
-`PRISMA_TEST_DATABASE_URL`, which is why its total is smaller than the baseline's all-suite
-number. **No new failures were introduced.**
+The baseline (before the programme) was `2 failed | 3453 passed` across 291 unit files; the
+passing count has grown 3453 → 3461 → 3486 → 3490 → 3496 while the failing pair stayed at
+exactly the same two. Nothing was skipped, muted or re-baselined.
+
+**All eight integration failures are the POS concurrency suites, and all eight are pre-existing.**
+They are not this programme's work and not this branch's code:
+
+```
+2  tests/integration/pos-category-concurrency-postgres.test.ts
+1  tests/integration/pos-provider-reversal-postgres.test.ts
+2  tests/integration/pos-repayment-refund-race-postgres.test.ts
+3  tests/integration/pos-supplier-concurrency-postgres.test.ts
+```
+
+Every one is a **timeout** — `Test timed out in 5000ms` inside the test, `Hook timed out in
+10000ms` in setup — not an assertion failure. I did not assert that they predate the branch; I
+checked it. `git worktree add /tmp/base-check ee59d95` (the base commit, none of this branch's
+code present) fails the same POS tests with the same timeouts, and
+`git diff --name-only ee59d95..HEAD` over every POS path is empty — the branch touches no POS
+file at all. The cause is the environment: these suites are built to exercise cross-connection
+row locking, and the sandbox's PGlite harness multiplexes a single WASM engine over the socket,
+so two concurrent transactions cannot interleave and a lock-wait can only time out. Recording
+them as environmental is accurate; raising their timeout thresholds to make them green would
+not be evidence of anything.
+
+The earlier full integration run also caught **one genuine failure in this programme's own
+suite** — "two workers, one claim" in `automation-worker-postgres.test.ts`, which passed alone
+but failed in the full run. That was real and is now fixed (§7.5, defect 17): the worker's
+due-event query is deliberately global, so rows left `PROCESSING` by earlier files crowded this
+file's own claim out of the bounded window. The fix releases *this file's* rows before the race
+and leaves the production query untouched. A verification commit that narrowed a production
+query to satisfy a test would have been the wrong repair.
+
+**Adjacent tiers.** `tests/prisma`, `tests/e2e` and `tests/audit` were run separately. Two
+tests fail there and both pre-exist, reproduced at `ee59d95`:
+
+- `tests/prisma/autopilot-constraints-and-concurrency.test.ts` — the foreign key *is* correctly
+  violated (`AutopilotConfiguration_businessId_fkey`); only the
+  `instanceof Prisma.PrismaClientKnownRequestError` identity check fails, because the WASM
+  harness surfaces the error through a different client class.
+- `tests/prisma/checkout-commit.test.ts` — `portal "" does not exist`, a prepared-statement
+  artifact of the single-connection socket under concurrency, not a product defect.
+
+Twelve further `tests/prisma` suites refuse to run in this environment at all: they demand a
+database named `jata_ci`/`jata_e2e` and then a native query engine
+(`PrismaClientInitializationError … runtime "debian-openssl-3.0.x"`) that this sandbox cannot
+install. Run against a database created under the required name, the agent-application suite
+passes 19/19 and the `professional-enquiries` suite passes 5/5 — the application code is fine;
+the gate is the environment. They are counted as skipped, not as passing.
 
 ### 7.3 Typecheck
 
@@ -317,6 +388,7 @@ Writing tests found real bugs, which is the point of writing them:
 | 14 | The workflow editor offered parameters the validator refuses (`title`/`body` vs required `message`; `path`/`greater_than` vs required `left`/`gt`; missing `integrationAction`), making three node kinds unsaveable with no explanation | `components/automation/WorkflowEditor.tsx` |
 | 15 | Validation errors reached the owner as "The workflow is not valid: [object Object]" — `errors` is an array of issue objects joined into a string | `lib/automation/service.ts` (`describeValidationIssues`) |
 | 16 | Wiring the graph as an *additional* step after `processNormalizedChannelEvent` would have run two model turns per customer message — doubling inference on a fixed-budget plan and double-executing side effects | `app/api/ai/chat/route.ts` (flag selects the engine) |
+| 17 | The worker's concurrency test passed alone but failed in a full run — a verification suite that only holds in isolation is not evidence. The worker's due-event query is intentionally global (one worker serves every tenant), so `PROCESSING` rows left by earlier files crowded this file's own claim out of the bounded `take`. | `automation-worker-postgres.test.ts` (releases this file's rows before the race; production query unchanged) |
 
 ---
 
@@ -326,11 +398,11 @@ Writing tests found real bugs, which is the point of writing them:
 | --- | --- | --- |
 | **A — Source / licence** | **PASS** | Pinned SHAs and licences in §1. Zero n8n/Mastra/LangGraph code or dependency, verified by grep. OpenPage MIT retained verbatim; attribution updated with the capability audit. n8n SUL and Mastra `ee/` constraints documented as the reason for native implementation. |
 | **B — Architecture** | **PASS** | `docs/integration/ARCHITECTURE.md` — the authority hierarchy (surfaces → shared contracts → three runtimes → authoritative engine → PostgreSQL), the two canonical data flows, the tenant check chain, and a "deliberately not here" table. Shared contracts in `lib/integration/` are consumed by all three workstreams. |
-| **C — Functional** | **PASS** | **Automation:** an owner builds a workflow in the browser (`/dashboard/erp/[businessId]/workflows`), creates → edits → enables → test-runs → reads the step trace, proven through the real endpoints against PostgreSQL (`workflow-authoring-journey.test.ts`, 10 cases). Triggers are written from the definition, so an enabled event workflow actually fires — this was a real defect, see §7 defect 11. Durable worker with atomic leasing, crash recovery and dead-lettering (`automation-worker-postgres.test.ts`, 10 cases). **Front Desk:** graph wired into the chat route behind `AI_FRONTDESK_GRAPH`, exactly one turn per message (`ai-chat-graph-flag.test.ts`); checkpoint/resume/interrupt, authorization denial, failure containment and injection→handoff proven across 34 graph/agent cases. **Studio:** 19/19 blocks, 42/42 variants, 12/15 editor capabilities; publication and rollback reach the automation engine. **Cross-platform:** seven journeys in `cross-platform-journeys.test.ts` cover publication→workflow, rollback distinguished from publish, handoff→workflow, order/booking/payment each reaching only their own workflow, run auditability, failure retryability and tenant isolation. |
+| **C — Functional** | **PASS** | Six capability areas, each proven through the real entry point against PostgreSQL. **(a) Workflow editor** — create, edit, validate, save, execute, read the step trace: `automation-workflow-editor.test.tsx` (25) pins the editor and pages to the validator's actual field contracts, `workflow-authoring-journey.test.ts` (10) drives create→enable→test-run→trace through the real endpoints. Triggers are projected from the definition, so an enabled event workflow actually fires (defect 11). **(b) Worker** — authentication, scheduling, leasing, concurrency, retries, idempotency, recovery, history: `automation-worker-postgres.test.ts` (16), incl. two racing claimers producing exactly one owner (`a=1, b=0`), a live lease blocking a second worker, expired-lease recovery with the attempt counted, dead-lettering on the final attempt, and poison containment. **(c) Dispatch** — `automation-api-routes.test.ts` (11) and the route: session-derived tenant, `configure` permission, per-tenant rate limit, client-supplied event types refused, drain scoped to the caller's tenant. **(d) Order, payment, booking** — `order-route-emits-event.test.ts` (5), `enquiry-emits-automation-event.test.ts` (4), `producer-order-booking-payment.test.ts` (8) and `booking-route-emits-event.test.ts` (3): the authoritative order path emits (defect 13), `booking.requested` names the created booking and carries no customer name or phone, a rejected booking emits nothing, an unpublished storefront 404s rather than emitting. **(e) Publication/rollback** — the 18-case publication state machine asserts `website.published` carries the version actually served as `publishedVersion`, a refused publish adds no event, and `website.reverted` carries the restored version. **(f) AI chat** — `ai-chat-graph-grounding.test.ts` (6) and `ai-chat-graph-flag.test.ts` (4): the authoritative engine runs exactly once per turn (`engineCalls === 1`, not 0 and not 2), the reply equals the engine's reply, a graph fault degrades to the engine answer with `degraded: true`, an interrupt lands in `WAITING_FOR_HUMAN`, and anonymous callers receive no diagnostics. **Studio:** 19/19 blocks, 42/42 variants, 12/15 editor capabilities. **Cross-platform:** `cross-platform-journeys.test.ts` (7) covers publication→workflow, rollback distinguished from publish, handoff→workflow, order/booking/payment each reaching only its own workflow, run auditability, retryability and tenant isolation. |
 | **D — Security** | **PASS with stated scope** | Table in §5. Tenant isolation, vault, HIGH_RISK refusal, injection routing and price grounding all tested. **No penetration test or load test was performed** — see §9. |
-| **E — Reliability** | **PASS within tested scope** | Leasing: two racing workers produce one owner; a live lease blocks a second worker; an expired lease is recovered with its attempt counted and becomes claimable; a lease expiring on the final attempt dead-letters; a finished row is never recovered; a failing node leaves the run recorded and the event retryable with backoff; a schedule fires once per interval. **Still not proven and stated as such:** sustained concurrent drain at load, provider outage mid-run, multi-instance clock skew, and multi-hour soak. Those are load/chaos exercises, not unit properties; see §9. |
-| **F — Product acceptance** | **PASS with stated scope** | Studio identity pinned by test ("JATA AFTERCALL — WEBSITE STUDIO", engine brand excluded from product name, attribution retained). Owner-facing workflow authoring exists as real pages, gated on `automation.author`, with a numbered step list whose order is execution order and which offers no field the validator refuses (`automation-workflow-editor.test.tsx`, 25 cases). KES 499 Starter plan untouched (`lib/frontdeskTiers.ts`, `lib/ai-entitlement.ts` unchanged), and the chat route runs one turn per message so the plan's budget is not silently doubled. **Scope limit:** no human walkthrough of the studio panels or the new workflow pages was performed; acceptance here is by automated assertion and build, not by a person clicking through. |
-| **G — Regression** | **PASS** | §7.2 and §7.3: no new test failures, no new type errors, build compiles. Rollback runbook written and verified against the migration contents. |
+| **E — Reliability** | **PASS within tested scope** | Leasing and recovery are proven as properties, each with a deterministic case in `automation-worker-postgres.test.ts` (16): two racing workers produce exactly one owner; a live lease blocks a second worker; an expired lease is recovered with its attempt counted and becomes claimable again; a lease expiring on the final attempt dead-letters rather than looping; a finished row is never recovered; a failing node leaves the run recorded and the event retryable with backoff; a schedule fires once per interval bucket. Failure recovery and idempotency are covered at the seam: a poison event is contained rather than stalling the queue, and dispatch claims atomically so an event is not delivered twice (defect 12 was exactly this — two concurrent drainers both dispatching one event). One caveat the harness forces me to state: PGlite multiplexes a single engine over the socket, so these cases prove the *logic* of the claim/release/maroon transitions, not true parallel write contention. **Still not proven and stated as such:** sustained concurrent drain at load, provider outage mid-run, multi-instance clock skew, and multi-hour soak — load/chaos exercises, not unit properties; see §9. |
+| **F — Product acceptance** | **PASS with stated scope** | Studio identity pinned by test ("JATA AFTERCALL — WEBSITE STUDIO", engine brand excluded from the product name, attribution retained). Owner-facing workflow authoring is real pages gated on `automation.author`, with a numbered step list whose order is execution order and which offers no field the validator refuses (`automation-workflow-editor.test.tsx`, 25 cases — three node kinds had been unsaveable, defect 14). Validation now reaches the owner as readable sentences rather than "[object Object]" (defect 15). KES 499 Starter plan untouched (`lib/frontdeskTiers.ts`, `lib/ai-entitlement.ts` unchanged), and the chat route runs exactly one turn per message so the plan's budget is not silently doubled (defect 16, asserted as `engineCalls === 1`). **Scope limit:** no human walkthrough of the studio panels or the new workflow pages was performed; acceptance is by automated assertion and a successful production build, not by a person clicking through. |
+| **G — Regression** | **PASS** | §7.2: unit 2 failed / 3496 passed over 1055 files — the same two baseline autopilot fixtures, unchanged across five runs while passing grew 3453→3496; integration 8 failed / 1121 passed over 309 files — all eight pre-existing POS timeouts, reproduced at base `ee59d95` in a scratch worktree with zero POS files touched by the branch; security `397/397` across 40 files. §7.3: exactly 2 type errors, both pre-existing TS2307 in `lib/admin/`, neither module touched here. §7.4: `next build --webpack` compiles successfully. Rollback runbook written and checked against the migration contents. No new failure and no new type error anywhere in the record. |
 
 **Merge readiness: READY FOR REVIEW, NOT AUTO-MERGED.** All seven gates now pass on evidence
 that is reproducible from this branch. Two limits are stated rather than glossed: gate E has no
@@ -401,6 +473,7 @@ programme.md` deliberately does not authorise production use.
 | Upstream licence | `lib/openpage/LICENSE` |
 | Unit regression log | `docs/evidence/programme-integration-2026-12-07/logs/vitest-after-workstream-bc.log` |
 | Baseline logs | `docs/evidence/programme-integration-2026-12-07/logs/{vitest-baseline,typecheck-baseline}.log` |
+| Final tier summary (machine counts, quoted above) | `docs/evidence/programme-integration-2026-12-07/logs/vitest-summary-final.log` |
 | Migration | `prisma/migrations/20261207000000_integration_programme/migration.sql` |
 | Shared contracts | `lib/integration/` |
 | Event emission bridge | `lib/automation/emit.ts`, `lib/automation/enquiryEvents.ts` |
