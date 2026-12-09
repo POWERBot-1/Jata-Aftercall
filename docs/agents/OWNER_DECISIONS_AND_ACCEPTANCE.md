@@ -58,3 +58,27 @@ A guarded paginated read API, `/api/control/records?kind=subscriptions|payments|
 Unit tests cover matrix dimensions, explicit denial and scope boundaries, data minimization, cursor isolation, live grant recheck, and audit arguments. This is implementation evidence only. It does not establish authenticated six-role browser journeys, disposable-account provisioning, cross-tenant browser inspection, six viewport screenshots/recordings, independent accessibility review, or end-to-end PostgreSQL acceptance. Those criteria remain BLOCKED until an approved non-production provisioning path and owner policy exist; no production account or grant has been created. No merge, deployment, migration, provider action, payment, payout, customer message, or production change occurred.
 
 The owner-approved policy is enforced in the application, not merely displayed: all 90 matrix cells are DENY. In source, `CONTROL_ROLE_POLICY_APPROVED` was used as the operational gate in `getControlIdentity()`, so setting that same value true alone would advance requests into grant evaluation. The implementation now separates the meanings: `CONTROL_ROLE_POLICY_APPROVED=true` records the documented denial decision only, while `CONTROL_ROLE_ACCESS_ENABLED=false` is the independent guard checked by `getControlIdentity()` before any grant lookup or MFA. Associated tests assert both values, all 90 denials and `POLICY_PENDING` behavior. `/control` renders the access-disabled state; `/control/policy` displays the approved denial matrix. No grant, permission or operational identity was provisioned.
+
+## 2026-12-09 — SUPERSESSION NOTICE (owner directive OWNER-DIRECTIVE-2026-12-09-PROGRAMME)
+
+The Platform Owner issued a directive on 2026-12-09 that authorizes the decisions, implementation,
+evidence production and acceptance work needed to complete the 24 outstanding programme-completeness
+items. It is recorded verbatim in `docs/agents/OWNER_DIRECTIVE_2026-12-09_FULL_PROGRAMME_COMPLETION.md`.
+
+**This notice supersedes, for that scope only:**
+
+- the `ACCEPTANCE BLOCKED — DO NOT MERGE OR DEPLOY` banner at the top of this document;
+- each "Owner: …" decision request recorded in the requirement-to-code-to-test matrix and the
+  control-plane decision table, to the extent those requests concern the 24 programme items.
+
+**This notice does not supersede, and the prior text above remains in force for:**
+
+- the recorded 2026-11-01 all-DENY six-role decision, which is an approved policy in its own right and
+  is not reopened by this directive;
+- the prohibition on creating production admin accounts, role grants, provider settings, live
+  payments, outbound customer messages or user-data changes;
+- the requirement that any future ALLOW in the control matrix needs its own exact owner decision.
+
+The text above this notice is preserved unedited. It accurately describes the authority that existed
+before 2026-12-09 and is retained for audit rather than rewritten. Where the two conflict within the
+directive's scope, the directive controls; everywhere else, this document controls.
