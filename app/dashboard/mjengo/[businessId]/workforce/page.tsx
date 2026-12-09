@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/dateFormat";
 import { notFound } from "next/navigation";
 import { loadWorkforceOverview } from "@/lib/mjengo/workspace";
 import PayrollDraftForm from "@/components/mjengo/PayrollDraftForm";
@@ -52,7 +53,7 @@ export default async function MjengoWorkforce({ params }: { params: Promise<{ bu
               <tbody>
                 {payroll.runs.map((run: any) => (
                   <tr key={run.id} className="border-t">
-                    <td className="py-2">{new Date(run.periodStart).toLocaleDateString("en-KE")} – {new Date(run.periodEnd).toLocaleDateString("en-KE")}</td>
+                    <td className="py-2">{formatDate(run.periodStart)} – {formatDate(run.periodEnd)}</td>
                     <td>{run.lines.length}</td>
                     <td>{Number(run.grossKES).toLocaleString("en-KE")}</td>
                     <td>{Number(run.deductionsKES).toLocaleString("en-KE")}</td>
