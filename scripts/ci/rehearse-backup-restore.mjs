@@ -200,10 +200,10 @@ const INVENTORY_SQL = `
   SELECT format('%s|%s|%s', 'index', indexname, indexdef)
     FROM pg_indexes WHERE schemaname = 'public'
   UNION ALL
-  SELECT format('%s|%s|%s', 'constraint', conname, pg_get_constraintdef(oid))
+  SELECT format('%s|%s|%s', 'constraint', c.conname, pg_get_constraintdef(c.oid))
     FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public'
   UNION ALL
-  SELECT format('%s|%s|%s', 'trigger', tgname, pg_get_triggerdef(oid))
+  SELECT format('%s|%s|%s', 'trigger', t.tgname, pg_get_triggerdef(t.oid))
     FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
     JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE NOT t.tgisinternal AND n.nspname = 'public'
