@@ -39,10 +39,15 @@ describe("narrow security patches and compatibility", () => {
     // Re-ratified 2026-10-23: 16.4.0 -> 16.4.2 for GHSA-2464-fhr4-w9xw, GHSA-673q-mjm6-r5xr and
     // GHSA-p3m5-59mp-jv5r, which all affect next >= 16.0.0 <= 16.4.0 (first fixed release 16.4.1).
     // The exact-pin contract is unchanged: still exact equality, still matched to eslint-config-next.
-    expect(manifest.dependencies.next).toBe("16.4.2");
-    expect(manifest.devDependencies["eslint-config-next"]).toBe("16.4.2");
-    expect(packages["node_modules/next"].version).toBe("16.4.2");
-    expect(packages["node_modules/eslint-config-next"].version).toBe("16.4.2");
+    // Re-ratified 2026-12-09: 16.4.2 -> 16.5.1 for the next 16.0.0-16.4.4 advisory group
+    // (GHSA-mfr8-8qww-v76h, GHSA-vc7v-qv4w-wrv8, GHSA-rhh4-g77r-r9qj, GHSA-vvgp-ww4w-46vf,
+    // GHSA-7qx7-33qx-rqx2, GHSA-f3mh-rxg3-f5g2, GHSA-pc58-hwjq-p385; first fixed release 16.4.5/16.5.x).
+    // Same practice as the 16.4.0 -> 16.4.2 re-ratification above: the exact-pin contract is
+    // unchanged, and every other frozen major below is still asserted.
+    expect(manifest.dependencies.next).toBe("16.5.1");
+    expect(manifest.devDependencies["eslint-config-next"]).toBe("16.5.1");
+    expect(packages["node_modules/next"].version).toBe("16.5.1");
+    expect(packages["node_modules/eslint-config-next"].version).toBe("16.5.1");
     for (const [name, version] of [["react", "18.3.1"], ["react-dom", "18.3.1"], ["@prisma/client", "5.22.0"], ["prisma", "5.22.0"], ["motion", "14.1.0"], ["tailwindcss", "4.3.3"], ["@tailwindcss/postcss", "4.3.3"], ["puppeteer-core", "25.13.0"]]) {
       expect(packages[`node_modules/${name}`].version).toBe(version);
     }

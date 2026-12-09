@@ -10,6 +10,14 @@ import { Button } from "@/components/ui/Button";
  * section of this page, or the existing `/login` and `/register` flows — no new routes, and the
  * authenticated state still shows Dashboard / Admin / Logout exactly as before.
  *
+ * `SECTIONS` is rendered twice (bar + menu panel) and mixes in-page anchors with two real routes,
+ * so both call sites use `next/link` rather than a bare `<a>`. `next/link` still emits a plain
+ * `<a href>` on the server, so the no-JavaScript contract above is unchanged; what changes is that
+ * routes now get client-side navigation and prefetching like every other internal link here.
+ * This is also required by `@next/next/no-html-link-for-pages`: as of eslint-config-next 16.5.1
+ * that rule statically resolves inline `.map()` callbacks over a const array, so `section.href`
+ * is no longer opaque to it and the `/products` entries are correctly flagged as internal routes.
+ *
  * Header contract (see `.lp-nav` in globals.css): the wordmark and its tagline own the left of the
  * bar, the account controls own the right, and the two never share a row on a phone — below 420 px
  * the account links live in the menu panel, and below 640 px the tagline drops to its own line under
@@ -48,9 +56,9 @@ export function Navbar({ session }: { session?: { email: string; role: string } 
         <BrandMark tagline />
         <div className="lp-nav__links">
           {SECTIONS.map((section) => (
-            <a key={section.href} href={section.href} className="jata-nav-link lp-nav__link">
+            <Link key={section.href} href={section.href} className="jata-nav-link lp-nav__link">
               {section.label}
-            </a>
+            </Link>
           ))}
         </div>
         <div className="lp-nav__actions">{authLinks}</div>
@@ -61,9 +69,9 @@ export function Navbar({ session }: { session?: { email: string; role: string } 
           </summary>
           <div className="lp-nav__panel">
             {SECTIONS.map((section) => (
-              <a key={section.href} href={section.href} className="lp-nav__panel-link">
+              <Link key={section.href} href={section.href} className="lp-nav__panel-link">
                 {section.label}
-              </a>
+              </Link>
             ))}
             {session ? (
               <>
