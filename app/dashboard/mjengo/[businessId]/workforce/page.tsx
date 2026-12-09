@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { loadWorkforceOverview } from "@/lib/mjengo/workspace";
+import PayrollDraftForm from "@/components/mjengo/PayrollDraftForm";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,7 @@ export default async function MjengoWorkforce({ params }: { params: Promise<{ bu
 
       <div className="mt-6 space-y-3">
         <h3 className="font-medium">Payroll drafts</h3>
+        <PayrollDraftForm businessId={businessId} staff={staff.filter((member: any) => member.isActive)} />
         <p className="text-sm text-muted-foreground">
           Tenant-scoped draft payroll records and payslip line snapshots. Gross and deductions are
           owner-entered; statutory rates are not inferred and no bank or provider payout is initiated.
