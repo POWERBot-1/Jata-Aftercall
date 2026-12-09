@@ -409,9 +409,15 @@ async function main() {
     created.push(restoreDatabase);
 
     started = now();
-    const restored = run("psql", [withDatabase(args.adminUrl, restoreDatabase), "-X", "-q", "-v", "ON_ERROR_STOP=1", "-f", plainDump]);
+    // Restore from the CUSTOM-FORMAT dump with pg_restore. Replaying plain SQL in the order pg_dump
+    // wrote it failed at `relation "AgentCommissionLedgerEntry" does not exist` — plain-text dumps are
+    // not dependency-sorted for arbitrary schemas, while pg_restore is built to order them. The plain
+    // dump is kept as the human-inspectable artefact and for the SET-compatibility story, not as the
+    // thing we replay.
+    const restored = run("pg_restore", ["--no-owner", "--no-privileges", "--exit-on-error",
+      "-d", withDatabase(args.adminUrl, restoreDatabase), customDump]);
     const restoreMs = milliseconds(started);
-    record("restore of the plain dump into a fresh database succeeds", restored.status === 0,
+    record("restore of the custom-format dump into a fresh database succeeds", restored.status === 0,
       `${restoreMs.toFixed(0)} ms` + (restored.status === 0 ? "" : ` — ${errorDetail(restored.stderr)}`));
     notes.push(`restore duration: ${restoreMs.toFixed(0)} ms`);
 
@@ -444,8 +450,10 @@ async function main() {
       created.push(conflictDatabase);
       // Restore once, then restore the same dump again without --clean. The second pass must fail;
       // if it "succeeds" the tooling is not actually reporting conflicts and the integrity claim is void.
-      run("psql", [withDatabase(args.adminUrl, conflictDatabase), "-X", "-q", "-v", "ON_ERROR_STOP=1", "-f", plainDump]);
-      const reRestore = run("psql", [withDatabase(args.adminUrl, conflictDatabase), "-X", "-q", "-v", "ON_ERROR_STOP=1", "-f", plainDump]);
+      run("pg_restore", ["--no-owner", "--no-privileges", "--exit-on-error",
+        "-d", withDatabase(args.adminUrl, conflictDatabase), customDump]);
+      const reRestore = run("pg_restore", ["--no-owner", "--no-privileges", "--exit-on-error",
+        "-d", withDatabase(args.adminUrl, conflictDatabase), customDump]);
       record("a conflicting re-restore is detected, not silently applied", reRestore.status !== 0,
         reRestore.status !== 0 ? "second restore with ON_ERROR_STOP failed as expected" : "second restore unexpectedly succeeded");
     } else {
@@ -459,7 +467,8 @@ async function main() {
       const createScratch = psql(args.adminUrl, { database: "postgres", sql: `CREATE DATABASE "${scratchDatabase}"` });
       if (createScratch.status === 0) {
         created.push(scratchDatabase);
-        run("psql", [withDatabase(args.adminUrl, scratchDatabase), "-X", "-q", "-v", "ON_ERROR_STOP=1", "-f", plainDump]);
+        run("pg_restore", ["--no-owner", "--no-privileges", "--exit-on-error",
+          "-d", withDatabase(args.adminUrl, scratchDatabase), customDump]);
         const beforeDestructive = countRows(args.adminUrl, scratchDatabase, sentinelTable);
         // This is the class of operation Prisma cannot reverse: rows are removed.
         const destructive = psql(args.adminUrl, {
@@ -472,8 +481,8 @@ async function main() {
 
         if (lossDemonstrated) {
           // Recover by restoring the pre-destructive dump, which is strategy step C.
-          const recover = run("psql", [withDatabase(args.adminUrl, scratchDatabase), "-X", "-q",
-            "-v", "ON_ERROR_STOP=1", "-f", plainDump]);
+          const recover = run("pg_restore", ["--no-owner", "--no-privileges", "--exit-on-error",
+            "-d", withDatabase(args.adminUrl, scratchDatabase), customDump]);
           const afterRecovery = countRows(args.adminUrl, scratchDatabase, sentinelTable);
           record("a destructive (non-reversible) migration is recoverable from the pre-migration dump",
             recover.status === 0 && afterRecovery === beforeDestructive,
