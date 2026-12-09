@@ -7,6 +7,8 @@ const payrollRoute = readFileSync("app/api/mjengo/payroll/route.ts", "utf8");
 const refundRoute = readFileSync("app/api/mjengo/[businessId]/payments/[transactionId]/refund/route.ts", "utf8");
 const payrollForm = readFileSync("components/mjengo/PayrollDraftForm.tsx", "utf8");
 const payrollTransition = readFileSync("app/api/mjengo/[businessId]/payroll/[runId]/transition/route.ts", "utf8");
+const workforceLoader = readFileSync("lib/mjengo/workspace.ts", "utf8");
+const workforcePage = readFileSync("app/dashboard/mjengo/[businessId]/workforce/page.tsx", "utf8");
 const payrollEventsMigration = readFileSync("prisma/migrations/20261209110000_mjengo_payroll_transitions/migration.sql", "utf8");
 
 describe("MJENGO financial workflow boundaries", () => {
@@ -45,6 +47,13 @@ describe("MJENGO financial workflow boundaries", () => {
     expect(refundRoute).toContain("requestRefund");
     expect(refundRoute).toContain("refundSummary");
     expect(refundRoute).not.toContain("payment.update");
+  });
+
+  it("does not report a failed payroll read as an empty payroll history", () => {
+    expect(workforceLoader).toContain("payroll: { available: Array.isArray(payrollRuns)");
+    expect(workforceLoader).toContain("Existing payroll history is not assumed to be empty");
+    expect(workforcePage).toContain("Payroll records are temporarily unavailable");
+    expect(workforcePage).toContain("!payroll.available ? null");
   });
 
   it("does not invent statutory deductions or payout confirmation", () => {

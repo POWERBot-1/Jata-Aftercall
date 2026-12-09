@@ -4,8 +4,8 @@
  * Every read here is tenant-scoped by `businessId` and returns only what the workspace renders:
  * counts and short lists that the underlying module already owns. Nothing is synthesised — an
  * unavailable model (offline build, module not deployed) returns an empty list, never an invented
- * number, and a payroll figure is never computed because no payroll ledger exists in this
- * codebase (see WORKFORCE below).
+ * number. Payroll values come only from the persisted MJENGO payroll ledger; an unavailable ledger
+ * is reported as unavailable rather than being presented as an empty payroll history.
  *
  * The gate is applied by `requireMjengoAccess` in the page, before any loader runs. Loaders
  * therefore take the already-authorized businessId and never accept a client-supplied scope.
@@ -255,20 +255,22 @@ export async function loadWorkforceOverview(businessId: string) {
     [] as any[],
   );
   const payrollRuns = await safe(
-    async () =>
-      model("mjengoPayrollRun")
-        ? await model("mjengoPayrollRun").findMany({
-            where: { businessId },
-            orderBy: [{ periodStart: "desc" }, { createdAt: "desc" }],
-            take: 20,
-            include: { lines: { orderBy: { staffNameSnapshot: "asc" } } },
-          })
-        : [],
-    [] as any[],
+    async () => {
+      const payrollModel = model("mjengoPayrollRun");
+      if (!payrollModel) throw new Error("MJENGO payroll model is unavailable.");
+      return await payrollModel.findMany({
+        where: { businessId },
+        orderBy: [{ periodStart: "desc" }, { createdAt: "desc" }],
+        take: 20,
+        include: { lines: { orderBy: { staffNameSnapshot: "asc" } } },
+      });
+    },
+    null as any,
   );
   return {
     staff,
-    payroll: { available: true as const, runs: payrollRuns },
+    // Never turn a missing table, unavailable model or failed query into a false "no payroll" state.
+    payroll: { available: Array.isArray(payrollRuns), runs: Array.isArray(payrollRuns) ? payrollRuns : [] },
   };
 }
 

@@ -39,12 +39,18 @@ export default async function MjengoWorkforce({ params }: { params: Promise<{ bu
 
       <div className="mt-6 space-y-3">
         <h3 className="font-medium">Payroll drafts</h3>
-        <PayrollDraftForm businessId={businessId} staff={staff.filter((member: any) => member.isActive)} />
+        {payroll.available ? (
+          <PayrollDraftForm businessId={businessId} staff={staff.filter((member: any) => member.isActive)} />
+        ) : (
+          <p role="status" className="text-sm text-amber-700">
+            Payroll records are temporarily unavailable. Existing payroll history is not assumed to be empty.
+          </p>
+        )}
         <p className="text-sm text-muted-foreground">
           Tenant-scoped draft payroll records and payslip line snapshots. Gross and deductions are
           owner-entered; statutory rates are not inferred and no bank or provider payout is initiated.
         </p>
-        {payroll.runs.length === 0 ? (
+        {!payroll.available ? null : payroll.runs.length === 0 ? (
           <p className="text-sm text-muted-foreground">No payroll drafts recorded.</p>
         ) : (
           <div className="overflow-x-auto">
