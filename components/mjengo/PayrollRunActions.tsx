@@ -38,7 +38,7 @@ export default function PayrollRunActions({ businessId, runId, status }: { busin
   if (status === "DRAFT") {
     return (
       <div className="space-y-1">
-        <button type="button" disabled={busy} onClick={() => transition("approve")} className="rounded border px-2 py-1 text-xs disabled:opacity-50">
+        <button type="button" disabled={busy} onClick={() => transition("approve")} className="rounded-sm border px-2 py-1 text-xs disabled:opacity-50">
           {busy ? "Saving…" : "Approve"}
         </button>
         {message ? <p role="status" className="text-xs">{message}</p> : null}
@@ -48,8 +48,8 @@ export default function PayrollRunActions({ businessId, runId, status }: { busin
   if (status === "APPROVED") {
     return (
       <div className="min-w-48 space-y-1">
-        <input aria-label="External payout reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="External transfer reference" className="w-full rounded border px-2 py-1 text-xs" />
-        <button type="button" disabled={busy || reference.trim().length < 4} onClick={() => transition("attest_payment")} className="rounded border px-2 py-1 text-xs disabled:opacity-50">
+        <input aria-label="External payout reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="External transfer reference" className="w-full rounded-sm border px-2 py-1 text-xs" />
+        <button type="button" disabled={busy || reference.trim().length < 4} onClick={() => transition("attest_payment")} className="rounded-sm border px-2 py-1 text-xs disabled:opacity-50">
           {busy ? "Saving…" : "Record owner attestation"}
         </button>
         {message ? <p role="status" className="text-xs">{message}</p> : null}
