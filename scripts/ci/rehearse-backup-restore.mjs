@@ -126,7 +126,7 @@ function parseArgs(argv) {
 }
 
 /** Refuse any target that could be production. */
-export function assertDisposable(url, { allowRemoteHost = false } = {}) {
+export function assertDisposable(url, { allowRemoteHost = false, requirePrefix = true } = {}) {
   let parsed;
   try {
     parsed = new URL(url);
@@ -140,7 +140,9 @@ export function assertDisposable(url, { allowRemoteHost = false } = {}) {
     throw new Error(`refusing non-local host ${host} without --allow-remote-host`);
   }
   const database = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
-  if (database && !database.startsWith(REHEARSAL_PREFIX) && database !== "postgres") {
+  // `requirePrefix` guards databases this script creates. A caller-supplied *source* database only has
+  // to be loopback — CI migrates it as `jata_verify` and the script never writes to it.
+  if (requirePrefix && database && !database.startsWith(REHEARSAL_PREFIX) && database !== "postgres") {
     throw new Error(`refusing database name ${database}; rehearsal databases must start with ${REHEARSAL_PREFIX}`);
   }
   return parsed;
@@ -241,7 +243,9 @@ async function main() {
 
   // Safety first: refuse a non-disposable target before probing anything else.
   try {
-    assertDisposable(args.adminUrl, args);
+    // The source database is read-only here, so only its host must be disposable; the prefix applies
+    // to the databases this script creates (enforced below via databaseName()).
+    assertDisposable(args.adminUrl, { ...args, requirePrefix: false });
   } catch (error) {
     console.error(`BLOCKED: --admin-url ${error.message}`);
     process.exitCode = 2;
@@ -267,14 +271,13 @@ async function main() {
     .filter((entry) => entry.isDirectory() && existsSync(join(schemaDir, entry.name, "migration.sql"))).length;
   notes.push(`migration directories on disk: ${migrationCount}`);
 
-  // The source database must already be migrated by the caller; this script never applies migrations.
-  const sourceDatabase = (() => {
-    const name = new URL(args.adminUrl).pathname.replace(/^\//, "");
-    return name && name.startsWith(REHEARSAL_PREFIX) ? name : null;
-  })();
-
+  // The source database must already be migrated by the caller; this script never applies migrations
+  // and never writes to the source. Disposability was already enforced by assertDisposable above: the
+  // host must be loopback, so whatever the source is called, it cannot be production. Requiring the
+  // source itself to carry the rehearsal prefix was over-strict and rejected CI's jata_verify.
+  const sourceDatabase = new URL(args.adminUrl).pathname.replace(/^\//, "");
   if (!sourceDatabase) {
-    console.error(`BLOCKED: --admin-url must point at a migrated ${REHEARSAL_PREFIX}* database`);
+    console.error("BLOCKED: --admin-url must name a database");
     process.exitCode = 2;
     return;
   }

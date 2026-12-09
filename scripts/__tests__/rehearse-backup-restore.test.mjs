@@ -63,6 +63,26 @@ test("rejects a string that is not a connection URL", () => {
   assert.throws(() => assertDisposable("not-a-url"), /not a usable connection URL/);
 });
 
+test("accepts a loopback source database that is not rehearsal-prefixed", () => {
+  // CI migrates its disposable database as `jata_verify` and passes it as the read-only source.
+  // Requiring the rehearsal prefix on the SOURCE was over-strict and made the CI step exit 2 before
+  // running a single check. Only the databases this script creates carry the prefix.
+  assert.doesNotThrow(() =>
+    assertDisposable("postgresql://jata:jata@127.0.0.1:5432/jata_verify?schema=public", { requirePrefix: false }),
+  );
+});
+
+test("the prefix rule still applies to databases this script creates", () => {
+  assert.throws(() => assertDisposable(rehearsalDb("localhost", "jata_verify")), /must start with jata_rehearsal_/);
+});
+
+test("a non-prefixed source is still refused on a remote host", () => {
+  assert.throws(
+    () => assertDisposable("postgresql://u:p@db.remote.internal:5432/jata_verify", { requirePrefix: false }),
+    /refusing non-local host/,
+  );
+});
+
 test("never echoes a password in a refusal message", () => {
   let message = "";
   try {
