@@ -1,0 +1,47 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const schema = readFileSync("prisma/schema.prisma", "utf8");
+const payrollMigration = readFileSync("prisma/migrations/20261209100000_mjengo_payroll_ledger/migration.sql", "utf8");
+const payrollRoute = readFileSync("app/api/mjengo/payroll/route.ts", "utf8");
+const refundRoute = readFileSync("app/api/mjengo/[businessId]/payments/[transactionId]/refund/route.ts", "utf8");
+const payrollForm = readFileSync("components/mjengo/PayrollDraftForm.tsx", "utf8");
+
+describe("MJENGO financial workflow boundaries", () => {
+  it("stores payroll runs and staff snapshots under the owning business", () => {
+    expect(schema).toContain("model MjengoPayrollRun {");
+    expect(schema).toContain("model MjengoPayrollLine {");
+    expect(schema).toContain("mjengoPayrollRuns       MjengoPayrollRun[]");
+    expect(schema).toContain("@@unique([businessId, idempotencyKey])");
+    expect(schema).toContain("@@unique([runId, staffId])");
+    expect(payrollMigration).toContain("MjengoPayrollRun_amounts_check");
+    expect(payrollMigration).toContain("MjengoPayrollLine_amounts_check");
+    expect(payrollMigration).toContain('REFERENCES "Business"("id")');
+  });
+
+  it("requires paid MJENGO access and same-business active staff before creating payroll drafts", () => {
+    expect(payrollRoute).toContain("requireMjengoAccess(businessId, session)");
+    expect(payrollRoute).toContain("verifyMjengoOrigin(req)");
+    expect(payrollRoute).toContain("businessId, isActive: true");
+    expect(payrollRoute).toContain("staff.length !== requested.length");
+    expect(payrollRoute).toContain("idempotencyKey");
+    expect(payrollRoute).toContain('status: "DRAFT"');
+    expect(payrollRoute).toContain("No payment or statutory remittance was initiated.");
+  });
+
+  it("uses the existing reserved-refund provider lifecycle with explicit owner confirmation", () => {
+    expect(refundRoute).toContain("requireMjengoAccess");
+    expect(refundRoute).toContain("confirmHighRiskAction");
+    expect(refundRoute).toContain("requestRefund");
+    expect(refundRoute).toContain("refundSummary");
+    expect(refundRoute).not.toContain("payment.update");
+  });
+
+  it("does not invent statutory deductions or payout confirmation", () => {
+    expect(payrollForm).toContain("owner-entered");
+    expect(payrollForm).toContain("does not calculate PAYE");
+    expect(payrollForm).toContain("No payout or statutory remittance was initiated.");
+    expect(payrollForm).not.toContain("PAYE_RATE");
+    expect(payrollForm).not.toContain("NSSF_RATE");
+  });
+});
