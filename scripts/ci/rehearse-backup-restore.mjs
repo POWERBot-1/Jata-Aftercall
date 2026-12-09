@@ -360,7 +360,12 @@ async function main() {
       // PostgreSQL 16 restore rejects with "unrecognized configuration parameter". Stripping the leading
       // SET lines keeps the dump restorable on an older target, which is the whole point of a rollback
       // artefact.
-      "--clean", "--if-exists", "--no-comments", "-f", plainDump]);
+      // NO --clean/--if-exists: the restore target is a freshly created, empty database, so emitting
+      // DROP statements in reverse-dependency order is unnecessary and was failing part-way through
+      // (`ERROR: relation "AgentCommiss..."` at line 1608) even though there was nothing to drop.
+      // Omitting them also makes the conflict test honest: re-applying this dump onto a populated
+      // database must fail with "already exists", which is the detection we actually want to prove.
+      "--no-comments", "-f", plainDump]);
     const backupMs = milliseconds(started);
     if (plain.status === 0 && existsSync(plainDump)) {
       // Remove server-version-specific SET statements so the dump restores on an older server too.
