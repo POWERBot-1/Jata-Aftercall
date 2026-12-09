@@ -166,6 +166,12 @@ describe("runtime and schema guards", () => {
       "20261120000000_agent_referral_revision_write_fence",
       "20261121000000_agent_notification_attempt_history",
       "20261122000000_agent_notification_recovery_audit",
+      // Product lifecycle execution ledger: THREE new tables (Run, Task, Event) with their
+      // indexes, two guarded foreign keys (ON DELETE RESTRICT) and CHECK constraints on state,
+      // mode and attempt bounds. The Event table additionally carries an append-only trigger that
+      // rejects UPDATE and DELETE at the database boundary. Purely additive: no existing table,
+      // row or column is read, altered or rewritten.
+      "20261122000000_product_lifecycle_execution_ledger",
       "20261123000000_agent_notification_replay",
       "20261124000000_user_role_session_revocation",
       "20261125000000_media_storage_identity",
