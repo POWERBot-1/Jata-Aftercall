@@ -44,6 +44,33 @@ describe.skipIf(!enabled)("MJENGO payroll PostgreSQL boundaries", () => {
     if (client) await client.$disconnect().catch(() => {});
   }, 60_000);
 
+  it("keeps MJENGO OS subscription and entitlement independent from ERP PRO", async () => {
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 30 * 86_400_000);
+    await client.erpSubscription.create({
+      data: {
+        businessId, userId: actorId, planId: `erp-plan-${stamp}`, planKey: "ERP_PRO",
+        status: "ACTIVE", startAt: now, expiresAt,
+      },
+    });
+    await client.mjengoSubscription.create({
+      data: {
+        businessId, userId: actorId, planId: `mjengo-plan-${stamp}`, planKey: "MJENGO_OS",
+        status: "ACTIVE", startAt: now, expiresAt,
+      },
+    });
+    await client.erpEntitlement.create({ data: { businessId, packageKey: "ERP_PRO", status: "ACTIVE" } });
+    await client.mjengoEntitlement.create({ data: { businessId, packageKey: "MJENGO_OS", status: "ACTIVE" } });
+
+    await client.mjengoSubscription.update({ where: { businessId }, data: { status: "SUSPENDED" } });
+    await client.mjengoEntitlement.update({ where: { businessId }, data: { status: "SUSPENDED" } });
+
+    expect((await client.erpSubscription.findUnique({ where: { businessId } })).status).toBe("ACTIVE");
+    expect((await client.erpEntitlement.findUnique({ where: { businessId } })).status).toBe("ACTIVE");
+    expect((await client.mjengoSubscription.findUnique({ where: { businessId } })).status).toBe("SUSPENDED");
+    expect((await client.mjengoEntitlement.findUnique({ where: { businessId } })).status).toBe("SUSPENDED");
+  });
+
   it("persists payroll runs, line snapshots and events only under the owning tenant", async () => {
     const run = await client.mjengoPayrollRun.create({
       data: {
