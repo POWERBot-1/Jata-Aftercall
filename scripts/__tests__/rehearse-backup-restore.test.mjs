@@ -113,3 +113,12 @@ test("replaces the database component and leaves credentials intact for libpq", 
   assert.match(out, /\/jata_rehearsal_restore_1$/);
   assert.match(out, /jata:jata@/);
 });
+
+test("encodes the search_path separator as %20, not +", () => {
+  // URLSearchParams would emit "-c+search_path=public". PostgreSQL does not treat "+" as a space in
+  // this position and refuses the connection with `unrecognized configuration parameter
+  // "+search_path"`. That is a real CI failure this test exists to prevent.
+  const out = withDatabase("postgresql://u:p@127.0.0.1:5432/db?schema=public", "db");
+  assert.doesNotMatch(out, /\+/);
+  assert.match(out, /-c%20search_path%3Dpublic/);
+});

@@ -161,8 +161,10 @@ export function withDatabase(url, database) {
   if (database) parsed.pathname = `/${database}`;
   const searchPath = parsed.searchParams.get("schema");
   const libpqParams = new URLSearchParams();
+  // URLSearchParams encodes a space as "+", which PostgreSQL does not treat as a separator — it
+  // reports `unrecognized configuration parameter "+search_path"`. Percent-encode it explicitly.
   if (searchPath) libpqParams.set("options", `-c search_path=${searchPath}`);
-  parsed.search = libpqParams.toString();
+  parsed.search = libpqParams.toString().replace(/\+/g, "%20");
   return parsed.toString();
 }
 
