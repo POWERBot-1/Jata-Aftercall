@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { requireMjengoAccess } from "@/lib/mjengo/access";
+import { requireMjengoOwner } from "@/lib/mjengo/access";
 import { verifyMjengoOrigin } from "@/lib/mjengo/csrf";
 import { rateLimit } from "@/lib/rate-limit";
 import { confirmHighRiskAction } from "@/lib/payments/reauth";
@@ -17,7 +17,7 @@ type RouteContext = { params: Promise<{ businessId: string; transactionId: strin
 async function authorize(businessId: string) {
   const session = await getSession();
   if (!session) return { ok: false as const, response: reply({ error: "Sign in to continue." }, 401) };
-  const gate = await requireMjengoAccess(businessId, session);
+  const gate = await requireMjengoOwner(businessId, session);
   if (!gate.ok) return { ok: false as const, response: reply({ error: gate.error }, gate.status) };
   return { ok: true as const, session };
 }
@@ -54,7 +54,7 @@ export async function POST(req: Request, context: RouteContext) {
     businessId,
     actorId: auth.session.userId,
     actorName: auth.session.name ?? null,
-    roleKey: auth.session.role ?? "OWNER",
+    roleKey: auth.session.role ?? "",
     password: body.password,
     confirm: body.confirm,
   });

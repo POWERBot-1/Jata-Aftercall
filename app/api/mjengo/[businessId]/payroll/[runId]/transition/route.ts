@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { requireMjengoAccess } from "@/lib/mjengo/access";
+import { requireMjengoOwner } from "@/lib/mjengo/access";
 import { verifyMjengoOrigin } from "@/lib/mjengo/csrf";
 import { rateLimit } from "@/lib/rate-limit";
 import { confirmHighRiskAction } from "@/lib/payments/reauth";
@@ -22,7 +22,7 @@ export async function POST(req: Request, context: RouteContext) {
   const { businessId, runId } = await context.params;
   const session = await getSession();
   if (!session) return reply({ error: "Sign in to continue." }, 401);
-  const gate = await requireMjengoAccess(businessId, session);
+  const gate = await requireMjengoOwner(businessId, session);
   if (!gate.ok) return reply({ error: gate.error }, gate.status);
 
   let body: any;
@@ -41,7 +41,7 @@ export async function POST(req: Request, context: RouteContext) {
     businessId,
     actorId: session.userId,
     actorName: session.name ?? null,
-    roleKey: session.role ?? "OWNER",
+    roleKey: session.role ?? "",
     password: body.password,
     confirm: body.confirm,
   });

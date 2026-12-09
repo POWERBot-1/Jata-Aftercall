@@ -9,6 +9,7 @@ const payrollForm = readFileSync("components/mjengo/PayrollDraftForm.tsx", "utf8
 const payrollTransition = readFileSync("app/api/mjengo/[businessId]/payroll/[runId]/transition/route.ts", "utf8");
 const workforceLoader = readFileSync("lib/mjengo/workspace.ts", "utf8");
 const workforcePage = readFileSync("app/dashboard/mjengo/[businessId]/workforce/page.tsx", "utf8");
+const mjengoAccess = readFileSync("lib/mjengo/access.ts", "utf8");
 const payrollEventsMigration = readFileSync("prisma/migrations/20261209110000_mjengo_payroll_transitions/migration.sql", "utf8");
 
 describe("MJENGO financial workflow boundaries", () => {
@@ -39,6 +40,14 @@ describe("MJENGO financial workflow boundaries", () => {
     expect(payrollTransition).toContain("PAYMENT_ATTESTED");
     expect(payrollTransition).toContain("PAYMENT_OWNER_ATTESTED");
     expect(payrollTransition).toContain("not bank or provider confirmation");
+  });
+
+  it("requires verified business ownership for payroll and refunds", () => {
+    expect(mjengoAccess).toContain("export async function requireMjengoOwner");
+    expect(mjengoAccess).toContain("ownerId: gate.session.userId");
+    expect(payrollRoute).toContain("requireMjengoOwner");
+    expect(payrollTransition).toContain("requireMjengoOwner");
+    expect(refundRoute).toContain("requireMjengoOwner");
   });
 
   it("uses the existing reserved-refund provider lifecycle with explicit owner confirmation", () => {

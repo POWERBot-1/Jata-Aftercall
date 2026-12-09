@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { requireMjengoAccess } from "@/lib/mjengo/access";
+import { requireMjengoOwner } from "@/lib/mjengo/access";
 import { verifyMjengoOrigin } from "@/lib/mjengo/csrf";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
   const businessId = new URL(req.url).searchParams.get("businessId")?.trim() || "";
   const session = await getSession();
   if (!session) return reply({ error: "Sign in to continue." }, 401);
-  const gate = await requireMjengoAccess(businessId, session);
+  const gate = await requireMjengoOwner(businessId, session);
   if (!gate.ok) return reply({ error: gate.error }, gate.status);
   try {
     const runs = await (prisma as any).mjengoPayrollRun.findMany({
@@ -99,7 +99,6 @@ export async function POST(req: Request) {
     }
     const staffById = new Map<string, { id: string; name: string }>(staff.map((member: any) => [member.id, { id: member.id, name: member.name }]));
     const lines = requested.map((line: any) => ({
-      businessId,
       staffId: line.staffId,
       staffNameSnapshot: staffById.get(line.staffId)!.name,
       grossKES: line.grossKES,
