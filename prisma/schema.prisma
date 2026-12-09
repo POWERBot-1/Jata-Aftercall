@@ -549,6 +549,7 @@ model Business {
   mjengoEntitlement       MjengoEntitlement?
   mjengoPayrollRuns       MjengoPayrollRun[]
   mjengoPayrollLines      MjengoPayrollLine[]
+  mjengoPayrollEvents     MjengoPayrollEvent[]
   erpAccounts             ErpAccount[]
   erpPeriods              ErpPeriod[]
   erpJournals             ErpJournal[]
@@ -4944,8 +4945,10 @@ model MjengoPayrollRun {
   approvedById   String?
   approvedAt     DateTime?
   paidAt         DateTime?
+  paymentAttestedById String?
   payoutReference String?
   lines          MjengoPayrollLine[]
+  events         MjengoPayrollEvent[]
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -4970,4 +4973,24 @@ model MjengoPayrollLine {
 
   @@unique([runId, staffId])
   @@index([businessId, staffId, createdAt])
+}
+
+
+/// Append-only audit trail for payroll approval and owner-attested external payment.
+model MjengoPayrollEvent {
+  id          String   @id @default(cuid())
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  runId       String
+  run         MjengoPayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  eventType   String
+  fromStatus  String
+  toStatus    String
+  actorId     String
+  reason      String?  @db.Text
+  metadataJson String? @db.Text
+  createdAt   DateTime @default(now())
+
+  @@index([businessId, createdAt])
+  @@index([runId, createdAt])
 }
