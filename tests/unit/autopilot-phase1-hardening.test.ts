@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "@prisma/client";
 
 const state = {
@@ -395,7 +395,17 @@ import { reserveAutopilotBudget } from "@/lib/autopilot/usage";
 import { deriveAutopilotEntitlement } from "@/lib/autopilot/entitlement";
 
 describe("Stage C Phase 1 adversarial hardening across all 10 priorities", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+
   beforeEach(() => {
+    // Deterministic clock: the subscription fixtures below are pinned to fixed calendar dates.
+    // Without this, the suite rots once those dates pass. 2026-11-15 is inside the fixture's
+    // recorded grace window, so entitlement decisions are stable forever.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-11-15T09:00:00Z"));
     seq = 1;
     state.businesses.clear();
     state.members = [];
