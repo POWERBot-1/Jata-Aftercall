@@ -1,4 +1,5 @@
 import { getSession } from "../auth";
+import prisma from "../db";
 import { assertBusinessOwnership, canAccessBusiness } from "../tenant";
 import { getMjengoEntitlement, mjengoFeatureEnabled } from "./entitlement";
 
@@ -31,7 +32,7 @@ export async function requireMjengoOwner(businessId: string, session?: any) {
   const gate = await requireMjengoAccess(businessId, session);
   if (!gate.ok) return gate;
   try {
-    const owner = await (await import("../db")).default.business.findFirst({
+    const owner = await prisma.business.findFirst({
       where: { id: businessId, ownerId: gate.session.userId },
       select: { id: true },
     });
