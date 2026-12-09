@@ -131,33 +131,6 @@ jobs:
           bash scripts/lib/prisma-cli.sh migrate deploy 2>&1 | tee ci-logs/migrate-deploy.log
           bash scripts/lib/prisma-cli.sh migrate status 2>&1 | tee ci-logs/migrate-status.log
 
-      - name: 'ADMIN-014: backup/restore rehearsal and non-reversible recovery'
-        run: |
-          set -o pipefail
-          # Creates its own jata_rehearsal_* databases on the disposable service, drops them again, and
-          # refuses any non-localhost host. jata_ci is the database `migrate deploy` above actually
-          # populated (it is DATABASE_URL); jata_verify is created empty later in the job, so it has no
-          # schema to back up. This step only reads from the source database.
-          node scripts/ci/rehearse-backup-restore.mjs \
-            --admin-url postgresql://jata:jata@127.0.0.1:5432/jata_ci?schema=public \
-            --schema-dir prisma/migrations \
-            --summary-file ci-logs/backup-restore-summary.md 2>&1 | tee ci-logs/backup-restore.log
-          status=${PIPESTATUS[0]}
-          if [ "$status" -ne 0 ]; then
-            echo "::error::ADMIN-014 backup/restore rehearsal did not pass (exit $status)"
-          fi
-          exit "$status"
-
-      - name: Upload the backup/restore rehearsal evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: admin-014-backup-restore-evidence
-          path: |
-            ci-logs/backup-restore.log
-            ci-logs/backup-restore-summary.md
-          if-no-files-found: warn
-
       - name: 'Prove the migration chain: clean install, upgrade path, rollback and recovery'
         run: |
           set -o pipefail

@@ -295,6 +295,22 @@ jobs:
           fi
           echo "PASS: schema up to date, no pending or failed migrations"
 
+      - name: 'ADMIN-014: backup/restore rehearsal and non-reversible recovery (PostgreSQL 18)'
+        run: |
+          set -o pipefail
+          # Runs against the disposable PostgreSQL 18 this job already asserted above, on the database
+          # `migrate deploy` populated. It creates its own jata_rehearsal_* databases, drops them, and
+          # refuses any non-loopback host. Read-only with respect to the source database.
+          node scripts/ci/rehearse-backup-restore.mjs \
+            --admin-url "postgresql://jata_ci:jata_ci_pw@localhost:5432/jata_ci?schema=public" \
+            --schema-dir prisma/migrations \
+            --summary-file /tmp/backup-restore-summary.md 2>&1 | tee /tmp/step-backup-restore.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::error::ADMIN-014 backup/restore rehearsal did not pass on PostgreSQL 18 (exit $status)"
+          fi
+          exit "$status"
+
       - name: Schema drift is bounded by the recorded baseline
         run: |
           set -o pipefail

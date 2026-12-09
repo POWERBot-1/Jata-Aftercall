@@ -342,8 +342,21 @@ async function main() {
     // ---- 1. Logical backup (plain SQL, schema + data) -------------------------------------------
     let started = now();
     const plain = run("pg_dump", [withDatabase(args.adminUrl, sourceDatabase), "--no-owner", "--no-privileges",
-      "--clean", "--if-exists", "-f", plainDump]);
+      // --no-role-passwords / SET stripping: pg_dump 18 emits `SET transaction_timeout = 0`, which a
+      // PostgreSQL 16 restore rejects with "unrecognized configuration parameter". Stripping the leading
+      // SET lines keeps the dump restorable on an older target, which is the whole point of a rollback
+      // artefact.
+      "--clean", "--if-exists", "--no-comments", "-f", plainDump]);
     const backupMs = milliseconds(started);
+    if (plain.status === 0 && existsSync(plainDump)) {
+      // Remove server-version-specific SET statements so the dump restores on an older server too.
+      const { readFileSync, writeFileSync } = await import("node:fs");
+      const stripped = readFileSync(plainDump, "utf8")
+        .split("\n")
+        .filter((line) => !/^SET\s+[a-z_]+\s*=/.test(line))
+        .join("\n");
+      writeFileSync(plainDump, stripped);
+    }
     const plainOk = plain.status === 0 && existsSync(plainDump);
     const dumpBytes = plainOk ? fileSize(plainDump) : 0;
     record("pg_dump (plain SQL, schema + data) succeeds", plainOk,
@@ -395,7 +408,7 @@ async function main() {
         (extra.length ? ` e.g. ${extra.slice(0, 3).join("; ")}` : ""));
 
     // ---- 5. Row-level fidelity ------------------------------------------------------------------
-    const sentinelTable = pickSentinelTable(sourceInventory.lines);
+    const sentinelTable = pickSentinelTable(args.adminUrl, sourceDatabase, sourceInventory.lines);
     if (sentinelTable) {
       const before = countRows(args.adminUrl, sourceDatabase, sentinelTable);
       const after = countRows(args.adminUrl, restoreDatabase, sentinelTable);
@@ -498,13 +511,25 @@ function fileSize(path) {
   }
 }
 
-/** Choose a low-risk table for the sentinel data check: one that exists and is not a ledger. */
-function pickSentinelTable(inventoryLines) {
+/**
+ * Choose a table for the sentinel data check.
+ *
+ * Alphabetical order picks whichever table happens to sort first, which is usually an empty early
+ * table — the first run picked `AIConfiguration` with zero rows, so the destructive step had nothing
+ * to delete and the recovery rehearsal proved nothing. Prefer a table that actually holds rows, and
+ * report the choice so the claim is auditable.
+ */
+function pickSentinelTable(url, database, inventoryLines) {
   const candidates = inventoryLines
     .filter((line) => line.startsWith("table|"))
     .map((line) => line.split("|")[1])
     .filter((name) => name && !name.startsWith("_prisma"));
-  return candidates.length ? candidates[0] : null;
+  let best = null;
+  for (const name of candidates) {
+    const count = countRows(url, database, name);
+    if (count !== null && count > 0 && (!best || count > best.count)) best = { name, count };
+  }
+  return best ? best.name : (candidates.length ? candidates[0] : null);
 }
 
 function countRows(url, database, table) {
