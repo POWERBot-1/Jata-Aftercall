@@ -58,10 +58,10 @@ export default function PayrollDraftForm({ businessId, staff }: { businessId: st
     <form onSubmit={submit} className="mt-4 space-y-4 rounded-sm border p-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">Period start
-          <input required type="date" value={periodStart} onChange={(event) => setPeriodStart(event.target.value)} className="mt-1 block w-full rounded border px-3 py-2" />
+          <input required type="date" value={periodStart} onChange={(event) => setPeriodStart(event.target.value)} className="mt-1 block w-full rounded-sm border px-3 py-2" />
         </label>
         <label className="block text-sm">Period end
-          <input required type="date" min={periodStart || undefined} value={periodEnd} onChange={(event) => setPeriodEnd(event.target.value)} className="mt-1 block w-full rounded border px-3 py-2" />
+          <input required type="date" min={periodStart || undefined} value={periodEnd} onChange={(event) => setPeriodEnd(event.target.value)} className="mt-1 block w-full rounded-sm border px-3 py-2" />
         </label>
       </div>
       <div className="space-y-3">
@@ -71,18 +71,18 @@ export default function PayrollDraftForm({ businessId, staff }: { businessId: st
             <div key={member.id} className="grid gap-2 border-t pt-3 sm:grid-cols-[1fr_1fr_1fr]">
               <div className="text-sm font-medium">{member.name}<span className="block text-xs font-normal text-muted-foreground">{member.roleKey}</span></div>
               <label className="text-sm">Gross pay (KES)
-                <input required min="0" step="1" inputMode="numeric" type="number" value={line.grossKES} onChange={(event) => setLines((current) => current.map((item) => item.staffId === member.id ? { ...item, grossKES: event.target.value } : item))} className="mt-1 block w-full rounded border px-3 py-2" />
+                <input required min="0" step="1" inputMode="numeric" type="number" value={line.grossKES} onChange={(event) => setLines((current) => current.map((item) => item.staffId === member.id ? { ...item, grossKES: event.target.value } : item))} className="mt-1 block w-full rounded-sm border px-3 py-2" />
               </label>
               <label className="text-sm">Deductions (KES)
-                <input required min="0" step="1" inputMode="numeric" type="number" value={line.deductionsKES} onChange={(event) => setLines((current) => current.map((item) => item.staffId === member.id ? { ...item, deductionsKES: event.target.value } : item))} className="mt-1 block w-full rounded border px-3 py-2" />
+                <input required min="0" step="1" inputMode="numeric" type="number" value={line.deductionsKES} onChange={(event) => setLines((current) => current.map((item) => item.staffId === member.id ? { ...item, deductionsKES: event.target.value } : item))} className="mt-1 block w-full rounded-sm border px-3 py-2" />
               </label>
             </div>
           );
         })}
       </div>
       <p className="text-sm font-medium">Indicative net total: KES {totalNet.toLocaleString("en-KE")}</p>
-      <p className="text-xs text-muted-foreground">Enter gross and deductions from verified payroll records. This tool does not calculate PAYE, NSSF, SHIF, housing levy or other statutory obligations.</p>
-      <button type="submit" disabled={busy || !periodStart || !periodEnd} className="rounded bg-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+      <p className="text-xs text-muted-foreground">Owner-entered gross and deductions must come from verified payroll records. This tool does not calculate PAYE, NSSF, SHIF, housing levy or other statutory obligations.</p>
+      <button type="submit" disabled={busy || !periodStart || !periodEnd} className="rounded-sm bg-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
         {busy ? "Saving…" : "Save payroll draft"}
       </button>
       {message ? <p role="status" className="text-sm">{message}</p> : null}
