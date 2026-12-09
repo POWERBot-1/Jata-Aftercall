@@ -85,7 +85,7 @@ export async function POST(req: Request) {
 
   const grossKES = requested.reduce((sum: number, line: any) => sum + line.grossKES, 0);
   const deductionsKES = requested.reduce((sum: number, line: any) => sum + line.deductionsKES, 0);
-  if (!Number.isSafeInteger(grossKES) || !Number.isSafeInteger(deductionsKES)) {
+  if (!Number.isSafeInteger(grossKES) || !Number.isSafeInteger(deductionsKES) || grossKES > 2_147_483_647 || deductionsKES > 2_147_483_647) {
     return reply({ error: "Payroll totals exceed the supported amount." }, 400);
   }
 
