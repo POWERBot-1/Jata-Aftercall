@@ -2903,7 +2903,6 @@ model AutopilotActionProposal {
   updatedAt                DateTime  @updatedAt
 
   @@unique([businessId, idempotencyKey])
-  @@unique([id, businessId])
   @@index([businessId, status, createdAt])
 }
 
@@ -4954,6 +4953,7 @@ model MjengoPayrollRun {
   updatedAt      DateTime @updatedAt
 
   @@unique([businessId, idempotencyKey])
+  @@unique([id, businessId])
   @@unique([businessId, periodStart, periodEnd])
   @@index([businessId, status, periodStart])
 }
