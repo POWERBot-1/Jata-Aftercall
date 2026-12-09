@@ -2903,6 +2903,7 @@ model AutopilotActionProposal {
   updatedAt                DateTime  @updatedAt
 
   @@unique([businessId, idempotencyKey])
+  @@unique([id, businessId])
   @@index([businessId, status, createdAt])
 }
 
@@ -4962,7 +4963,7 @@ model MjengoPayrollLine {
   businessId        String
   business          Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   runId             String
-  run               MjengoPayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  run               MjengoPayrollRun @relation(fields: [runId, businessId], references: [id, businessId], onDelete: Cascade)
   staffId           String
   staffNameSnapshot String
   grossKES          Int
@@ -4982,7 +4983,7 @@ model MjengoPayrollEvent {
   businessId  String
   business    Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
   runId       String
-  run         MjengoPayrollRun @relation(fields: [runId], references: [id], onDelete: Restrict)
+  run         MjengoPayrollRun @relation(fields: [runId, businessId], references: [id, businessId], onDelete: Restrict)
   eventType   String
   fromStatus  String
   toStatus    String

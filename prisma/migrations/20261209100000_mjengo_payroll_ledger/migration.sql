@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS "MjengoPayrollRun" (
   CONSTRAINT "MjengoPayrollRun_period_check" CHECK ("periodEnd" >= "periodStart"),
   CONSTRAINT "MjengoPayrollRun_status_check" CHECK ("status" IN ('DRAFT', 'APPROVED', 'PAYMENT_ATTESTED', 'VOIDED'))
 );
+CREATE UNIQUE INDEX IF NOT EXISTS "MjengoPayrollRun_id_businessId_key"
+  ON "MjengoPayrollRun"("id", "businessId");
 CREATE UNIQUE INDEX IF NOT EXISTS "MjengoPayrollRun_businessId_idempotencyKey_key"
   ON "MjengoPayrollRun"("businessId", "idempotencyKey");
 CREATE UNIQUE INDEX IF NOT EXISTS "MjengoPayrollRun_businessId_periodStart_periodEnd_key"
@@ -49,6 +51,8 @@ CREATE TABLE IF NOT EXISTS "MjengoPayrollLine" (
     FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT "MjengoPayrollLine_runId_fkey"
     FOREIGN KEY ("runId") REFERENCES "MjengoPayrollRun"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "MjengoPayrollLine_run_tenant_fkey"
+    FOREIGN KEY ("runId", "businessId") REFERENCES "MjengoPayrollRun"("id", "businessId") ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT "MjengoPayrollLine_amounts_check"
     CHECK ("grossKES" >= 0 AND "deductionsKES" >= 0 AND "deductionsKES" <= "grossKES" AND "netKES" = "grossKES" - "deductionsKES")
 );

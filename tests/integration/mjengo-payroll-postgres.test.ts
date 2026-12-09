@@ -108,6 +108,20 @@ describe.skipIf(!enabled)("MJENGO payroll PostgreSQL boundaries", () => {
     expect(await client.mjengoPayrollRun.count({ where: { businessId } })).toBe(1);
     expect(await client.mjengoPayrollRun.count({ where: { businessId: otherBusinessId } })).toBe(0);
     expect(await client.mjengoPayrollLine.count({ where: { businessId: otherBusinessId } })).toBe(0);
+    // A caller cannot attach another tenant's run to a line, even when bypassing the HTTP layer.
+    await expect(client.mjengoPayrollLine.create({
+      data: {
+        businessId: otherBusinessId, runId: run.id, staffId: `cross-tenant-${stamp}`,
+        staffNameSnapshot: "Cross-tenant attempt", grossKES: 100, deductionsKES: 0, netKES: 100,
+      },
+    })).rejects.toBeDefined();
+    // Audit events are fenced by the same composite tenant key.
+    await expect(client.mjengoPayrollEvent.create({
+      data: {
+        businessId: otherBusinessId, runId: run.id, eventType: "CROSS_TENANT",
+        fromStatus: "NONE", toStatus: "DRAFT", actorId,
+      },
+    })).rejects.toBeDefined();
   });
 
   it("enforces payroll arithmetic and period checks in PostgreSQL", async () => {
