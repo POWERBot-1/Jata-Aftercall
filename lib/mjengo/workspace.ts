@@ -236,12 +236,10 @@ export async function loadAccountingOverview(businessId: string) {
 }
 
 /**
- * Workforce.
+ * Workforce and payroll preparation ledger.
  *
- * There is no payroll ledger in this codebase: `PosStaff` stores staff identity, role and branch,
- * and no salary, deduction, payslip or statutory-remittance table exists. The workspace therefore
- * reports staff and absence-of-payroll honestly instead of computing a wage figure. Payroll is
- * labelled BLOCKED in the report, not simulated.
+ * Payroll values are explicit owner-entered amounts. The platform does not infer statutory
+ * deductions, calculate tax obligations, or claim that a bank/provider disbursement occurred.
  */
 export async function loadWorkforceOverview(businessId: string) {
   const staff = await safe(
@@ -249,16 +247,28 @@ export async function loadWorkforceOverview(businessId: string) {
       model("posStaff")
         ? await model("posStaff").findMany({
             where: { businessId },
-            select: { id: true, name: true, role: true, isActive: true, branchId: true },
+            select: { id: true, name: true, roleKey: true, isActive: true, branchId: true },
             orderBy: { name: "asc" },
             take: 100,
           })
         : [],
     [] as any[],
   );
+  const payrollRuns = await safe(
+    async () =>
+      model("mjengoPayrollRun")
+        ? await model("mjengoPayrollRun").findMany({
+            where: { businessId },
+            orderBy: [{ periodStart: "desc" }, { createdAt: "desc" }],
+            take: 20,
+            include: { lines: { orderBy: { staffNameSnapshot: "asc" } } },
+          })
+        : [],
+    [] as any[],
+  );
   return {
     staff,
-    payroll: { available: false as const, reason: "No payroll, payslip or statutory-remittance ledger exists in this deployment." },
+    payroll: { available: true as const, runs: payrollRuns },
   };
 }
 
