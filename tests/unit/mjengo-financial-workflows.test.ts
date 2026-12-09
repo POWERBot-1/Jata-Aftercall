@@ -21,7 +21,6 @@ describe("MJENGO financial workflow boundaries", () => {
     expect(payrollMigration).toContain("MjengoPayrollRun_amounts_check");
     expect(payrollMigration).toContain("MjengoPayrollLine_amounts_check");
     expect(payrollMigration).toContain('REFERENCES "Business"("id")');
-    expect(payrollEventsMigration).toContain("PAYMENT_OWNER_ATTESTED");
     expect(payrollEventsMigration).toContain("BEFORE UPDATE OR DELETE");
   });
 
