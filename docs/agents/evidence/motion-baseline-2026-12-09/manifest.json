@@ -1,0 +1,1843 @@
+{
+  "kind": "motion-family-baseline",
+  "generatedAt": "2026-12-09T17:07:41.595Z",
+  "commit": "38bd08959f07772979f985c163b01e3b86649a83",
+  "historical": false,
+  "viewports": [
+    {
+      "name": "320x568",
+      "width": 320,
+      "height": 568
+    },
+    {
+      "name": "360x800",
+      "width": 360,
+      "height": 800
+    },
+    {
+      "name": "390x844",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "430x932",
+      "width": 430,
+      "height": 932
+    },
+    {
+      "name": "768x1024",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "name": "1366x768",
+      "width": 1366,
+      "height": 768
+    }
+  ],
+  "families": [
+    "cinematic",
+    "editorial",
+    "luxury",
+    "minimal",
+    "magazine",
+    "marketplace",
+    "product-first",
+    "storytelling",
+    "spatial",
+    "interactive-showroom",
+    "gallery",
+    "split-screen",
+    "fullscreen-media",
+    "scrollytelling",
+    "cardless-immersive",
+    "map-driven",
+    "catalog",
+    "portfolio",
+    "service-journey",
+    "experimental"
+  ],
+  "captures": [
+    {
+      "family": "cinematic",
+      "viewport": "320x568",
+      "file": "cinematic-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "cinematic",
+      "viewport": "360x800",
+      "file": "cinematic-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "cinematic",
+      "viewport": "390x844",
+      "file": "cinematic-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "cinematic",
+      "viewport": "430x932",
+      "file": "cinematic-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "cinematic",
+      "viewport": "768x1024",
+      "file": "cinematic-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "cinematic",
+      "viewport": "1366x768",
+      "file": "cinematic-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "editorial",
+      "viewport": "320x568",
+      "file": "editorial-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "editorial",
+      "viewport": "360x800",
+      "file": "editorial-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "editorial",
+      "viewport": "390x844",
+      "file": "editorial-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "editorial",
+      "viewport": "430x932",
+      "file": "editorial-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "editorial",
+      "viewport": "768x1024",
+      "file": "editorial-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "editorial",
+      "viewport": "1366x768",
+      "file": "editorial-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "luxury",
+      "viewport": "320x568",
+      "file": "luxury-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "luxury",
+      "viewport": "360x800",
+      "file": "luxury-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "luxury",
+      "viewport": "390x844",
+      "file": "luxury-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "luxury",
+      "viewport": "430x932",
+      "file": "luxury-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "luxury",
+      "viewport": "768x1024",
+      "file": "luxury-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "luxury",
+      "viewport": "1366x768",
+      "file": "luxury-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "minimal",
+      "viewport": "320x568",
+      "file": "minimal-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 0,
+      "recipeNames": []
+    },
+    {
+      "family": "minimal",
+      "viewport": "360x800",
+      "file": "minimal-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 0,
+      "recipeNames": []
+    },
+    {
+      "family": "minimal",
+      "viewport": "390x844",
+      "file": "minimal-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 0,
+      "recipeNames": []
+    },
+    {
+      "family": "minimal",
+      "viewport": "430x932",
+      "file": "minimal-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 0,
+      "recipeNames": []
+    },
+    {
+      "family": "minimal",
+      "viewport": "768x1024",
+      "file": "minimal-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 0,
+      "recipeNames": []
+    },
+    {
+      "family": "minimal",
+      "viewport": "1366x768",
+      "file": "minimal-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 0,
+      "recipeNames": []
+    },
+    {
+      "family": "magazine",
+      "viewport": "320x568",
+      "file": "magazine-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "magazine",
+      "viewport": "360x800",
+      "file": "magazine-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "magazine",
+      "viewport": "390x844",
+      "file": "magazine-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "magazine",
+      "viewport": "430x932",
+      "file": "magazine-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "magazine",
+      "viewport": "768x1024",
+      "file": "magazine-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "magazine",
+      "viewport": "1366x768",
+      "file": "magazine-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "marketplace",
+      "viewport": "320x568",
+      "file": "marketplace-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "marketplace",
+      "viewport": "360x800",
+      "file": "marketplace-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "marketplace",
+      "viewport": "390x844",
+      "file": "marketplace-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "marketplace",
+      "viewport": "430x932",
+      "file": "marketplace-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "marketplace",
+      "viewport": "768x1024",
+      "file": "marketplace-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "marketplace",
+      "viewport": "1366x768",
+      "file": "marketplace-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "product-first",
+      "viewport": "320x568",
+      "file": "product-first-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "product-first",
+      "viewport": "360x800",
+      "file": "product-first-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "product-first",
+      "viewport": "390x844",
+      "file": "product-first-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "product-first",
+      "viewport": "430x932",
+      "file": "product-first-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "product-first",
+      "viewport": "768x1024",
+      "file": "product-first-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "product-first",
+      "viewport": "1366x768",
+      "file": "product-first-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "storytelling",
+      "viewport": "320x568",
+      "file": "storytelling-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "storytelling",
+      "viewport": "360x800",
+      "file": "storytelling-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "storytelling",
+      "viewport": "390x844",
+      "file": "storytelling-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "storytelling",
+      "viewport": "430x932",
+      "file": "storytelling-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "storytelling",
+      "viewport": "768x1024",
+      "file": "storytelling-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "storytelling",
+      "viewport": "1366x768",
+      "file": "storytelling-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "spatial",
+      "viewport": "320x568",
+      "file": "spatial-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "spatial",
+      "viewport": "360x800",
+      "file": "spatial-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "spatial",
+      "viewport": "390x844",
+      "file": "spatial-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "spatial",
+      "viewport": "430x932",
+      "file": "spatial-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "spatial",
+      "viewport": "768x1024",
+      "file": "spatial-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "spatial",
+      "viewport": "1366x768",
+      "file": "spatial-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "interactive-showroom",
+      "viewport": "320x568",
+      "file": "interactive-showroom-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "interactive-showroom",
+      "viewport": "360x800",
+      "file": "interactive-showroom-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "interactive-showroom",
+      "viewport": "390x844",
+      "file": "interactive-showroom-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "interactive-showroom",
+      "viewport": "430x932",
+      "file": "interactive-showroom-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "interactive-showroom",
+      "viewport": "768x1024",
+      "file": "interactive-showroom-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "interactive-showroom",
+      "viewport": "1366x768",
+      "file": "interactive-showroom-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "gallery",
+      "viewport": "320x568",
+      "file": "gallery-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "gallery",
+      "viewport": "360x800",
+      "file": "gallery-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "gallery",
+      "viewport": "390x844",
+      "file": "gallery-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "gallery",
+      "viewport": "430x932",
+      "file": "gallery-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "gallery",
+      "viewport": "768x1024",
+      "file": "gallery-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "gallery",
+      "viewport": "1366x768",
+      "file": "gallery-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "split-screen",
+      "viewport": "320x568",
+      "file": "split-screen-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "split-screen",
+      "viewport": "360x800",
+      "file": "split-screen-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "split-screen",
+      "viewport": "390x844",
+      "file": "split-screen-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "split-screen",
+      "viewport": "430x932",
+      "file": "split-screen-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "split-screen",
+      "viewport": "768x1024",
+      "file": "split-screen-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "split-screen",
+      "viewport": "1366x768",
+      "file": "split-screen-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "fullscreen-media",
+      "viewport": "320x568",
+      "file": "fullscreen-media-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "fullscreen-media",
+      "viewport": "360x800",
+      "file": "fullscreen-media-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "fullscreen-media",
+      "viewport": "390x844",
+      "file": "fullscreen-media-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "fullscreen-media",
+      "viewport": "430x932",
+      "file": "fullscreen-media-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "fullscreen-media",
+      "viewport": "768x1024",
+      "file": "fullscreen-media-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "fullscreen-media",
+      "viewport": "1366x768",
+      "file": "fullscreen-media-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "scrollytelling",
+      "viewport": "320x568",
+      "file": "scrollytelling-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "scrollytelling",
+      "viewport": "360x800",
+      "file": "scrollytelling-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "scrollytelling",
+      "viewport": "390x844",
+      "file": "scrollytelling-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "scrollytelling",
+      "viewport": "430x932",
+      "file": "scrollytelling-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "scrollytelling",
+      "viewport": "768x1024",
+      "file": "scrollytelling-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "scrollytelling",
+      "viewport": "1366x768",
+      "file": "scrollytelling-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "cardless-immersive",
+      "viewport": "320x568",
+      "file": "cardless-immersive-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "cardless-immersive",
+      "viewport": "360x800",
+      "file": "cardless-immersive-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "cardless-immersive",
+      "viewport": "390x844",
+      "file": "cardless-immersive-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "cardless-immersive",
+      "viewport": "430x932",
+      "file": "cardless-immersive-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "cardless-immersive",
+      "viewport": "768x1024",
+      "file": "cardless-immersive-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "cardless-immersive",
+      "viewport": "1366x768",
+      "file": "cardless-immersive-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "map-driven",
+      "viewport": "320x568",
+      "file": "map-driven-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "map-driven",
+      "viewport": "360x800",
+      "file": "map-driven-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "map-driven",
+      "viewport": "390x844",
+      "file": "map-driven-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "map-driven",
+      "viewport": "430x932",
+      "file": "map-driven-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "map-driven",
+      "viewport": "768x1024",
+      "file": "map-driven-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "map-driven",
+      "viewport": "1366x768",
+      "file": "map-driven-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "catalog",
+      "viewport": "320x568",
+      "file": "catalog-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "catalog",
+      "viewport": "360x800",
+      "file": "catalog-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "catalog",
+      "viewport": "390x844",
+      "file": "catalog-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "catalog",
+      "viewport": "430x932",
+      "file": "catalog-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "catalog",
+      "viewport": "768x1024",
+      "file": "catalog-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "catalog",
+      "viewport": "1366x768",
+      "file": "catalog-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "slide",
+        "scale",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "portfolio",
+      "viewport": "320x568",
+      "file": "portfolio-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "portfolio",
+      "viewport": "360x800",
+      "file": "portfolio-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "portfolio",
+      "viewport": "390x844",
+      "file": "portfolio-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "portfolio",
+      "viewport": "430x932",
+      "file": "portfolio-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "portfolio",
+      "viewport": "768x1024",
+      "file": "portfolio-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "portfolio",
+      "viewport": "1366x768",
+      "file": "portfolio-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "service-journey",
+      "viewport": "320x568",
+      "file": "service-journey-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "service-journey",
+      "viewport": "360x800",
+      "file": "service-journey-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "service-journey",
+      "viewport": "390x844",
+      "file": "service-journey-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "service-journey",
+      "viewport": "430x932",
+      "file": "service-journey-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "service-journey",
+      "viewport": "768x1024",
+      "file": "service-journey-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "service-journey",
+      "viewport": "1366x768",
+      "file": "service-journey-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "scale",
+        "slide",
+        "slide",
+        "slide",
+        "fade"
+      ]
+    },
+    {
+      "family": "experimental",
+      "viewport": "320x568",
+      "file": "experimental-320x568.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "reveal",
+        "scale",
+        "reveal",
+        "reveal",
+        "fade"
+      ]
+    },
+    {
+      "family": "experimental",
+      "viewport": "360x800",
+      "file": "experimental-360x800.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "reveal",
+        "scale",
+        "reveal",
+        "reveal",
+        "fade"
+      ]
+    },
+    {
+      "family": "experimental",
+      "viewport": "390x844",
+      "file": "experimental-390x844.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "reveal",
+        "scale",
+        "reveal",
+        "reveal",
+        "fade"
+      ]
+    },
+    {
+      "family": "experimental",
+      "viewport": "430x932",
+      "file": "experimental-430x932.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "reveal",
+        "scale",
+        "reveal",
+        "reveal",
+        "fade"
+      ]
+    },
+    {
+      "family": "experimental",
+      "viewport": "768x1024",
+      "file": "experimental-768x1024.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "reveal",
+        "scale",
+        "reveal",
+        "reveal",
+        "fade"
+      ]
+    },
+    {
+      "family": "experimental",
+      "viewport": "1366x768",
+      "file": "experimental-1366x768.jpg",
+      "horizontalOverflow": 0,
+      "motionProbes": 1,
+      "motionRecipes": 5,
+      "recipeNames": [
+        "reveal",
+        "scale",
+        "reveal",
+        "reveal",
+        "fade"
+      ]
+    }
+  ],
+  "limitations": [
+    "NOT a styled visual baseline: the capture harness renders static markup, and Tailwind CSS is compiled by the production build, which cannot run in the authoring environment (fail-closed prisma generate needs an unreachable engine host). These captures prove markup, motion-controller presence, responsive structure and absence of horizontal overflow. They do NOT prove final visual styling, colour, typography or animation behaviour. Styled six-viewport evidence comes from CI's Real-Chrome capture job.",
+    "Server-rendered document captured in a real browser; not an authenticated journey.",
+    "Not a recording; the register's recording requirement is NOT TESTED by this harness.",
+    "Produced by the implementation author; this is evidence, not independent inspection.",
+    "Chromium/Chrome from @sparticuz/chromium 158 when run in the authoring sandbox; CI uses its own Chrome."
+  ],
+  "summary": {
+    "families": 20,
+    "viewports": 6,
+    "expectedCaptures": 120,
+    "captured": 120,
+    "failed": 0,
+    "horizontalOverflowCaptures": 0,
+    "capturesWithNoMotionController": 0
+  },
+  "captureNote": "Only two representative frames are committed (cinematic-390x844, minimal-1366x768) to keep the repository small. The full 120-frame set is regenerable with the documented command; the manifest records every frame's measurements."
+}
