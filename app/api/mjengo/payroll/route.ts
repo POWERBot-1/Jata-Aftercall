@@ -97,11 +97,11 @@ export async function POST(req: Request) {
     if (staff.length !== requested.length) {
       return reply({ error: "One or more staff records are inactive, missing, or belong to another business." }, 403);
     }
-    const staffById = new Map(staff.map((member: any) => [member.id, member]));
+    const staffById = new Map<string, { id: string; name: string }>(staff.map((member: any) => [member.id, { id: member.id, name: member.name }]));
     const lines = requested.map((line: any) => ({
       businessId,
       staffId: line.staffId,
-      staffNameSnapshot: staffById.get(line.staffId).name,
+      staffNameSnapshot: staffById.get(line.staffId)!.name,
       grossKES: line.grossKES,
       deductionsKES: line.deductionsKES,
       netKES: line.netKES,
