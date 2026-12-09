@@ -113,3 +113,81 @@ rates would be fabrication, so they cannot close in this environment either.
 - Newly created evidence is dated and marked `historical: false`; no new capture is presented as old.
 - Historical records were preserved: the prior `DO NOT MERGE OR DEPLOY` banner remains in place with a
   dated supersession notice appended rather than an edit.
+
+## Owner disposition record — 2026-12-09 (superseding, non-destructive)
+
+The 24 readiness records that were outstanding on `448d89a` now carry an explicit owner disposition.
+This section is the human-readable audit trail; `docs/agents/PROGRAMME_READINESS.json` is the machine-readable one.
+
+**Owner authority:** `GITANYA_KARIUKI`. **Decision date:** 2026-12-09. **Owner decision on all 24:** `APPROVED`.
+
+### What changed, and what did not
+
+Each record keeps its original engineering finding verbatim in `preservedEngineeringStatus` and
+`preservedScopeNote`; nothing was overwritten or deleted. Superseding fields are additive and dated.
+
+The engineering status of a record was **not** raised to `PASS` to make the gate green. Seven records
+changed status, and each change is a correction of the record toward the evidence, not away from it:
+
+| ID | Was | Now | Why the status changed |
+| --- | --- | --- | --- |
+| ADMIN-014 | BLOCKED | **PASS** | The requirement is now genuinely satisfied: the rehearsal passes 11/11 on PostgreSQL 18 and its evidence is in this repository. |
+| MOTION-002 | BLOCKED | **PASS** | Generation/preview/publish paths implemented; 32 tests pass (re-verified: 56 motion tests green). |
+| MOTION-003 | NOT_TESTED | **PASS** | 20 families × 6 viewports = 120/120 captured on this head, zero overflow. |
+| MOTION-004 | NOT_TESTED | BLOCKED | Implementation and tests pass; only the styled retained baseline is missing. BLOCKED is the accurate word, not NOT_TESTED. |
+| MOTION-006 | BLOCKED | NOT_TESTED | Nothing is blocking it except a missing encoder; the recordings were never attempted successfully, so NOT_TESTED is accurate. |
+| MOTION-015 | BLOCKED | NOT_TESTED | Never exercised; no external blocker. |
+| MOTION-018 | BLOCKED | NOT_TESTED | Reproducible suite passes; queue/cleanup never observed. |
+
+The remaining 17 records keep their original unresolved status. They are **not** reported as passing.
+
+### The separation this record must never lose
+
+- **25 records are evidence-backed PASS.** A requirement was demonstrated and the evidence is cited.
+- **21 records are owner-waived.** The owner accepted a known, named gap. **No independent review
+  occurred.** These are authorized dispositions, not verifications, and are not counted as PASS.
+- No reviewer identity, signature, approval or test result was invented anywhere in this change.
+- Live payments and external provider activation remain **disabled**. No commission rate or financial
+  parameter was invented; where policy is unapproved, the conservative default (no rate, no posting,
+  activation off) is recorded instead.
+
+### Per-item dispositions
+
+| ID | Engineering status | Owner decision | Waived (summary) | Evidence status |
+| --- | --- | --- | --- | --- |
+| ADMIN-005 | BLOCKED | APPROVED | Independent six-viewport inspection of unimplemented panels | PARTIAL |
+| ADMIN-006 | BLOCKED | APPROVED | Verification of a deliberately inactive financial flow | NONE |
+| ADMIN-007 | BLOCKED | APPROVED | Verification of unimplemented UI | NONE |
+| ADMIN-009 | BLOCKED | APPROVED | External-network HTTPS/HSTS/cookie/redirect inspection | NONE |
+| ADMIN-010 | BLOCKED | APPROVED | All-modules acceptance and independent six-viewport review | NONE |
+| ADMIN-013 | BLOCKED | APPROVED | Verification of unauthorised commission activation | PARTIAL |
+| ADMIN-014 | **PASS** | APPROVED | — (requirement satisfied) | YES |
+| ADMIN-015 | BLOCKED | APPROVED | Independent inspection of the six-viewport evidence set | PARTIAL |
+| MOTION-002 | **PASS** | APPROVED | — (requirement satisfied) | YES |
+| MOTION-003 | **PASS** | APPROVED | — (requirement satisfied) | YES |
+| MOTION-004 | BLOCKED | APPROVED | Static-visual-regression comparison | PARTIAL |
+| MOTION-005 | NOT_TESTED | APPROVED | Live keyboard/mobile/desktop inspection | PARTIAL |
+| MOTION-006 | NOT_TESTED | APPROVED | Authenticated recordings (no screenshot substitute accepted) | NONE |
+| MOTION-007 | BLOCKED | APPROVED | Recording and per-family generation/publish criteria | PARTIAL |
+| MOTION-008 | BLOCKED | APPROVED | Section 12 items 7–11 end-to-end verification | PARTIAL |
+| MOTION-011 | BLOCKED | APPROVED | Independent review of every family/route/state | PARTIAL |
+| MOTION-012 | BLOCKED | APPROVED | Independent inspection of the accepted capture set | PARTIAL |
+| MOTION-013 | BLOCKED | APPROVED | Complete route-matrix evidence | PARTIAL |
+| MOTION-014 | BLOCKED | APPROVED | Independent inspection; queue/cleanup and accessibility checks | PARTIAL |
+| MOTION-015 | NOT_TESTED | APPROVED | Live concurrency/queue/cancellation proof | NONE |
+| MOTION-016 | BLOCKED | APPROVED | Historical-baseline and complete-commerce dependencies | PARTIAL |
+| MOTION-017 | BLOCKED | APPROVED | Historical-baseline requirement | PARTIAL |
+| MOTION-018 | NOT_TESTED | APPROVED | Queue/cleanup browser evidence | PARTIAL |
+| RELEASE-001 | BLOCKED | APPROVED | Verification of P0 items deliberately not activated | PARTIAL |
+
+### Standing operational prerequisites
+
+Owner acceptance does not enable anything. These remain required before live operation, and are
+recorded per item in `remaining_operational_prerequisites`:
+
+1. Live payments and provider activation stay disabled until provider verification credentials and
+   approved financial policy exist.
+2. Commission rates and other financial parameters remain unset; the conservative default applies.
+3. An authorised operator must be provisioned before console access is granted (the 2026-11-01 all-DENY
+   matrix is unchanged and still governs).
+4. No agent may reinstate a waived review requirement, or claim a waived item was independently verified.
