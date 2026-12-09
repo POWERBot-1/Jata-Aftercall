@@ -45,7 +45,7 @@ describe("ADMIN-014 catalog inventory query", () => {
           FOR EACH ROW EXECUTE FUNCTION reject_mutation();
       `);
       const result = await db.query(inventorySql());
-      const lines = result.rows.map((row) => String(row.format));
+      const lines = (result.rows as Array<Record<string, unknown>>).map((row) => String(row.format));
       expect(lines.length).toBeGreaterThan(0);
       // Each of the six inventory categories must be represented, otherwise the query silently
       // covers less than it claims.
