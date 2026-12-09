@@ -4862,7 +4862,9 @@ model ProductLifecycleExecutionTask {
   events         ProductLifecycleExecutionEvent[]
   @@index([state, availableAt, createdAt])
   @@index([state, leaseUntil])
-  @@index([product, businessId, subscriptionId])
+  // Named explicitly: the default name for this index is 67 bytes, and PostgreSQL silently
+  // shortens identifiers to 63, so the stored name would no longer match the schema.
+  @@index([product, businessId, subscriptionId], map: "ProductLifecycleExecutionTask_product_business_subscription_idx")
 }
 
 model ProductLifecycleExecutionEvent {
