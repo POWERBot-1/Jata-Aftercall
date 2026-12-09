@@ -4980,9 +4980,9 @@ model MjengoPayrollLine {
 model MjengoPayrollEvent {
   id          String   @id @default(cuid())
   businessId  String
-  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
   runId       String
-  run         MjengoPayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  run         MjengoPayrollRun @relation(fields: [runId], references: [id], onDelete: Restrict)
   eventType   String
   fromStatus  String
   toStatus    String
