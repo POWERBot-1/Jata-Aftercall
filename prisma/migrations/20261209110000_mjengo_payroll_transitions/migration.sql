@@ -14,9 +14,9 @@ CREATE TABLE IF NOT EXISTS "MjengoPayrollEvent" (
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "MjengoPayrollEvent_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "MjengoPayrollEvent_businessId_fkey"
-    FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "MjengoPayrollEvent_runId_fkey"
-    FOREIGN KEY ("runId") REFERENCES "MjengoPayrollRun"("id") ON DELETE CASCADE ON UPDATE CASCADE
+    FOREIGN KEY ("runId") REFERENCES "MjengoPayrollRun"("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 CREATE INDEX IF NOT EXISTS "MjengoPayrollEvent_businessId_createdAt_idx"
   ON "MjengoPayrollEvent"("businessId", "createdAt");
