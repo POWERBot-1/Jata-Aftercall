@@ -174,7 +174,10 @@ function databaseName(suffix) {
 
 function psql(url, { database, sql, file } = {}) {
   const target = database ? withDatabase(url, database) : url;
-  const args = [target, "-v", "ON_ERROR_STOP=1", "-X", "-q"];
+  // -t/-A are essential for the inventory query: without them psql emits a header row and a dashed
+  // separator line, and those get compared as if they were catalog entries (which is exactly what
+  // produced a bogus "missing=3785" on the first successful run).
+  const args = [target, "-v", "ON_ERROR_STOP=1", "-X", "-q", "-t", "-A"];
   if (file) args.push("-f", file);
   else args.push("-c", sql);
   return run("psql", args);
@@ -474,6 +477,13 @@ async function main() {
     if (args.summaryFile) {
       writeFileSync(args.summaryFile, renderSummary(summary));
     }
+    // One compact annotation carrying every check result. The summary file and the log are artifacts a
+    // reviewer can download, but this execution environment cannot, so the outcome must also travel
+    // through the check-run API. Without it a failure costs a full CI cycle to diagnose.
+    const compact = checks
+      .map((check) => `${check.blocked ? "BLOCKED" : check.passed ? "PASS" : "FAIL"} ${check.name}${check.passed ? "" : `: ${String(check.detail ?? "").slice(0, 90)}`}`)
+      .join(" | ");
+    console.log(`::notice title=ADMIN-014 rehearsal ${summary.result}::${compact.slice(0, 6000)}`);
     console.log(`\n${summary.result}: ${checks.length - failed.length - blocked.length}/${checks.length} checks passed` +
       (blocked.length ? `, ${blocked.length} blocked` : "") + (failed.length ? `, ${failed.length} failed` : ""));
     if (summary.result !== "PASS") process.exitCode = blocked.length ? 2 : 1;
