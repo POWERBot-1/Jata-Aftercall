@@ -6,6 +6,8 @@ const payrollMigration = readFileSync("prisma/migrations/20261209100000_mjengo_p
 const payrollRoute = readFileSync("app/api/mjengo/payroll/route.ts", "utf8");
 const refundRoute = readFileSync("app/api/mjengo/[businessId]/payments/[transactionId]/refund/route.ts", "utf8");
 const payrollForm = readFileSync("components/mjengo/PayrollDraftForm.tsx", "utf8");
+const payrollTransition = readFileSync("app/api/mjengo/[businessId]/payroll/[runId]/transition/route.ts", "utf8");
+const payrollEventsMigration = readFileSync("prisma/migrations/20261209110000_mjengo_payroll_transitions/migration.sql", "utf8");
 
 describe("MJENGO financial workflow boundaries", () => {
   it("stores payroll runs and staff snapshots under the owning business", () => {
@@ -14,9 +16,13 @@ describe("MJENGO financial workflow boundaries", () => {
     expect(schema).toContain("mjengoPayrollRuns       MjengoPayrollRun[]");
     expect(schema).toContain("@@unique([businessId, idempotencyKey])");
     expect(schema).toContain("@@unique([runId, staffId])");
+    expect(schema).toContain("model MjengoPayrollEvent {");
+    expect(schema).toContain("paymentAttestedById String?");
     expect(payrollMigration).toContain("MjengoPayrollRun_amounts_check");
     expect(payrollMigration).toContain("MjengoPayrollLine_amounts_check");
     expect(payrollMigration).toContain('REFERENCES "Business"("id")');
+    expect(payrollEventsMigration).toContain("PAYMENT_OWNER_ATTESTED");
+    expect(payrollEventsMigration).toContain("BEFORE UPDATE OR DELETE");
   });
 
   it("requires paid MJENGO access and same-business active staff before creating payroll drafts", () => {
@@ -27,6 +33,11 @@ describe("MJENGO financial workflow boundaries", () => {
     expect(payrollRoute).toContain("idempotencyKey");
     expect(payrollRoute).toContain('status: "DRAFT"');
     expect(payrollRoute).toContain("No payment or statutory remittance was initiated.");
+    expect(payrollTransition).toContain("requireMjengoAccess");
+    expect(payrollTransition).toContain("confirmHighRiskAction");
+    expect(payrollTransition).toContain("PAYMENT_ATTESTED");
+    expect(payrollTransition).toContain("PAYMENT_OWNER_ATTESTED");
+    expect(payrollTransition).toContain("not bank or provider confirmation");
   });
 
   it("uses the existing reserved-refund provider lifecycle with explicit owner confirmation", () => {
