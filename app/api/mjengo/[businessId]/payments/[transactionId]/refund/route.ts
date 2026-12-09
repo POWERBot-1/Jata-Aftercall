@@ -58,7 +58,7 @@ export async function POST(req: Request, context: RouteContext) {
     password: body.password,
     confirm: body.confirm,
   });
-  if (!confirmation.ok) return reply({ error: confirmation.message, code: confirmation.code }, 403);
+  if (confirmation.ok === false) return reply({ error: confirmation.message, code: confirmation.code }, 403);
 
   const outcome = await requestRefund({
     businessId,
@@ -73,5 +73,6 @@ export async function POST(req: Request, context: RouteContext) {
       confirmed: true,
     },
   });
-  return reply(outcome, outcome.ok ? 200 : outcome.code === "NOT_FOUND" ? 404 : 409);
+  if (outcome.ok) return reply(outcome, 200);
+  return reply(outcome, outcome.code === "NOT_FOUND" ? 404 : 409);
 }
