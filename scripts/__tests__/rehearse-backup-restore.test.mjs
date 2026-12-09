@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assertDisposable } from "../ci/rehearse-backup-restore.mjs";
+import { assertDisposable, withDatabase } from "../ci/rehearse-backup-restore.mjs";
 
 // ADMIN-014 safety contract. The rehearsal itself needs a real PostgreSQL 18 with
 // pg_dump/pg_restore/psql, which runs in CI. What must be provable everywhere is the part that
@@ -92,4 +92,24 @@ test("never echoes a password in a refusal message", () => {
   }
   assert.match(message, /refusing non-local host/);
   assert.doesNotMatch(message, /sup3r-s3cret/);
+});
+
+// libpq rejects Prisma's `?schema=public` as an invalid URI query parameter and exits before doing any
+// work. That made the CI step a no-op in the only environment where it can execute, so the transform
+// from a Prisma connection string to something libpq accepts is pinned here.
+test("strips Prisma's schema parameter, which libpq rejects", () => {
+  const out = withDatabase("postgresql://jata:jata@127.0.0.1:5432/jata_verify?schema=public", "jata_verify");
+  assert.doesNotMatch(out, /[?&]schema=/);
+});
+
+test("translates schema into libpq's search_path rather than dropping it", () => {
+  const out = withDatabase("postgresql://u:p@127.0.0.1:5432/db?schema=tenant_a", "db");
+  assert.match(out, /options=/);
+  assert.match(decodeURIComponent(out), /search_path=tenant_a/);
+});
+
+test("replaces the database component and leaves credentials intact for libpq", () => {
+  const out = withDatabase("postgresql://jata:jata@127.0.0.1:5432/jata_verify", "jata_rehearsal_restore_1");
+  assert.match(out, /\/jata_rehearsal_restore_1$/);
+  assert.match(out, /jata:jata@/);
 });

@@ -148,10 +148,21 @@ export function assertDisposable(url, { allowRemoteHost = false, requirePrefix =
   return parsed;
 }
 
-/** Replace the database component of a URL. */
-function withDatabase(url, database) {
+/**
+ * Replace the database component and produce a URL libpq accepts.
+ *
+ * Prisma connection strings carry `?schema=public`, which libpq rejects as an invalid URI query
+ * parameter ("invalid URI query parameter: \"schema\""), and `pg_dump`/`psql` then exit 1 before doing
+ * any work. Only `search_path` has a libpq equivalent, and Prisma's `schema` maps to it, so it is
+ * translated rather than dropped. Every other Prisma-only parameter is removed.
+ */
+export function withDatabase(url, database) {
   const parsed = new URL(url);
-  parsed.pathname = `/${database}`;
+  if (database) parsed.pathname = `/${database}`;
+  const searchPath = parsed.searchParams.get("schema");
+  const libpqParams = new URLSearchParams();
+  if (searchPath) libpqParams.set("options", `-c search_path=${searchPath}`);
+  parsed.search = libpqParams.toString();
   return parsed.toString();
 }
 
