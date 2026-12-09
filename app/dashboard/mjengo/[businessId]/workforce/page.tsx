@@ -24,7 +24,7 @@ export default async function MjengoWorkforce({ params }: { params: Promise<{ bu
           {staff.map((member: any) => (
             <tr key={member.id} className="border-t">
               <td className="py-1">{member.name}</td>
-              <td>{member.role}</td>
+              <td>{member.roleKey}</td>
               <td>{member.branchId || "All locations"}</td>
               <td>{member.isActive ? "Yes" : "No"}</td>
             </tr>
@@ -33,13 +33,34 @@ export default async function MjengoWorkforce({ params }: { params: Promise<{ bu
       </table>
       {staff.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No staff recorded.</p> : null}
 
-      <div className="mt-6 rounded-sm border border-amber-300 bg-amber-50 p-4">
-        <h3 className="font-medium">Payroll — BLOCKED</h3>
-        <p className="mt-1 text-sm">{payroll.reason}</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          No wage, deduction, payslip or statutory remittance is calculated or displayed, because
-          showing one without a ledger would be a fabricated figure.
+      <div className="mt-6 space-y-3">
+        <h3 className="font-medium">Payroll drafts</h3>
+        <p className="text-sm text-muted-foreground">
+          Tenant-scoped draft payroll records and payslip line snapshots. Gross and deductions are
+          owner-entered; statutory rates are not inferred and no bank or provider payout is initiated.
         </p>
+        {payroll.runs.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No payroll drafts recorded.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <caption className="sr-only">Payroll draft runs</caption>
+              <thead><tr className="text-left text-muted-foreground"><th scope="col">Period</th><th scope="col">Staff</th><th scope="col">Gross (KES)</th><th scope="col">Deductions (KES)</th><th scope="col">Net (KES)</th><th scope="col">Status</th></tr></thead>
+              <tbody>
+                {payroll.runs.map((run: any) => (
+                  <tr key={run.id} className="border-t">
+                    <td className="py-2">{new Date(run.periodStart).toLocaleDateString("en-KE")} – {new Date(run.periodEnd).toLocaleDateString("en-KE")}</td>
+                    <td>{run.lines.length}</td>
+                    <td>{Number(run.grossKES).toLocaleString("en-KE")}</td>
+                    <td>{Number(run.deductionsKES).toLocaleString("en-KE")}</td>
+                    <td>{Number(run.netKES).toLocaleString("en-KE")}</td>
+                    <td>{run.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </section>
   );
