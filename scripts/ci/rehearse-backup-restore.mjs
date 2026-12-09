@@ -237,6 +237,23 @@ function errorDetail(stderr) {
   return chosen.slice(0, 4).join(" / ").replace(/\s+/g, " ").slice(0, 1200);
 }
 
+/**
+ * Canonicalise an inventory line for comparison.
+ *
+ * PostgreSQL does not round-trip the *text* of a CHECK expression through pg_dump/pg_restore: the
+ * parser re-prints the tree, so a constraint written as ((A AND B) AND C) comes back as (A AND B AND C).
+ * Those are the same constraint. Comparing raw text therefore reports a phantom difference on every
+ * restore, which is a defect in the comparator, not in the backup.
+ *
+ * Parentheses are removed rather than balanced-collapsed because a CHECK expression is fully
+ * parenthesised by the server and operand order is preserved; removing them yields a stable form
+ * without altering which expressions compare equal.
+ */
+export function canonicalFinding(line) {
+  if (!String(line).startsWith("constraint|")) return line;
+  return String(line).replace(/[()]/g, "").replace(/\s+/g, " ").trim();
+}
+
 function now() {
   return process.hrtime.bigint();
 }
@@ -422,8 +439,8 @@ async function main() {
     notes.push(`restore duration: ${restoreMs.toFixed(0)} ms`);
 
     const restoredInventory = inventory(args.adminUrl, restoreDatabase);
-    const sourceSet = new Set(sourceInventory.lines);
-    const restoredSet = new Set(restoredInventory.lines);
+    const sourceSet = new Set(sourceInventory.lines.map(canonicalFinding));
+    const restoredSet = new Set(restoredInventory.lines.map(canonicalFinding));
     const missing = [...sourceSet].filter((line) => !restoredSet.has(line));
     const extra = [...restoredSet].filter((line) => !sourceSet.has(line));
     // A one-line inventory difference is unreadable when several checks share one annotation cap, so

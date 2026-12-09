@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assertDisposable, withDatabase } from "../ci/rehearse-backup-restore.mjs";
+import { assertDisposable, canonicalFinding, withDatabase } from "../ci/rehearse-backup-restore.mjs";
 
 // ADMIN-014 safety contract. The rehearsal itself needs a real PostgreSQL 18 with
 // pg_dump/pg_restore/psql, which runs in CI. What must be provable everywhere is the part that
@@ -121,4 +121,23 @@ test("encodes the search_path separator as %20, not +", () => {
   const out = withDatabase("postgresql://u:p@127.0.0.1:5432/db?schema=public", "db");
   assert.doesNotMatch(out, /\+/);
   assert.match(out, /-c%20search_path%3Dpublic/);
+});
+
+// PostgreSQL re-prints CHECK expressions through pg_dump/pg_restore, so raw text comparison reported a
+// phantom constraint difference on every restore: ((A AND B) AND C) returns as (A AND B AND C).
+test("canonicalises parenthesisation of a CHECK constraint", () => {
+  const a = 'constraint|X_check|CHECK ((((length("a") >= 1) AND (length("a") <= 255)) AND ((length("b") >= 1))))';
+  const b = 'constraint|X_check|CHECK (((length("a") >= 1) AND (length("a") <= 255)) AND ((length("b") >= 1)))';
+  assert.equal(canonicalFinding(a), canonicalFinding(b));
+});
+
+test("does not canonicalise away a genuine constraint difference", () => {
+  const a = 'constraint|X_check|CHECK ((length("a") >= 1))';
+  const b = 'constraint|X_check|CHECK ((length("a") >= 2))';
+  assert.notEqual(canonicalFinding(a), canonicalFinding(b));
+});
+
+test("leaves non-constraint inventory lines untouched", () => {
+  assert.equal(canonicalFinding("table|X|ok"), "table|X|ok");
+  assert.equal(canonicalFinding('column|X.a|text|null'), 'column|X.a|text|null');
 });
