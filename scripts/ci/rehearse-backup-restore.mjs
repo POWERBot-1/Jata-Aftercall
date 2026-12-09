@@ -237,6 +237,9 @@ async function main() {
   const block = (name, detail) => {
     checks.push({ name, passed: false, blocked: true, detail });
     console.log(`BLOCKED  ${name} — ${detail}`);
+    // Actions log blobs are not always retrievable; a check-run annotation is. Without this a BLOCKED
+    // run is a bare exit code 2 and the reason has to be guessed at.
+    console.log(`::error title=ADMIN-014 blocked: ${String(name).replace(/[:\n]/g, " ").slice(0, 120)}::${String(detail).replace(/[\n|]/g, " ").slice(0, 800)}`);
   };
 
   if (!args.adminUrl) {

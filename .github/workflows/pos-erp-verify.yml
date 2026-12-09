@@ -135,10 +135,11 @@ jobs:
         run: |
           set -o pipefail
           # Creates its own jata_rehearsal_* databases on the disposable service, drops them again, and
-          # refuses any non-localhost host or non-rehearsal database name. The migrated jata_verify
-          # database is the recovery source; it is not modified.
+          # refuses any non-localhost host. jata_ci is the database `migrate deploy` above actually
+          # populated (it is DATABASE_URL); jata_verify is created empty later in the job, so it has no
+          # schema to back up. This step only reads from the source database.
           node scripts/ci/rehearse-backup-restore.mjs \
-            --admin-url postgresql://jata:jata@127.0.0.1:5432/jata_verify?schema=public \
+            --admin-url postgresql://jata:jata@127.0.0.1:5432/jata_ci?schema=public \
             --schema-dir prisma/migrations \
             --summary-file ci-logs/backup-restore-summary.md 2>&1 | tee ci-logs/backup-restore.log
           status=${PIPESTATUS[0]}
