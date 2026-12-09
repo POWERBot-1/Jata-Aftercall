@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { loadWorkforceOverview } from "@/lib/mjengo/workspace";
 import PayrollDraftForm from "@/components/mjengo/PayrollDraftForm";
+import PayrollRunActions from "@/components/mjengo/PayrollRunActions";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,7 @@ export default async function MjengoWorkforce({ params }: { params: Promise<{ bu
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <caption className="sr-only">Payroll draft runs</caption>
-              <thead><tr className="text-left text-muted-foreground"><th scope="col">Period</th><th scope="col">Staff</th><th scope="col">Gross (KES)</th><th scope="col">Deductions (KES)</th><th scope="col">Net (KES)</th><th scope="col">Status</th></tr></thead>
+              <thead><tr className="text-left text-muted-foreground"><th scope="col">Period</th><th scope="col">Staff</th><th scope="col">Gross (KES)</th><th scope="col">Deductions (KES)</th><th scope="col">Net (KES)</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
               <tbody>
                 {payroll.runs.map((run: any) => (
                   <tr key={run.id} className="border-t">
@@ -57,6 +58,7 @@ export default async function MjengoWorkforce({ params }: { params: Promise<{ bu
                     <td>{Number(run.deductionsKES).toLocaleString("en-KE")}</td>
                     <td>{Number(run.netKES).toLocaleString("en-KE")}</td>
                     <td>{run.status}</td>
+                    <td><PayrollRunActions businessId={businessId} runId={run.id} status={run.status} /></td>
                   </tr>
                 ))}
               </tbody>
