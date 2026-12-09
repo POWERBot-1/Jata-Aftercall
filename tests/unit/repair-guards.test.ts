@@ -197,6 +197,15 @@ describe("runtime and schema guards", () => {
       // only — no existing table (including the four stamp-card tables) is altered, read or
       // rewritten, and no column is added to one.
       "20261129000000_loyalty_points_rewards",
+      // MJENGO independent subscriptions: two dedicated tenant tables, guarded Business FKs,
+      // deterministic copy-forward of only MJENGO_OS legacy rows; no legacy ERP row is changed.
+      "20261209090000_mjengo_dedicated_storage",
+      // MJENGO payroll: tenant-scoped draft runs and staff snapshots with database amount/period
+      // checks and unique idempotency/period keys. No provider payout or statutory calculation.
+      "20261209100000_mjengo_payroll_ledger",
+      // Payroll transitions: append-only event evidence and an explicit owner-attested external
+      // payment state; no bank/provider confirmation is fabricated.
+      "20261209110000_mjengo_payroll_transitions",
     ]);
     for (const migration of migrations) {
       const sql = readFileSync(path.join(root, "prisma/migrations", migration, "migration.sql"), "utf8");
