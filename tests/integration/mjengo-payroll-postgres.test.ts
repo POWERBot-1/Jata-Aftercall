@@ -1,0 +1,123 @@
+/**
+ * MJENGO payroll persistence and tenant boundaries against real PostgreSQL.
+ * Skipped unless PRISMA_TEST_DATABASE_URL points to an isolated, migrated test database.
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+const holder = vi.hoisted(() => ({ client: null as any }));
+vi.mock("@/lib/db", () => ({
+  get default() { return holder.client; },
+  get prisma() { return holder.client; },
+}));
+
+import { makeRealPrisma, realPrismaConfigured } from "../helpers/prisma-client";
+
+const enabled = realPrismaConfigured;
+const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+let client: any;
+let businessId = "";
+let otherBusinessId = "";
+let actorId = "";
+
+describe.skipIf(!enabled)("MJENGO payroll PostgreSQL boundaries", () => {
+  beforeAll(async () => {
+    client = makeRealPrisma();
+    holder.client = client;
+    const owner = await client.user.create({
+      data: { email: `mjengo-payroll-owner-${stamp}@example.test`, name: "MJENGO Payroll Owner", passwordHash: "not-a-real-login" },
+    });
+    const otherOwner = await client.user.create({
+      data: { email: `mjengo-payroll-other-${stamp}@example.test`, name: "Other Business Owner", passwordHash: "not-a-real-login" },
+    });
+    actorId = owner.id;
+    const business = await client.business.create({
+      data: { ownerId: owner.id, slug: `mjengo-payroll-${stamp}`, name: "MJENGO Payroll Test", category: "retail" },
+    });
+    const other = await client.business.create({
+      data: { ownerId: otherOwner.id, slug: `mjengo-payroll-other-${stamp}`, name: "Other Payroll Test", category: "retail" },
+    });
+    businessId = business.id;
+    otherBusinessId = other.id;
+  }, 60_000);
+
+  afterAll(async () => {
+    if (client) await client.$disconnect().catch(() => {});
+  }, 60_000);
+
+  it("persists payroll runs, line snapshots and events only under the owning tenant", async () => {
+    const run = await client.mjengoPayrollRun.create({
+      data: {
+        businessId,
+        periodStart: new Date("2026-11-01T00:00:00.000Z"),
+        periodEnd: new Date("2026-11-30T23:59:59.999Z"),
+        status: "DRAFT",
+        grossKES: 125_000,
+        deductionsKES: 15_000,
+        netKES: 110_000,
+        idempotencyKey: `payroll-${stamp}`,
+        createdById: actorId,
+        lines: {
+          create: [{
+            businessId,
+            staffId: `staff-${stamp}`,
+            staffNameSnapshot: "Staff Snapshot",
+            grossKES: 125_000,
+            deductionsKES: 15_000,
+            netKES: 110_000,
+          }],
+        },
+      },
+      include: { lines: true },
+    });
+    await client.mjengoPayrollEvent.create({
+      data: {
+        businessId, runId: run.id, eventType: "PAYROLL_DRAFT_CREATED",
+        fromStatus: "NONE", toStatus: "DRAFT", actorId,
+        reason: "PostgreSQL tenant isolation test.",
+      },
+    });
+    expect(run.lines).toHaveLength(1);
+    expect(run.lines[0].staffNameSnapshot).toBe("Staff Snapshot");
+    expect(await client.mjengoPayrollRun.count({ where: { businessId } })).toBe(1);
+    expect(await client.mjengoPayrollRun.count({ where: { businessId: otherBusinessId } })).toBe(0);
+    expect(await client.mjengoPayrollLine.count({ where: { businessId: otherBusinessId } })).toBe(0);
+  });
+
+  it("enforces payroll arithmetic and period checks in PostgreSQL", async () => {
+    await expect(client.mjengoPayrollRun.create({
+      data: {
+        businessId,
+        periodStart: new Date("2026-12-01T00:00:00.000Z"),
+        periodEnd: new Date("2026-12-31T23:59:59.999Z"),
+        status: "DRAFT",
+        grossKES: 100,
+        deductionsKES: 101,
+        netKES: -1,
+        idempotencyKey: `invalid-${stamp}`,
+        createdById: actorId,
+      },
+    })).rejects.toBeDefined();
+    await expect(client.mjengoPayrollRun.create({
+      data: {
+        businessId,
+        periodStart: new Date("2026-12-31T23:59:59.999Z"),
+        periodEnd: new Date("2026-12-01T00:00:00.000Z"),
+        status: "DRAFT",
+        grossKES: 100,
+        deductionsKES: 0,
+        netKES: 100,
+        idempotencyKey: `period-invalid-${stamp}`,
+        createdById: actorId,
+      },
+    })).rejects.toBeDefined();
+  });
+
+  it("keeps payroll events append-only and prevents deleting a run with audit evidence", async () => {
+    const run = await client.mjengoPayrollRun.findFirst({ where: { businessId } });
+    const event = await client.mjengoPayrollEvent.findFirst({ where: { businessId, runId: run.id } });
+    await expect(client.mjengoPayrollEvent.update({
+      where: { id: event.id }, data: { reason: "tampered" },
+    })).rejects.toBeDefined();
+    await expect(client.mjengoPayrollRun.delete({ where: { id: run.id } })).rejects.toBeDefined();
+  });
+});
