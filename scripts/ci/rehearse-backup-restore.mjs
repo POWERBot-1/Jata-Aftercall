@@ -235,6 +235,11 @@ async function main() {
   const record = (name, passed, detail) => {
     checks.push({ name, passed, detail });
     console.log(`${passed ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
+    if (!passed) {
+      // Same reasoning as block(): a bare non-zero exit is not a diagnosis, and the log blobs are not
+      // always retrievable. Surface the failing check and its detail through the check-run annotation.
+      console.log(`::error title=ADMIN-014 check failed: ${String(name).replace(/[:\n]/g, " ").slice(0, 120)}::${String(detail ?? "").replace(/[\n|]/g, " ").slice(0, 800)}`);
+    }
   };
   const block = (name, detail) => {
     checks.push({ name, passed: false, blocked: true, detail });
