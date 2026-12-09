@@ -108,7 +108,7 @@ async function main(): Promise<void> {
     const { familyFixture } = await import("@/app/dev/motion-preview/fixture");
     const { ExperienceSite } = await import("@/components/storefront/ExperienceSite");
     const router = { bfcacheId: "capture", push() {}, replace() {}, back() {}, forward() {}, refresh() {}, prefetch() {} };
-    const data = familyFixture(family, "motion");
+    const data = familyFixture(family as never, "motion");
     const html = renderToStaticMarkup(
       createElement(AppRouterContext.Provider, { value: router }, createElement(ExperienceSite, { data })),
     );
@@ -128,7 +128,17 @@ async function main(): Promise<void> {
     ],
   });
 
-  const manifest = {
+  const manifest: {
+    kind: string;
+    generatedAt: string;
+    commit: string | null;
+    historical: boolean;
+    viewports: typeof VIEWPORTS;
+    families: string[];
+    captures: Array<Record<string, unknown>>;
+    limitations: string[];
+    summary?: Record<string, number>;
+  } = {
     kind: "motion-family-baseline",
     generatedAt: new Date().toISOString(),
     commit,
@@ -187,16 +197,17 @@ async function main(): Promise<void> {
     await browser.close();
   }
 
-  manifest.summary = {
+  const summary: Record<string, number> = {
     families: manifest.families.length,
     viewports: VIEWPORTS.length,
     expectedCaptures: manifest.families.length * VIEWPORTS.length,
     captured: manifest.captures.filter((c) => c.file).length,
     failed: failures,
     /** A viewport where the document is wider than the window is a layout regression, not a preference. */
-    horizontalOverflowCaptures: manifest.captures.filter((c) => (c.horizontalOverflow ?? 0) > 0).length,
+    horizontalOverflowCaptures: manifest.captures.filter((c) => Number(c.horizontalOverflow ?? 0) > 0).length,
     capturesWithNoMotionController: manifest.captures.filter((c) => c.file && c.motionProbes === 0).length,
   };
+  manifest.summary = summary;
 
   writeFileSync(join(shotDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   writeFileSync(
@@ -204,21 +215,21 @@ async function main(): Promise<void> {
     [
       `motion baseline — commit ${commit}`,
       `generatedAt ${manifest.generatedAt} (newly generated; NOT a historical baseline)`,
-      `families ${manifest.summary.families}, viewports ${manifest.summary.viewports}`,
-      `captured ${manifest.summary.captured}/${manifest.summary.expectedCaptures}, failed ${manifest.summary.failed}`,
-      `captures with horizontal overflow: ${manifest.summary.horizontalOverflowCaptures}`,
-      `captures with no motion controller: ${manifest.summary.capturesWithNoMotionController}`,
+      `families ${manifest.summary.families}, viewports ${summary.viewports}`,
+      `captured ${summary.captured}/${summary.expectedCaptures}, failed ${summary.failed}`,
+      `captures with horizontal overflow: ${summary.horizontalOverflowCaptures}`,
+      `captures with no motion controller: ${summary.capturesWithNoMotionController}`,
       "",
     ].join("\n"),
   );
 
   console.log(
-    `captured ${manifest.summary.captured}/${manifest.summary.expectedCaptures} ` +
-      `(${manifest.summary.families} families x ${manifest.summary.viewports} viewports), failed ${manifest.summary.failed}`,
+    `captured ${summary.captured}/${summary.expectedCaptures} ` +
+      `(${manifest.summary.families} families x ${summary.viewports} viewports), failed ${summary.failed}`,
   );
 
   // A capture run is only a PASS when it actually captured the whole matrix.
-  if (failures || manifest.summary.captured !== manifest.summary.expectedCaptures) process.exit(1);
+  if (failures || summary.captured !== summary.expectedCaptures) process.exit(1);
 }
 
 main().catch((error: unknown) => {

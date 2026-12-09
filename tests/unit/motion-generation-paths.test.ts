@@ -95,7 +95,8 @@ describe("MOTION-002 — motion reaches every generated site through one shared 
   it("rendering a generated site does not mutate its document", () => {
     // A render that mutates the document would make one tenant's output depend on another's,
     // because the document is the per-tenant state object.
-    for (const family of ["editorial", "cinematic", "portfolio"]) {
+    const sample = ["editorial", "cinematic", "portfolio"] as const;
+    for (const family of sample) {
       const data = familyFixture(family, "motion");
       const before = JSON.stringify(data.document);
       render(data);
