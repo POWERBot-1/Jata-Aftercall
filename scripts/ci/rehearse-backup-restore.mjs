@@ -223,6 +223,20 @@ function inventory(url, database) {
   return { ok: true, lines };
 }
 
+/**
+ * Reduce a client's stderr to the lines that explain a failure.
+ *
+ * psql prints a NOTICE for every "DROP ... IF EXISTS" that finds nothing, and a restore of a clean
+ * dump emits dozens of them before the actual error. Slicing the first N characters therefore shows
+ * only benign notices, which is exactly what hid the real cause of a failed restore.
+ */
+function errorDetail(stderr) {
+  const lines = String(stderr).split("\n").map((line) => line.trim()).filter(Boolean);
+  const errors = lines.filter((line) => /^(ERROR|FATAL|psql:\S*:\d+: ERROR|pg_dump: error)/i.test(line));
+  const chosen = errors.length ? errors : lines.slice(-3);
+  return chosen.slice(0, 4).join(" / ").replace(/\s+/g, " ").slice(0, 600);
+}
+
 function now() {
   return process.hrtime.bigint();
 }
@@ -308,7 +322,7 @@ async function main() {
 
   const preflight = psql(args.adminUrl, { database: sourceDatabase, sql: "SELECT 1" });
   if (preflight.status !== 0) {
-    block("migrated rehearsal database is reachable", preflight.stderr.trim().slice(0, 300));
+    block("migrated rehearsal database is reachable", errorDetail(preflight.stderr));
     finish();
     return;
   }
@@ -321,7 +335,7 @@ async function main() {
 
   const sourceInventory = inventory(args.adminUrl, sourceDatabase);
   if (!sourceInventory.ok) {
-    block("source catalog inventory readable", sourceInventory.detail.slice(0, 300));
+    block("source catalog inventory readable", errorDetail(sourceInventory.detail));
     finish();
     return;
   }
@@ -360,7 +374,7 @@ async function main() {
     const plainOk = plain.status === 0 && existsSync(plainDump);
     const dumpBytes = plainOk ? fileSize(plainDump) : 0;
     record("pg_dump (plain SQL, schema + data) succeeds", plainOk,
-      plainOk ? `${dumpBytes} bytes in ${backupMs.toFixed(0)} ms` : plain.stderr.trim().slice(0, 300));
+      plainOk ? `${dumpBytes} bytes in ${backupMs.toFixed(0)} ms` : errorDetail(plain.stderr));
     notes.push(`backup duration: ${backupMs.toFixed(0)} ms`);
     notes.push(`backup size: ${dumpBytes} bytes`);
 
@@ -393,7 +407,7 @@ async function main() {
     const restored = run("psql", [withDatabase(args.adminUrl, restoreDatabase), "-X", "-q", "-v", "ON_ERROR_STOP=1", "-f", plainDump]);
     const restoreMs = milliseconds(started);
     record("restore of the plain dump into a fresh database succeeds", restored.status === 0,
-      `${restoreMs.toFixed(0)} ms` + (restored.status === 0 ? "" : ` — ${restored.stderr.trim().slice(0, 300)}`));
+      `${restoreMs.toFixed(0)} ms` + (restored.status === 0 ? "" : ` — ${errorDetail(restored.stderr)}`));
     notes.push(`restore duration: ${restoreMs.toFixed(0)} ms`);
 
     const restoredInventory = inventory(args.adminUrl, restoreDatabase);
