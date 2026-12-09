@@ -547,6 +547,8 @@ model Business {
   erpEntitlement          ErpEntitlement?
   mjengoSubscription      MjengoSubscription?
   mjengoEntitlement       MjengoEntitlement?
+  mjengoPayrollRuns       MjengoPayrollRun[]
+  mjengoPayrollLines      MjengoPayrollLine[]
   erpAccounts             ErpAccount[]
   erpPeriods              ErpPeriod[]
   erpJournals             ErpJournal[]
@@ -4923,3 +4925,49 @@ model MjengoEntitlement {
 
 
 /// Active ERP PRO subscription storage, separate from legacy shared ERP rows and MJENGO OS.
+
+
+/// Tenant-scoped payroll batch. Draft totals are calculated only from owner-supplied amounts;
+/// statutory deductions and external disbursement are never inferred or simulated.
+model MjengoPayrollRun {
+  id             String   @id @default(cuid())
+  businessId     String
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  periodStart    DateTime
+  periodEnd      DateTime
+  status         String   @default("DRAFT")
+  grossKES       Int
+  deductionsKES  Int
+  netKES         Int
+  idempotencyKey String
+  createdById    String
+  approvedById   String?
+  approvedAt     DateTime?
+  paidAt         DateTime?
+  payoutReference String?
+  lines          MjengoPayrollLine[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([businessId, idempotencyKey])
+  @@unique([businessId, periodStart, periodEnd])
+  @@index([businessId, status, periodStart])
+}
+
+model MjengoPayrollLine {
+  id                String   @id @default(cuid())
+  businessId        String
+  business          Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  runId             String
+  run               MjengoPayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  staffId           String
+  staffNameSnapshot String
+  grossKES          Int
+  deductionsKES     Int
+  netKES            Int
+  deductionNote     String?  @db.Text
+  createdAt         DateTime @default(now())
+
+  @@unique([runId, staffId])
+  @@index([businessId, staffId, createdAt])
+}
