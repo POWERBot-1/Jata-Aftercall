@@ -81,7 +81,7 @@ export default function PayrollDraftForm({ businessId, staff }: { businessId: st
           );
         })}
       </div>
-      <p className="text-sm font-medium">Indicative net total: KES {formatKES(totalNet)}</p>
+      <p className="text-sm font-medium">Indicative net total: {formatKES(totalNet)}</p>
       <p className="text-xs text-muted-foreground">Amounts are owner-entered and must come from verified payroll records. This tool does not calculate PAYE, NSSF, SHIF, housing levy or other statutory obligations.</p>
       <button type="submit" disabled={busy || !periodStart || !periodEnd} className="rounded-sm bg-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
         {busy ? "Saving…" : "Save payroll draft"}
