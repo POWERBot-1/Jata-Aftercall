@@ -426,11 +426,16 @@ async function main() {
     const restoredSet = new Set(restoredInventory.lines);
     const missing = [...sourceSet].filter((line) => !restoredSet.has(line));
     const extra = [...restoredSet].filter((line) => !sourceSet.has(line));
+    // A one-line inventory difference is unreadable when several checks share one annotation cap, so
+    // announce it separately before recording it.
+    if (missing.length || extra.length) {
+      console.log(`::error title=ADMIN-014 inventory diff::missing=${missing.length} ${missing.slice(0, 4).join(" || ")} | extra=${extra.length} ${extra.slice(0, 4).join(" || ")}`);
+    }
     record("restored catalog inventory is identical to the source",
       missing.length === 0 && extra.length === 0,
       `missing=${missing.length} extra=${extra.length}` +
-        (missing.length ? ` e.g. ${missing.slice(0, 3).join("; ")}` : "") +
-        (extra.length ? ` e.g. ${extra.slice(0, 3).join("; ")}` : ""));
+        (missing.length ? ` MISSING: ${missing.join(" || ")}` : "") +
+        (extra.length ? ` EXTRA: ${extra.join(" || ")}` : ""));
 
     // ---- 5. Row-level fidelity ------------------------------------------------------------------
     const sentinelTable = pickSentinelTable(args.adminUrl, sourceDatabase, sourceInventory.lines);
@@ -480,7 +485,12 @@ async function main() {
           afterDestructive !== null && beforeDestructive > 0 && afterDestructive === 0;
 
         if (lossDemonstrated) {
-          // Recover by restoring the pre-destructive dump, which is strategy step C.
+          // Recover by restoring the pre-destructive dump, which is strategy step C. The schema is
+          // still present after the DELETE, so a plain pg_restore collides with existing objects and
+          // restores nothing (`1 -> 0 -> 0`). Recovery therefore means a clean target: drop and
+          // recreate the database, then restore into it. That is what a real cut-over does.
+          psql(args.adminUrl, { database: "postgres", sql: `DROP DATABASE IF EXISTS "${scratchDatabase}" WITH (FORCE)` });
+          psql(args.adminUrl, { database: "postgres", sql: `CREATE DATABASE "${scratchDatabase}"` });
           const recover = run("pg_restore", ["--no-owner", "--no-privileges", "--exit-on-error",
             "-d", withDatabase(args.adminUrl, scratchDatabase), customDump]);
           const afterRecovery = countRows(args.adminUrl, scratchDatabase, sentinelTable);
