@@ -30,7 +30,7 @@ export async function GET(req: Request) {
       where: { businessId },
       orderBy: [{ periodStart: "desc" }, { createdAt: "desc" }],
       take: 25,
-      include: { lines: { orderBy: { staffNameSnapshot: "asc" } } },
+      include: { lines: { orderBy: { staffNameSnapshot: "asc" } }, events: { orderBy: { createdAt: "asc" } } },
     });
     return reply({ businessId, runs }, 200);
   } catch {
@@ -122,6 +122,13 @@ export async function POST(req: Request) {
           lines: { create: lines },
         },
         include: { lines: true },
+      });
+      await tx.mjengoPayrollEvent.create({
+        data: {
+          businessId, runId: run.id, eventType: "PAYROLL_DRAFT_CREATED",
+          fromStatus: "NONE", toStatus: "DRAFT", actorId: session.userId,
+          reason: "Owner-entered payroll draft created.",
+        },
       });
       return { run, replayed: false };
     });
