@@ -234,7 +234,7 @@ function errorDetail(stderr) {
   const lines = String(stderr).split("\n").map((line) => line.trim()).filter(Boolean);
   const errors = lines.filter((line) => /^(ERROR|FATAL|psql:\S*:\d+: ERROR|pg_dump: error)/i.test(line));
   const chosen = errors.length ? errors : lines.slice(-3);
-  return chosen.slice(0, 4).join(" / ").replace(/\s+/g, " ").slice(0, 600);
+  return chosen.slice(0, 4).join(" / ").replace(/\s+/g, " ").slice(0, 1200);
 }
 
 function now() {
@@ -255,7 +255,7 @@ async function main() {
     if (!passed) {
       // Same reasoning as block(): a bare non-zero exit is not a diagnosis, and the log blobs are not
       // always retrievable. Surface the failing check and its detail through the check-run annotation.
-      console.log(`::error title=ADMIN-014 check failed: ${String(name).replace(/[:\n]/g, " ").slice(0, 120)}::${String(detail ?? "").replace(/[\n|]/g, " ").slice(0, 800)}`);
+      console.log(`::error title=ADMIN-014 check failed: ${String(name).replace(/[:\n]/g, " ").slice(0, 120)}::${String(detail ?? "").replace(/[\n|]/g, " ").slice(0, 1400)}`);
     }
   };
   const block = (name, detail) => {
@@ -513,7 +513,7 @@ async function main() {
     // reviewer can download, but this execution environment cannot, so the outcome must also travel
     // through the check-run API. Without it a failure costs a full CI cycle to diagnose.
     const compact = checks
-      .map((check) => `${check.blocked ? "BLOCKED" : check.passed ? "PASS" : "FAIL"} ${check.name}${check.passed ? "" : `: ${String(check.detail ?? "").slice(0, 90)}`}`)
+      .map((check) => `${check.blocked ? "BLOCKED" : check.passed ? "PASS" : "FAIL"} ${check.name}${check.passed ? "" : `: ${String(check.detail ?? "").slice(0, 260)}`}`)
       .join(" | ");
     console.log(`::notice title=ADMIN-014 rehearsal ${summary.result}::${compact.slice(0, 6000)}`);
     console.log(`\n${summary.result}: ${checks.length - failed.length - blocked.length}/${checks.length} checks passed` +
