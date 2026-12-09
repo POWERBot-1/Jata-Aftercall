@@ -51,8 +51,8 @@ describe("MJENGO financial workflow boundaries", () => {
 
   it("does not report a failed payroll read as an empty payroll history", () => {
     expect(workforceLoader).toContain("payroll: { available: Array.isArray(payrollRuns)");
-    expect(workforceLoader).toContain("Existing payroll history is not assumed to be empty");
     expect(workforcePage).toContain("Payroll records are temporarily unavailable");
+    expect(workforcePage).toContain("Existing payroll history is not assumed to be empty");
     expect(workforcePage).toContain("!payroll.available ? null");
   });
 

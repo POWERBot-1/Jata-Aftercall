@@ -15,8 +15,6 @@ CREATE TABLE IF NOT EXISTS "MjengoPayrollEvent" (
   CONSTRAINT "MjengoPayrollEvent_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "MjengoPayrollEvent_businessId_fkey"
     FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-  CONSTRAINT "MjengoPayrollEvent_runId_fkey"
-    FOREIGN KEY ("runId") REFERENCES "MjengoPayrollRun"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "MjengoPayrollEvent_runId_businessId_fkey"
     FOREIGN KEY ("runId", "businessId") REFERENCES "MjengoPayrollRun"("id", "businessId") ON DELETE RESTRICT ON UPDATE CASCADE
 );

@@ -49,8 +49,6 @@ CREATE TABLE IF NOT EXISTS "MjengoPayrollLine" (
   CONSTRAINT "MjengoPayrollLine_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "MjengoPayrollLine_businessId_fkey"
     FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-  CONSTRAINT "MjengoPayrollLine_runId_fkey"
-    FOREIGN KEY ("runId") REFERENCES "MjengoPayrollRun"("id") ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT "MjengoPayrollLine_runId_businessId_fkey"
     FOREIGN KEY ("runId", "businessId") REFERENCES "MjengoPayrollRun"("id", "businessId") ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT "MjengoPayrollLine_amounts_check"
