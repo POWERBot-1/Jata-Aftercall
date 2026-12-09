@@ -135,6 +135,11 @@ export async function POST(req: Request) {
     return reply(result, result.replayed ? 200 : 201);
   } catch (error: any) {
     if (error?.code === "P2002") {
+      const replay = await (prisma as any).mjengoPayrollRun.findUnique({
+        where: { businessId_idempotencyKey: { businessId, idempotencyKey } },
+        include: { lines: true, events: { orderBy: { createdAt: "asc" } } },
+      }).catch(() => null);
+      if (replay) return reply({ run: replay, replayed: true }, 200);
       return reply({ error: "A payroll run already exists for this business and period. Review it before creating another." }, 409);
     }
     return reply({ error: "Payroll draft could not be saved. No payment or statutory remittance was initiated." }, 503);
