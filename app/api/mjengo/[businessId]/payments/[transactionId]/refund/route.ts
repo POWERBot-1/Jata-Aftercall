@@ -73,6 +73,7 @@ export async function POST(req: Request, context: RouteContext) {
       confirmed: true,
     },
   });
-  if (outcome.ok) return reply(outcome, 200);
-  return reply(outcome, outcome.code === "NOT_FOUND" ? 404 : 409);
+  if (outcome.ok === true) return reply(outcome, 200);
+  if (outcome.ok === false) return reply(outcome, outcome.code === "NOT_FOUND" ? 404 : 409);
+  return reply({ error: "Refund outcome is unavailable." }, 503);
 }
