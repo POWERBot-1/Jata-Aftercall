@@ -85,7 +85,7 @@ describe.skipIf(!enabled)("MJENGO payroll PostgreSQL boundaries", () => {
         createdById: actorId,
         lines: {
           create: [{
-            businessId,
+            // businessId is inherited from the composite parent relation (runId, businessId).
             staffId: `staff-${stamp}`,
             staffNameSnapshot: "Staff Snapshot",
             grossKES: 125_000,
