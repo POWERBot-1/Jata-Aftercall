@@ -4,7 +4,7 @@
 
 ## Approved rules
 
-1. **Sales performance:** an agent must average at least **five qualifying subscription-plan sales per configured working day**, assessed over the monthly assessment period.
+1. **Sales performance:** an agent must average at least **five qualifying subscription-plan sales per calendar day**, assessed over the monthly assessment period.
 2. **Commission ceiling:** commission on an individual qualifying plan is capped at **30% of that plan's eligible value**. Thirty percent is a ceiling, not a selected default payout rate.
 3. **Refund reversals:** a reversal is permitted only where valid unsatisfactory-service grounds are established and evidenced. A complaint or refund request alone is not a sufficient adjudication.
 4. **Reconciliation:** financial reconciliation is performed after each working day.
