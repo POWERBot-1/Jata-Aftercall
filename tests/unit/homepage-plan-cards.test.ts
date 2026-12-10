@@ -75,7 +75,11 @@ describe("homepage plan cards", () => {
     const grid = html.slice(html.indexOf('class="lp-plans"'), html.indexOf('class="lp-pricing__note"'));
     for (const name of expectedOrder) expect(grid, name).toContain(name);
     expect(html).not.toContain('id="business-pos-heading"');
-    expect(html.match(/class="lp-plan"/g)).toHaveLength(7);
+    expect(html.match(/class="lp-plan"/g)).toHaveLength(8);
+    const autopilotPosition = html.indexOf('data-plan="JATA_AUTOPILOT"');
+    const mjengoPosition = html.indexOf('data-product="MJENGO_OS"');
+    expect(autopilotPosition).toBeGreaterThanOrEqual(0);
+    expect(mjengoPosition).toBeGreaterThan(autopilotPosition);
     expect(html).not.toContain(">Interactive Business<");
   };
 
@@ -148,7 +152,7 @@ describe("homepage plan cards", () => {
     expect(html).toContain("JATA Autopilot — KES 2,499/month");
     expect(html).toContain("Open JATA Autopilot");
     expect(html).toContain('href="/dashboard/autopilot"');
-    expect(html.match(/class="lp-plan"/g)).toHaveLength(7);
+    expect(html.match(/class="lp-plan"/g)).toHaveLength(8);
   });
 
   it("advertises all seven offers in one list in the 2026-10-29 owner order, with JATA Autopilot last", () => {

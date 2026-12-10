@@ -104,7 +104,7 @@ describe("homepage: the seven offers in the exact mobile-first order", () => {
 
     expect(cards.map((card) => card.key)).toEqual(REQUIRED_ORDER);
     expect(html.match(/class="lp-plans"/g)).toHaveLength(1);
-    expect(html).toContain('data-plan-count="7"');
+    expect(html).toContain('data-plan-count="8"');
     // Names appear in the required order (first occurrence in the grid).
     const positions = REQUIRED_NAMES.map((name) => html.indexOf(name));
     expect(positions.every((index) => index >= 0)).toBe(true);
@@ -374,7 +374,8 @@ describe("the responsive grid rules cover 320–1366 without overflow regression
     // 768: two columns. 1366: six tracks with every card spanning two (three across).
     expect(styles).toContain("repeat(2, minmax(0, 1fr))");
     expect(styles).toContain("repeat(6, minmax(0, 1fr))");
-    expect(styles).toContain('.lp-pricing .lp-plans[data-plan-count="7"] .lp-plan:nth-child(7)');
+    expect(styles).toContain('.lp-pricing .lp-plans[data-plan-count="8"] .lp-plan:nth-child(7)');
+    expect(styles).toContain('.lp-pricing .lp-plans[data-plan-count="8"] .lp-plan:nth-child(8)');
     // Cards and buttons never overflow their box: the CTA is a full-width flex row with a
     // touch-sized minimum height, and long names wrap instead of clipping.
     expect(styles).toContain("overflow-wrap: anywhere");
