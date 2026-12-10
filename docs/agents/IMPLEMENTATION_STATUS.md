@@ -335,7 +335,7 @@ The authenticated own-agent revision inspection now compares the selected immuta
 
 ## Owner commercial policy implementation increment — 2026-12-09
 
-- Added a pure monthly sales-performance evaluator. It counts distinct provider-success matched KES subscription payments within an explicit assessment window and divides by the number of Nairobi calendar days in the monthly period; it requires an average of at least five. Invalid, duplicate, non-subscription, unpaid, refunded, mismatched or out-of-period evidence is excluded.
+- Added a pure monthly sales-performance evaluator. It counts distinct provider-success matched KES NEW_SALE subscription payments for an explicitly supplied eligible-plan allowlist within an assessment window and divides by the number of Nairobi calendar days in the monthly period; local Paystack transaction IDs must match provider evidence, and the average must be at least five. Invalid, duplicate, non-subscription, unpaid, refunded, mismatched or out-of-period evidence is excluded.
 - Added a hard 30% commission ceiling to the pure commission evaluator. It rejects percentage rules above 3,000 basis points and rejects fixed or percentage calculations above the floor-rounded 30% of eligible value.
 - Added nullable `Payment.verifiedAt`, populated only from Paystack's verified `paid_at` timestamp during settlement. Existing records remain NULL; no timestamp is inferred from `updatedAt`.
 - Corrected the public agent programme page to distinguish application/registration capabilities from unavailable merchant-sale attribution, verified commissions and payouts.
