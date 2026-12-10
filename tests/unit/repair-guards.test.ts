@@ -211,6 +211,7 @@ describe("runtime and schema guards", () => {
       "20261209110000_mjengo_payroll_transitions",
       // Agent merchant attribution: additive consent evidence only; no payment or commission entitlement.
       "20261210000000_agent_merchant_sale_attribution",
+      "20261211000000_agent_verified_subscription_sales",
     ]);
     for (const migration of migrations) {
       const sql = readFileSync(path.join(root, "prisma/migrations", migration, "migration.sql"), "utf8");
