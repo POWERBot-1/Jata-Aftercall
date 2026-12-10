@@ -59,6 +59,7 @@ model AgentApplication {
   phoneVerifiedAt       DateTime?
   referralReports AgentReferralReportSnapshot[]
   commissionEntries AgentCommissionLedgerEntry[]
+  verifiedSubscriptionSales AgentVerifiedSubscriptionSale[]
   adminNotificationEvent AgentAdminNotificationEvent?
   phoneChallenge        AgentPhoneChallenge?
   referralLinks         AgentReferralLink[]
@@ -295,6 +296,8 @@ model AgentReferralLink {
   createdAt DateTime @default(now())
   attributions AgentReferralAttribution[]
   merchantAttributions AgentMerchantSaleAttribution[]
+  verifiedSubscriptionSales AgentVerifiedSubscriptionSale[]
+  verifiedSubscriptionSales AgentVerifiedSubscriptionSale[]
 
   @@index([referrerApplicationId])
   @@unique([id, referrerApplicationId])
@@ -333,6 +336,30 @@ model AgentMerchantSaleAttribution {
 
   @@index([agentApplicationId, validFrom])
   @@index([linkId])
+}
+
+
+/// Immutable evidence of a provider-verified subscription payment within a consented merchant attribution.
+/// This record is not commission eligibility, an accrual, or a payable balance.
+model AgentVerifiedSubscriptionSale {
+  id                    String   @id
+  paymentId             String   @unique
+  payment               Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  businessId            String
+  attribution           AgentMerchantSaleAttribution @relation(fields: [businessId], references: [businessId], onDelete: Restrict, map: "AgentVerifiedSubscriptionSale_attribution_fkey")
+  agentApplicationId    String
+  agentApplication      AgentApplication @relation(fields: [agentApplicationId], references: [id], onDelete: Restrict)
+  linkId                String
+  link                  AgentReferralLink @relation(fields: [linkId], references: [id], onDelete: Restrict)
+  providerTransactionId String   @unique
+  providerVerifiedAt    DateTime
+  currency              String
+  amountMinor           BigInt
+  planId                String?
+  createdAt             DateTime @default(now())
+
+  @@index([agentApplicationId, providerVerifiedAt])
+  @@index([businessId, providerVerifiedAt])
 }
 
 model AgentPhoneChallenge {
@@ -851,6 +878,7 @@ model Payment {
   customerEmail String?    // Guest checkout payer — never a secret (§47)
   posPublicationResolution PosPublicationResolution?
   agentCommissionEntries AgentCommissionLedgerEntry[]
+  agentVerifiedSubscriptionSale AgentVerifiedSubscriptionSale?
 
   @@index([userId])
   @@index([businessId])
