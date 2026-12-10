@@ -7,9 +7,9 @@
  * 2. When the plan read failed the page fell back to Monthly and Annual only, silently dropping
  *    two advertised products. The fallback now lists every advertised plan.
  *
- * 2026-10-29 owner order: seven cards in one grid — Monthly, Annual, AI Business Front Desk,
- * Website Studio, Business POS, JATA BOS PRO (ERP_PRO, marketing surface only), JATA Autopilot
- * (last). The POS, BOS PRO and Autopilot are still never payable plan choices (§67).
+ * 2026-10-29 owner order: seven helper-managed offers in one grid — Monthly, Annual, AI Business
+ * Front Desk, Website Studio, Business POS, JATA BOS PRO and JATA Autopilot. The homepage adds
+ * MJENGO OS as card eight; all four separate products remain non-payable presentation cards (§67).
  */
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -63,19 +63,17 @@ describe("planDisplayName", () => {
 });
 
 describe("homepage plan cards", () => {
-  // Owner-mandated 2026-10-29 mobile-first sequence: Monthly, Annual, AI Front Desk, Website
-  // Studio, Business POS, JATA BOS PRO, JATA Autopilot. On phones the grid is one column, so
-  // this DOM order is exactly the mobile reading order.
-  const expectedOrder = ["Monthly — KES 149/month", "Annual — KES 999/year", "AI Business Front Desk — KES 499/month", "Website Studio — KES 999/month", "JATA AFTERCALL — Business POS", "JATA BOS PRO", "JATA Autopilot — KES 2,499/month"];
+  // The seven established offers retain their mobile-first order; MJENGO OS is appended eighth.
+  const expectedOrder = ["Monthly — KES 149/month", "Annual — KES 999/year", "AI Business Front Desk — KES 499/month", "Website Studio — KES 999/month", "JATA AFTERCALL — Business POS", "JATA BOS PRO", "JATA Autopilot — KES 2,499/month", "MJENGO OS"];
   const assertOrder = (html: string) => {
     const positions = expectedOrder.map((name) => html.indexOf(name));
     expect(positions.every((index) => index >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
-    // All seven cards live in the one grid, and the POS has no separate heading of its own.
+    // All eight cards live in the one grid; MJENGO OS has no separate section.
     const grid = html.slice(html.indexOf('class="lp-plans"'), html.indexOf('class="lp-pricing__note"'));
     for (const name of expectedOrder) expect(grid, name).toContain(name);
     expect(html).not.toContain('id="business-pos-heading"');
-    expect(html.match(/class="lp-plan"/g)).toHaveLength(7);
+    expect(html.match(/class="lp-plan"/g)).toHaveLength(8);
     expect(html).not.toContain(">Interactive Business<");
   };
 
@@ -130,7 +128,7 @@ describe("homepage plan cards", () => {
     expect(html).toContain("JATA AFTERCALL — Business POS");
   });
 
-  it("falls back to all seven advertised offers when plans cannot be read", async () => {
+  it("falls back to all eight homepage product cards when plans cannot be read", async () => {
     state.fail = true;
     const html = await render();
     state.fail = false;
@@ -148,10 +146,10 @@ describe("homepage plan cards", () => {
     expect(html).toContain("JATA Autopilot — KES 2,499/month");
     expect(html).toContain("Open JATA Autopilot");
     expect(html).toContain('href="/dashboard/autopilot"');
-    expect(html.match(/class="lp-plan"/g)).toHaveLength(7);
+    expect(html.match(/class="lp-plan"/g)).toHaveLength(8);
   });
 
-  it("advertises all seven offers in one list in the 2026-10-29 owner order, with JATA Autopilot last", () => {
+  it("keeps the seven helper-managed offers in the 2026-10-29 owner order", () => {
     expect([...HOMEPAGE_PLAN_ORDER]).toEqual([
       "MONTHLY",
       "ANNUAL",
