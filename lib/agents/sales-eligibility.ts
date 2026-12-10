@@ -34,28 +34,25 @@ export type AgentSalesEligibility = {
 };
 
 /**
- * Computes the monthly sales-performance threshold from authoritative, server-loaded evidence.
- * Callers MUST load sale rows from the payment ledger and independently verified provider data,
- * and must bind them to the agent's approved sale-attribution record. This pure function is not
- * an attribution resolver, provider verifier, database writer or payout authorization.
+ * Computes monthly sales performance from authoritative, server-loaded evidence.
+ * Callers MUST bind rows to the agent's approved merchant-sale attribution record and load
+ * provider data from an independently verified source. This is not an attribution resolver,
+ * provider verifier, database writer or payout authorization.
  *
- * The denominator is the number of Nairobi calendar days in the supplied monthly period.
- * Working-day cadence is a separate reconciliation requirement, not the sales denominator.
+ * The denominator is Nairobi calendar days in the supplied monthly period. Daily reconciliation
+ * after each working day is a separate operational requirement.
  */
 export function evaluateAgentSalesEligibility(input: {
   agentApplicationId: string;
   periodStart: Date;
   periodEndExclusive: Date;
-  workingDays: number;
   sales: readonly AgentQualifyingSaleEvidence[];
 }): AgentSalesEligibility {
-  const { agentApplicationId, periodStart, periodEndExclusive, workingDays, sales } = input;
-  if (!agentApplicationId.trim() ||
+  const { agentApplicationId, periodStart, periodEndExclusive, sales } = input;
+  if (typeof agentApplicationId !== "string" || !agentApplicationId.trim() ||
       !(periodStart instanceof Date) || !Number.isFinite(periodStart.getTime()) ||
       !(periodEndExclusive instanceof Date) || !Number.isFinite(periodEndExclusive.getTime()) ||
-      periodEndExclusive <= periodStart ||
-      !Number.isSafeInteger(workingDays) || workingDays <= 0 ||
-      !Array.isArray(sales)) {
+      periodEndExclusive <= periodStart || !Array.isArray(sales)) {
     throw new Error("AGENT_SALES_ASSESSMENT_INVALID");
   }
 
@@ -66,28 +63,34 @@ export function evaluateAgentSalesEligibility(input: {
     return Date.UTC(year, month - 1, date) / 86_400_000;
   };
   const calendarDays = dayOrdinal(endDay) - dayOrdinal(startDay);
-  if (!Number.isSafeInteger(calendarDays) || calendarDays <= 0) throw new Error("AGENT_SALES_ASSESSMENT_INVALID");
+  if (!Number.isSafeInteger(calendarDays) || calendarDays <= 0) {
+    throw new Error("AGENT_SALES_ASSESSMENT_INVALID");
+  }
 
-  const seen = new Set<string>();
-  const providerTransactions = new Set<string>();
-  const providerReferences = new Set<string>();
+  const seenPaymentIds = new Set<string>();
+  const seenProviderIds = new Set<string>();
+  const seenReferences = new Set<string>();
   let qualifyingSales = 0;
   let excludedEvidenceCount = 0;
+
   for (const sale of sales) {
     if (!sale || typeof sale.paymentId !== "string" || !sale.paymentId.trim() ||
-        sale.agentApplicationId !== agentApplicationId || seen.has(sale.paymentId)) {
+        sale.agentApplicationId !== agentApplicationId || seenPaymentIds.has(sale.paymentId)) {
       excludedEvidenceCount += 1;
       continue;
     }
-    seen.add(sale.paymentId);
+    seenPaymentIds.add(sale.paymentId);
+
     const provider = sale.provider;
     const providerId = provider && typeof provider.transactionId === "string" ? provider.transactionId.trim() : "";
-    if (provider && ((providerId && providerTransactions.has(providerId)) || (sale.reference && providerReferences.has(sale.reference)))) {
+    if (provider && ((providerId && seenProviderIds.has(providerId)) ||
+        (sale.reference && seenReferences.has(sale.reference)))) {
       excludedEvidenceCount += 1;
       continue;
     }
-    if (providerId) providerTransactions.add(providerId);
-    if (sale.reference) providerReferences.add(sale.reference);
+    if (providerId) seenProviderIds.add(providerId);
+    if (sale.reference) seenReferences.add(sale.reference);
+
     const valid = sale.status === "PAID" &&
       sale.purpose === "SUBSCRIPTION" &&
       sale.currency === "KES" &&
@@ -102,17 +105,18 @@ export function evaluateAgentSalesEligibility(input: {
       provider.currency === sale.currency &&
       Number.isSafeInteger(provider.amountMinor) &&
       provider.amountMinor === sale.amountMinor;
+
     if (valid) qualifyingSales += 1;
     else excludedEvidenceCount += 1;
   }
 
-  const averageSalesPerWorkingDay = qualifyingSales / workingDays;
+  const averageSalesPerDay = qualifyingSales / calendarDays;
   return {
-    eligible: averageSalesPerWorkingDay >= AGENT_MINIMUM_AVERAGE_SALES_PER_WORKING_DAY,
+    eligible: averageSalesPerDay >= AGENT_MINIMUM_AVERAGE_SALES_PER_DAY,
     qualifyingSales,
-    workingDays,
-    averageSalesPerWorkingDay,
-    requiredAverage: AGENT_MINIMUM_AVERAGE_SALES_PER_WORKING_DAY,
+    calendarDays,
+    averageSalesPerDay,
+    requiredAverage: AGENT_MINIMUM_AVERAGE_SALES_PER_DAY,
     periodStart,
     periodEndExclusive,
     excludedEvidenceCount,
