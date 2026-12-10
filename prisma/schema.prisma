@@ -294,6 +294,7 @@ model AgentReferralLink {
   revokedAt DateTime?
   createdAt DateTime @default(now())
   attributions AgentReferralAttribution[]
+  merchantAttributions AgentMerchantSaleAttribution[]
 
   @@index([referrerApplicationId])
   @@unique([id, referrerApplicationId])
@@ -315,6 +316,25 @@ model AgentReferralAttribution {
 }
 
 // A challenge is not an agent entitlement and never stores the OTP itself.
+// Consented attribution of a merchant business to an active agent. This is not a sale,
+// payment verification, eligibility decision or commission entitlement.
+model AgentMerchantSaleAttribution {
+  id String @id @default(cuid())
+  agentApplicationId String
+  businessId String @unique
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  linkId String
+  link AgentReferralLink @relation(fields: [linkId, agentApplicationId], references: [id, referrerApplicationId], onDelete: Restrict)
+  consentedAt DateTime
+  validFrom DateTime @default(now())
+  validUntil DateTime?
+  source String @default("MERCHANT_SIGNUP")
+  createdAt DateTime @default(now())
+
+  @@index([agentApplicationId, validFrom])
+  @@index([linkId])
+}
+
 model AgentPhoneChallenge {
   id            String   @id @default(cuid())
   applicationId String   @unique
@@ -482,6 +502,7 @@ model Business {
   events        AnalyticsEvent[]
   subscription  Subscription?
   payments      Payment[]
+  agentMerchantAttribution AgentMerchantSaleAttribution?
   members       BusinessMember[]
   // ── JATA Interactive Business (category-aware experience platform) ──
   experience          BusinessExperience?
