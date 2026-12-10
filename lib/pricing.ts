@@ -166,21 +166,21 @@ export const ERP_PRO_FALLBACK_CARD: HomepagePlanCard = {
 };
 
 /*
- * MJENGO OS is deliberately absent from the homepage grid. It is a PRIVATE operating-system
- * product whose marketing surface (if any) is a separate decision; appending it here would change
- * the owner-mandated seven-card sequence, the /pricing catalogue and the subscription catalogue,
- * all of which are locked by existing tests and by the owner's 2026-10-29 order. Its price lives in
- * `FALLBACK_PLANS` and is guarded by `assertMjengoOsPricing` at purchase time.
+ * MJENGO OS remains deliberately absent from this helper and every public/payable plan list.
+ * It is PRIVATE and has its own workspace purchase flow. The homepage appends one display-only
+ * eighth card after the seven helper-managed offers; this does not add MJENGO to /pricing's
+ * payable catalogue, subscription selection or checkout. Its price remains server-authoritative
+ * and is guarded by `assertMjengoOsPricing` at purchase time.
  */
 
 /**
- * The seven offers the homepage advertises, in marketing order.
+ * The seven helper-managed homepage offers, in marketing order.
  *
  * The public page plans (including every Front Desk tier) come from `publiclyListedPlans()`
- * as before; the three owner-only products
- * (Business POS fifth, JATA BOS PRO sixth, JATA Autopilot standard seventh) are appended as
- * presentation cards so a customer can discover the complete catalogue in one grid. This is
- * presentation only:
+ * as before; the three owner-only products (Business POS fifth, JATA BOS PRO sixth, JATA
+ * Autopilot standard seventh) are appended as presentation cards. MJENGO OS is intentionally
+ * appended by the homepage component itself as the eighth presentation-only card so it remains
+ * outside this helper and every payable catalogue. This is presentation only:
  *
  *   • POS, BOS PRO (`ERP_PRO`) and Autopilot stay in `PRIVATE_PLAN_KEYS`, so they are still
  *     absent from onboarding, the AFTERCALL subscription payable list and every checkout
