@@ -9,7 +9,7 @@ import { getSession } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { formatNumber } from "@/lib/format";
 import { FALLBACK_PLANS, HOMEPAGE_AUTOPILOT_PLAN_KEY, HOMEPAGE_ERP_PRO_PLAN_KEY, homepagePlanCards, planDisplayName, type HomepagePlanCard } from "@/lib/pricing";
-import { AI_FRONT_DESK_VOICE_KEY, FRONT_DESK_TIER_KEYS } from "@/lib/frontDeskTiers";
+import { AI_FRONT_DESK_VOICE_KEY, AI_FRONT_DESK_STANDARD_KEY, AI_FRONT_DESK_PRO_KEY, FRONT_DESK_TIER_KEYS } from "@/lib/frontDeskTiers";
 import { getVoiceReadiness } from "@/lib/telnyx/voice-readiness";
 import { displayTierPricing, frontDeskFamilyCard } from "@/lib/productCatalogue";
 import { POS_PLAN_KEY } from "@/lib/pos/entitlement";
@@ -57,7 +57,13 @@ export default async function HomePage() {
   // shows the tier, gated, so the complete approved package family is discoverable here
   // without visiting /products first (customer-interface completion directive).
   const plans = homepagePlanCards(storedPlans.length > 0 ? storedPlans : FALLBACK_PLANS)
-    .filter((plan) => plan.key !== "AI_FRONT_DESK_VOICE");
+    // Keep the eight primary product cards in the requested order. Standard/Pro/Voice remain
+    // discoverable in the dedicated four-tier family block below, not interleaved as extra icons.
+    .filter((plan) =>
+      plan.key !== AI_FRONT_DESK_VOICE_KEY &&
+      plan.key !== AI_FRONT_DESK_STANDARD_KEY &&
+      plan.key !== AI_FRONT_DESK_PRO_KEY
+    );
   const mjengoPlan = storedPlans.find((plan) => plan.key === "MJENGO_OS") ?? null;
   const mjengoPlanValid = Boolean(mjengoPlan && mjengoPlan.priceKES === MJENGO_PLAN_PRICE_KES && mjengoPlan.durationDays === MJENGO_PLAN_DURATION_DAYS);
 
