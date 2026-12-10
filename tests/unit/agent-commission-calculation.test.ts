@@ -29,10 +29,10 @@ describe("commission policy evaluation (hypothetical fixtures only)", () => {
     }
   });
   it("uses exact integer arithmetic and the explicitly specified rounding mode", () => {
-    const small = { ...payment, amountMinor: 1 };
-    const rule = { kind: "PERCENTAGE" as const, basisPoints: 5000, rounding: "HALF_UP" as const };
-    expect(evaluate({ policy: { ...policy, rule }, payment: small, eligibleMinor: 1 })).toMatchObject({ commissionMinor: 1 });
-    expect(evaluate({ policy: { ...policy, rule: { ...rule, rounding: "DOWN" } }, payment: small, eligibleMinor: 1 })).toMatchObject({ reason: "ZERO_COMMISSION" });
+    const small = { ...payment, amountMinor: 10 };
+    const rule = { kind: "PERCENTAGE" as const, basisPoints: 2500, rounding: "HALF_UP" as const };
+    expect(evaluate({ policy: { ...policy, rule }, payment: small, eligibleMinor: 10 })).toMatchObject({ commissionMinor: 3 });
+    expect(evaluate({ policy: { ...policy, rule: { ...rule, rounding: "DOWN" } }, payment: small, eligibleMinor: 10 })).toMatchObject({ commissionMinor: 2 });
     expect(evaluate({ policy: { ...policy, rule: { kind: "FIXED", minorUnits: 123 } } })).toMatchObject({ commissionMinor: 123 });
   });
   it("enforces the 30% hard ceiling for percentage and fixed rules", () => {
@@ -40,7 +40,7 @@ describe("commission policy evaluation (hypothetical fixtures only)", () => {
     expect(evaluate({ policy: { ...policy, rule: { kind: "PERCENTAGE", basisPoints: 3001, rounding: "DOWN" } } })).toMatchObject({ eligible: false, reason: "COMMISSION_CAP_EXCEEDED" });
     expect(evaluate({ policy: { ...policy, rule: { kind: "FIXED", minorUnits: 3001 } } })).toMatchObject({ eligible: false, reason: "COMMISSION_CAP_EXCEEDED" });
     expect(evaluate({ policy: { ...policy, rule: { kind: "FIXED", minorUnits: 3000 } } })).toMatchObject({ eligible: true, commissionMinor: 3000 });
-    expect(evaluate({ policy: { ...policy, rule: { kind: "PERCENTAGE", basisPoints: 3000, rounding: "HALF_UP" } }, eligibleMinor: 1 })).toMatchObject({ eligible: false, reason: "ZERO_COMMISSION" });
+    expect(evaluate({ policy: { ...policy, rule: { kind: "PERCENTAGE", basisPoints: 3000, rounding: "HALF_UP" } }, payment: { ...payment, amountMinor: 1 }, eligibleMinor: 1 })).toMatchObject({ eligible: false, reason: "ZERO_COMMISSION" });
   });
   it("rejects incorrect bases, non-integer values and unsafe overflow", () => {
     expect(evaluate({ eligibleMinor: 10001 })).toMatchObject({ reason: "BASIS_INVALID" });
