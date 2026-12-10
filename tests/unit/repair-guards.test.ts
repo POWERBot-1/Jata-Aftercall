@@ -200,8 +200,6 @@ describe("runtime and schema guards", () => {
       // Agent sales evidence: one nullable provider-confirmed Payment timestamp plus a read index.
       // Existing rows remain NULL; this migration does not infer paid time from updatedAt.
       "20261209000000_agent_payment_verified_at",
-      // Agent merchant attribution: additive consent evidence only; no payment or commission entitlement.
-      "20261210000000_agent_merchant_sale_attribution",
       // MJENGO independent subscriptions: two dedicated tenant tables, guarded Business FKs,
       // deterministic copy-forward of only MJENGO_OS legacy rows; no legacy ERP row is changed.
       "20261209090000_mjengo_dedicated_storage",
@@ -211,6 +209,8 @@ describe("runtime and schema guards", () => {
       // Payroll transitions: append-only event evidence and an explicit owner-attested external
       // payment state; no bank/provider confirmation is fabricated.
       "20261209110000_mjengo_payroll_transitions",
+      // Agent merchant attribution: additive consent evidence only; no payment or commission entitlement.
+      "20261210000000_agent_merchant_sale_attribution",
     ]);
     for (const migration of migrations) {
       const sql = readFileSync(path.join(root, "prisma/migrations", migration, "migration.sql"), "utf8");
