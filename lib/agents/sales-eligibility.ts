@@ -7,6 +7,7 @@ export type AgentQualifyingSaleEvidence = {
   paymentId: string;
   agentApplicationId: string;
   reference: string;
+  paystackId: string | null;
   status: string;
   purpose: string;
   currency: string;
@@ -104,6 +105,7 @@ export function evaluateAgentSalesEligibility(input: {
       sale.verifiedAt >= periodStart && sale.verifiedAt < periodEndExclusive &&
       provider != null &&
       isProviderTransactionId(provider.transactionId) &&
+      sale.paystackId === provider.transactionId &&
       provider.status === "success" &&
       provider.reference === sale.reference &&
       provider.currency === sale.currency &&
