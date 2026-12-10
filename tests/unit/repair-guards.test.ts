@@ -226,6 +226,7 @@ describe("runtime and schema guards", () => {
     // The fractional-quantity migration's only ALTERs are lossless type promotions: every
     // integer value is exactly representable as a double, so no row is rewritten — authorised
     // here by their exact text, exactly like the Service backfill above.
+    const authorizedPaymentVerificationTimestamp = 'ALTER TABLE "Payment" ADD COLUMN "verifiedAt" TIMESTAMP(3);';
     const authorizedQuantityPromotions = [
       'ALTER TABLE "PosSaleItem"\n    ALTER COLUMN "quantity" SET DATA TYPE DOUBLE PRECISION;',
       'ALTER TABLE "PosInventoryItem"\n    ALTER COLUMN "quantity" SET DATA TYPE DOUBLE PRECISION;',
@@ -288,6 +289,7 @@ describe("runtime and schema guards", () => {
       "20261127000000_voice_call_foundation",
       "20261128000000_business_hub_conversion",
       "20261129000000_loyalty_points_rewards",
+      "20261209000000_agent_payment_verified_at",
     ]) {
       let sql = readFileSync(path.join(root, "prisma/migrations", migration, "migration.sql"), "utf8");
       if (migration === "20260930000000_commerce_baseline") {
@@ -295,6 +297,11 @@ describe("runtime and schema guards", () => {
           expect(sql).toContain(line);
           sql = sql.replace(line, "");
         }
+      } else if (migration === "20261209000000_agent_payment_verified_at") {
+        expect(sql).toContain(authorizedPaymentVerificationTimestamp);
+        sql = sql.replace(authorizedPaymentVerificationTimestamp, "");
+        expect(sql).toContain('CREATE INDEX "Payment_verifiedAt_status_purpose_idx"');
+        sql = sql.replace('CREATE INDEX "Payment_verifiedAt_status_purpose_idx" ON "Payment"("verifiedAt", "status", "purpose");', "");
       } else if (migration === "20261005030000_pos_fractional_quantities") {
         for (const statement of authorizedQuantityPromotions) {
           expect(sql, statement).toContain(statement);
