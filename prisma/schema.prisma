@@ -1688,6 +1688,7 @@ model PosStaff {
   id                String    @id @default(cuid())
   businessId        String
   business          Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  mjengoPayrollLines MjengoPayrollLine[]
   userId            String?
   name              String
   phone             String?
@@ -1699,6 +1700,7 @@ model PosStaff {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
+  @@unique([id, businessId])
   @@index([businessId, roleKey])
   @@index([businessId, userId])
 }
@@ -4965,6 +4967,7 @@ model MjengoPayrollLine {
   runId             String
   run               MjengoPayrollRun @relation(fields: [runId, businessId], references: [id, businessId], onDelete: Cascade)
   staffId           String
+  staff             PosStaff @relation(fields: [staffId, businessId], references: [id, businessId], onDelete: Restrict)
   staffNameSnapshot String
   grossKES          Int
   deductionsKES     Int

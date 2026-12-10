@@ -18,6 +18,8 @@ let client: any;
 let businessId = "";
 let otherBusinessId = "";
 let actorId = "";
+let staffId = "";
+let otherStaffId = "";
 
 describe.skipIf(!enabled)("MJENGO payroll PostgreSQL boundaries", () => {
   beforeAll(async () => {
@@ -38,6 +40,10 @@ describe.skipIf(!enabled)("MJENGO payroll PostgreSQL boundaries", () => {
     });
     businessId = business.id;
     otherBusinessId = other.id;
+    const staff = await client.posStaff.create({ data: { businessId, name: "MJENGO Test Staff", roleKey: "CASHIER", isActive: true } });
+    const otherStaff = await client.posStaff.create({ data: { businessId: otherBusinessId, name: "Other Tenant Staff", roleKey: "CASHIER", isActive: true } });
+    staffId = staff.id;
+    otherStaffId = otherStaff.id;
   }, 60_000);
 
   afterAll(async () => {
@@ -86,7 +92,7 @@ describe.skipIf(!enabled)("MJENGO payroll PostgreSQL boundaries", () => {
         lines: {
           create: [{
             // businessId is inherited from the composite parent relation (runId, businessId).
-            staffId: `staff-${stamp}`,
+            staffId,
             staffNameSnapshot: "Staff Snapshot",
             grossKES: 125_000,
             deductionsKES: 15_000,
@@ -113,6 +119,13 @@ describe.skipIf(!enabled)("MJENGO payroll PostgreSQL boundaries", () => {
       data: {
         businessId: otherBusinessId, runId: run.id, staffId: `cross-tenant-${stamp}`,
         staffNameSnapshot: "Cross-tenant attempt", grossKES: 100, deductionsKES: 0, netKES: 100,
+      },
+    })).rejects.toBeDefined();
+    // A valid run cannot be given a staff member owned by another business.
+    await expect(client.mjengoPayrollLine.create({
+      data: {
+        businessId, runId: run.id, staffId: otherStaffId,
+        staffNameSnapshot: "Foreign staff attempt", grossKES: 100, deductionsKES: 0, netKES: 100,
       },
     })).rejects.toBeDefined();
     // Audit events are fenced by the same composite tenant key.

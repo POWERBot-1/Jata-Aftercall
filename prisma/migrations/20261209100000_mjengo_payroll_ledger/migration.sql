@@ -35,6 +35,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS "MjengoPayrollRun_businessId_periodStart_perio
 CREATE INDEX IF NOT EXISTS "MjengoPayrollRun_businessId_status_periodStart_idx"
   ON "MjengoPayrollRun"("businessId", "status", "periodStart");
 
+CREATE UNIQUE INDEX IF NOT EXISTS "PosStaff_id_businessId_key"
+  ON "PosStaff"("id", "businessId");
+
 CREATE TABLE IF NOT EXISTS "MjengoPayrollLine" (
   "id" TEXT NOT NULL,
   "businessId" TEXT NOT NULL,
@@ -51,6 +54,8 @@ CREATE TABLE IF NOT EXISTS "MjengoPayrollLine" (
     FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT "MjengoPayrollLine_runId_businessId_fkey"
     FOREIGN KEY ("runId", "businessId") REFERENCES "MjengoPayrollRun"("id", "businessId") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "MjengoPayrollLine_staffId_businessId_fkey"
+    FOREIGN KEY ("staffId", "businessId") REFERENCES "PosStaff"("id", "businessId") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "MjengoPayrollLine_amounts_check"
     CHECK ("grossKES" >= 0 AND "deductionsKES" >= 0 AND "deductionsKES" <= "grossKES" AND "netKES" = "grossKES" - "deductionsKES")
 );

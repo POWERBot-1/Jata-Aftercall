@@ -16,6 +16,7 @@ describe("MJENGO financial workflow boundaries", () => {
   it("stores payroll runs and staff snapshots under the owning business", () => {
     expect(schema).toContain("model MjengoPayrollRun {");
     expect(schema).toContain("model MjengoPayrollLine {");
+    expect(schema).toContain("staff             PosStaff @relation(fields: [staffId, businessId], references: [id, businessId], onDelete: Restrict)");
     expect(schema).toContain("mjengoPayrollRuns       MjengoPayrollRun[]");
     expect(schema).toContain("@@unique([businessId, idempotencyKey])");
     expect(schema).toContain("@@unique([runId, staffId])");
@@ -23,6 +24,7 @@ describe("MJENGO financial workflow boundaries", () => {
     expect(schema).toContain("paymentAttestedById String?");
     expect(payrollMigration).toContain("MjengoPayrollRun_amounts_check");
     expect(payrollMigration).toContain("MjengoPayrollLine_amounts_check");
+    expect(payrollMigration).toContain("MjengoPayrollLine_staffId_businessId_fkey");
     expect(payrollMigration).toContain('REFERENCES "Business"("id")');
     expect(payrollEventsMigration).toContain("BEFORE UPDATE OR DELETE");
   });
