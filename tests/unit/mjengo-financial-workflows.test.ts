@@ -66,7 +66,7 @@ describe("MJENGO financial workflow boundaries", () => {
     expect(workforcePage).toContain("requireMjengoOwner");
     expect(workforcePage).toContain("includePayroll: ownerGate.ok");
     expect(workforcePage).toContain("Payroll records are restricted to the verified business owner");
-    expect(workforceLoader).toContain("if (!includePayroll)");
+    expect(workforceLoader).toContain("const payrollRuns = includePayroll ? await safe(");
     expect(workforcePage).toContain("Payroll records are temporarily unavailable");
     expect(workforcePage).toContain("Existing payroll history is not assumed to be empty");
     expect(workforcePage).toContain("!payroll.available ? null");
