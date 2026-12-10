@@ -70,11 +70,14 @@ record(
   migrationFailure ? `${migrationFailure.name}: ${migrationFailure.error}` : `${history.length}/${present.length} applied`,
 );
 
-const mjengoMigrations = present.filter((name) => name.startsWith("20261127"));
+const mjengoMigrations = present.filter((name) => /^(20261127|20261209)/.test(name));
 const EXPECTED_MJENGO_MIGRATIONS = [
   "20261127000000_mjengo_os_product",
   "20261127000001_ledger_immutability",
   "20261127000002_ledger_line_integrity",
+  "20261209090000_mjengo_dedicated_storage",
+  "20261209100000_mjengo_payroll_ledger",
+  "20261209110000_mjengo_payroll_transitions",
 ];
 record(
   "migration status: every MJENGO OS migration is in the chain and applied",
@@ -126,6 +129,72 @@ for (const [id, owner] of [["bizA", "u_owner"], ["bizB", "u_other"]]) {
     [id, owner],
   );
 }
+
+ // ── MJENGO payroll: same-business run + staff foreign keys and append-only events ──────────────
+const staffA = "staff_bizA";
+const staffB = "staff_bizB";
+for (const [id, businessId] of [[staffA, "bizA"], [staffB, "bizB"]]) {
+  await db.query(
+    `INSERT INTO "PosStaff" (id, "businessId", name, "roleKey", "isActive", "createdAt", "updatedAt")
+     VALUES ($1, $2, $1, 'STAFF', true, NOW(), NOW())`,
+    [id, businessId],
+  );
+}
+await db.query(
+  `INSERT INTO "MjengoPayrollRun"
+    (id, "businessId", "periodStart", "periodEnd", status, "grossKES", "deductionsKES", "netKES", "idempotencyKey", "createdById", "createdAt", "updatedAt")
+   VALUES ('payroll_run_A', 'bizA', DATE '2026-12-01', DATE '2026-12-31', 'DRAFT', 100000, 10000, 90000, 'verify-payroll-a', 'u_owner', NOW(), NOW())`,
+);
+await db.query(
+  `INSERT INTO "MjengoPayrollLine"
+    (id, "businessId", "runId", "staffId", "staffNameSnapshot", "grossKES", "deductionsKES", "netKES")
+   VALUES ('payroll_line_A', 'bizA', 'payroll_run_A', 'staff_bizA', 'Staff A', 100000, 10000, 90000)`,
+);
+record("payroll tenant: same-business run and staff line is accepted", true, "run + staff composite relations accepted");
+
+await expectReject(
+  "payroll tenant: a run cannot include another business's staff",
+  db.query(
+    `INSERT INTO "MjengoPayrollLine"
+      (id, "businessId", "runId", "staffId", "staffNameSnapshot", "grossKES", "deductionsKES", "netKES")
+     VALUES ('payroll_line_foreign_staff', 'bizA', 'payroll_run_A', 'staff_bizB', 'Foreign Staff', 1000, 0, 1000)`,
+  ),
+  "MjengoPayrollLine_staffId_businessId_fkey",
+);
+await expectReject(
+  "payroll tenant: a line cannot reference another business's run",
+  db.query(
+    `INSERT INTO "MjengoPayrollLine"
+      (id, "businessId", "runId", "staffId", "staffNameSnapshot", "grossKES", "deductionsKES", "netKES")
+     VALUES ('payroll_line_foreign_run', 'bizB', 'payroll_run_A', 'staff_bizB', 'Foreign Run', 1000, 0, 1000)`,
+  ),
+  "MjengoPayrollLine_runId_businessId_fkey",
+);
+await db.query(
+  `INSERT INTO "MjengoPayrollEvent"
+    (id, "businessId", "runId", "eventType", "fromStatus", "toStatus", "actorId", reason, "createdAt")
+   VALUES ('payroll_event_A', 'bizA', 'payroll_run_A', 'PAYROLL_DRAFT_CREATED', 'NONE', 'DRAFT', 'u_owner', 'owner draft', NOW())`,
+);
+record("payroll event: same-business audit event is accepted", true, "event composite relation accepted");
+await expectReject(
+  "payroll tenant: an event cannot reference another business's run",
+  db.query(
+    `INSERT INTO "MjengoPayrollEvent"
+      (id, "businessId", "runId", "eventType", "fromStatus", "toStatus", "actorId, "createdAt")
+     VALUES ('payroll_event_foreign', 'bizB', 'payroll_run_A', 'PAYROLL_APPROVED', 'DRAFT', 'APPROVED', 'u_other', NOW())`,
+  ),
+  "MjengoPayrollEvent_runId_businessId_fkey",
+);
+await expectReject(
+  "payroll audit: event UPDATE is refused",
+  db.query(`UPDATE "MjengoPayrollEvent" SET reason = 'rewritten' WHERE id = 'payroll_event_A'`),
+  "MJENGO payroll events are append-only",
+);
+await expectReject(
+  "payroll audit: event DELETE is refused",
+  db.query(`DELETE FROM "MjengoPayrollEvent" WHERE id = 'payroll_event_A'`),
+  "MJENGO payroll events are append-only",
+);
 await db.query(
   `INSERT INTO "PlanConfig" (id, key, name, "priceKES", "durationDays", "isActive", "updatedAt")
    VALUES ('p_pos', 'BUSINESS_POS', 'Business POS', 499, 30, true, NOW()),
