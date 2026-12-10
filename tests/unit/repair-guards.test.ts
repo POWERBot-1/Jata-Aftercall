@@ -197,6 +197,9 @@ describe("runtime and schema guards", () => {
       // only — no existing table (including the four stamp-card tables) is altered, read or
       // rewritten, and no column is added to one.
       "20261129000000_loyalty_points_rewards",
+      // Agent sales evidence: one nullable provider-confirmed Payment timestamp plus a read index.
+      // Existing rows remain NULL; this migration does not infer paid time from updatedAt.
+      "20261209000000_agent_payment_verified_at",
       // MJENGO independent subscriptions: two dedicated tenant tables, guarded Business FKs,
       // deterministic copy-forward of only MJENGO_OS legacy rows; no legacy ERP row is changed.
       "20261209090000_mjengo_dedicated_storage",
