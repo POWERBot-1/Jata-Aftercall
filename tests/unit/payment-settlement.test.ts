@@ -26,6 +26,7 @@ const mocksTx = {
   },
   business: { update: vi.fn(async () => { state.businessUpdates++; return {}; }) },
   auditEvent: { create: vi.fn(async () => ({})) },
+  $executeRaw: vi.fn(async () => 1),
 };
 vi.mock("@/lib/db", () => ({ default: { $transaction: vi.fn(async (callback: (client: typeof mocksTx) => unknown) => callback(mocksTx)) } }));
 import { activateSubscriptionForPayment } from "@/lib/paystack";
@@ -34,13 +35,14 @@ describe("atomic, idempotent payment settlement", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
-    state.payment = { id: "pay-a", reference: "jata-ref", status: "PENDING", businessId: "biz-a", userId: "user-a", planId: "plan-a", currency: "KES" };
+    state.payment = { id: "pay-a", reference: "jata-ref", status: "PENDING", businessId: "biz-a", userId: "user-a", planId: "plan-a", currency: "KES", purpose: "SUBSCRIPTION" };
     state.plan = { id: "plan-a", key: "MONTH", durationDays: 30 };
     state.subscription = null;
     state.processed = new Set();
     state.upsertCount = 0;
     state.businessUpdates = 0;
     vi.clearAllMocks();
+    mocksTx.$executeRaw.mockClear();
   });
   afterEach(() => vi.useRealTimers());
 
@@ -57,6 +59,19 @@ describe("atomic, idempotent payment settlement", () => {
     expect(state.subscription.expiresAt.toISOString()).toBe("2026-01-31T00:00:00.000Z");
     expect(state.processed.has("event-1")).toBe(true);
     expect(state.businessUpdates).toBe(1);
+  });
+
+  it("records attributed verified subscription sale evidence only when provider paid_at is present", async () => {
+    await activateSubscriptionForPayment("pay-a", "event-sale-evidence", {
+      paystackId: "56",
+      providerConfirmedAt: "2026-01-01T00:00:03.000Z",
+    });
+    expect(mocksTx.$executeRaw).toHaveBeenCalledOnce();
+  });
+
+  it("does not attempt verified sale evidence without a provider-confirmed paid_at", async () => {
+    await activateSubscriptionForPayment("pay-a", "event-sale-no-paid-at", { paystackId: "56" });
+    expect(mocksTx.$executeRaw).not.toHaveBeenCalled();
   });
 
   it("does not invent a provider verification timestamp when paid_at is absent", async () => {
