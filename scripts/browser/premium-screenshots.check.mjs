@@ -78,15 +78,13 @@ const MEMBER_ROUTES = [
   { slug: "business-pos", path: "/dashboard/pos" },
 ];
 
-// Owner-mandated 2026-10-29 homepage sequence (mobile reading order): Autopilot moved to last
-// and JATA BOS PRO (ERP_PRO) inserted sixth when the full subscription catalogue shipped.
+// Owner-mandated seven-offer sequence, followed by the homepage-only MJENGO OS card as number 8.
+// The separate product stays out of the public payable-plan helper and checkout.
 // The seeded catalogue includes the AI Front Desk 2.0 tiers, but Voice stays out of every
 // customer-facing plan list until inbound voice reception passes its readiness gates
-// (publiclyListedPlans + checkout both fail closed), so the disposable database renders nine
-// homepage cards: the owner's seven-offer sequence with Standard/Pro slotted directly
-// after the Starter (legacy AI_BUSINESS_FRONT_DESK) card — the same order
-// `orderHomepagePlans()` produces in `lib/pricing.ts`. Against production's pre-migration
-// 8-row catalogue the grid still renders exactly the original seven (no tier rows exist yet).
+// (publiclyListedPlans + checkout both fail closed), so the disposable database renders ten
+// homepage cards: the seven helper-managed offers with Standard/Pro after Starter, followed by
+// MJENGO OS as the eighth base product. Production without optional tiers renders eight cards.
 const EXPECTED_PLAN_ORDER = [
   "MONTHLY",
   "ANNUAL",
@@ -97,6 +95,7 @@ const EXPECTED_PLAN_ORDER = [
   "BUSINESS_POS",
   "ERP_PRO",
   "JATA_AUTOPILOT",
+  "MJENGO_OS",
 ];
 
 const failures = [];
