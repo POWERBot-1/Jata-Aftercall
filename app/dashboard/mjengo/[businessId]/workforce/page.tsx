@@ -1,6 +1,8 @@
 import { formatDate } from "@/lib/dateFormat";
 import { formatKES } from "@/lib/format";
 import { notFound } from "next/navigation";
+import { getSession } from "@/lib/auth";
+import { requireMjengoOwner } from "@/lib/mjengo/access";
 import { loadWorkforceOverview } from "@/lib/mjengo/workspace";
 import PayrollDraftForm from "@/components/mjengo/PayrollDraftForm";
 import PayrollRunActions from "@/components/mjengo/PayrollRunActions";
@@ -11,7 +13,9 @@ export default async function MjengoWorkforce({ params }: { params: Promise<{ bu
   const { businessId: raw } = await params;
   const businessId = String(raw ?? "").trim();
   if (!businessId) notFound();
-  const { staff, payroll } = await loadWorkforceOverview(businessId);
+  const session = await getSession();
+  const ownerGate = await requireMjengoOwner(businessId, session);
+  const { staff, payroll } = await loadWorkforceOverview(businessId, { includePayroll: ownerGate.ok });
 
   return (
     <section aria-labelledby="mjengo-workforce-heading">
@@ -39,7 +43,11 @@ export default async function MjengoWorkforce({ params }: { params: Promise<{ bu
 
       <div className="mt-6 space-y-3">
         <h3 className="font-medium">Payroll drafts</h3>
-        {payroll.available ? (
+        {!ownerGate.ok ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Payroll records are restricted to the verified business owner.
+          </p>
+        ) : payroll.available ? (
           <PayrollDraftForm businessId={businessId} staff={staff.filter((member: any) => member.isActive)} />
         ) : (
           <p role="status" className="text-sm text-amber-700">
@@ -50,7 +58,7 @@ export default async function MjengoWorkforce({ params }: { params: Promise<{ bu
           Tenant-scoped draft payroll records and payslip line snapshots. Gross and deductions are
           owner-entered; statutory rates are not inferred and no bank or provider payout is initiated.
         </p>
-        {!payroll.available ? null : payroll.runs.length === 0 ? (
+        {!ownerGate.ok || !payroll.available ? null : payroll.runs.length === 0 ? (
           <p className="text-sm text-muted-foreground">No payroll drafts recorded.</p>
         ) : (
           <div className="overflow-x-auto">

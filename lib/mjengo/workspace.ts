@@ -241,7 +241,7 @@ export async function loadAccountingOverview(businessId: string) {
  * Payroll values are explicit owner-entered amounts. The platform does not infer statutory
  * deductions, calculate tax obligations, or claim that a bank/provider disbursement occurred.
  */
-export async function loadWorkforceOverview(businessId: string) {
+export async function loadWorkforceOverview(businessId: string, options: { includePayroll?: boolean } = {}) {
   const staff = await safe(
     async () =>
       model("posStaff")
@@ -254,7 +254,8 @@ export async function loadWorkforceOverview(businessId: string) {
         : [],
     [] as any[],
   );
-  const payrollRuns = await safe(
+  const includePayroll = options.includePayroll !== false;
+  const payrollRuns = includePayroll ? await safe(
     async () => {
       const payrollModel = model("mjengoPayrollRun");
       if (!payrollModel) throw new Error("MJENGO payroll model is unavailable.");
@@ -266,11 +267,12 @@ export async function loadWorkforceOverview(businessId: string) {
       });
     },
     null as any,
-  );
+  ) : null;
   return {
     staff,
     // Never turn a missing table, unavailable model or failed query into a false "no payroll" state.
-    payroll: { available: Array.isArray(payrollRuns), runs: Array.isArray(payrollRuns) ? payrollRuns : [] },
+    // Non-owners do not trigger a payroll query at all.
+    payroll: { available: includePayroll && Array.isArray(payrollRuns), runs: Array.isArray(payrollRuns) ? payrollRuns : [] },
   };
 }
 
