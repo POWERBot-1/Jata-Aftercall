@@ -12,6 +12,7 @@ const sale = (n: number, overrides: Partial<AgentQualifyingSaleEvidence> = {}): 
   currency: "KES",
   amountMinor: 10000,
   planId: "plan-1",
+  event: "NEW_SALE",
   verifiedAt: new Date("2026-11-15T10:00:00.000Z"),
   provider: { transactionId: `provider-${n}`, reference: `reference-${n}`, status: "success", currency: "KES", amountMinor: 10000 },
   ...overrides,
@@ -20,7 +21,7 @@ const sale = (n: number, overrides: Partial<AgentQualifyingSaleEvidence> = {}): 
 describe("agent monthly sales eligibility", () => {
   it("requires an average of at least five qualifying sales per calendar day", () => {
     const sales = Array.from({ length: 149 }, (_, i) => sale(i));
-    expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, sales })).toMatchObject({ eligible: false, qualifyingSales: 149, calendarDays: 30, averageSalesPerDay: 149 / 30 });
+    expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, eligiblePlanIds: ["plan-1"], sales })).toMatchObject({ eligible: false, qualifyingSales: 149, calendarDays: 30, averageSalesPerDay: 149 / 30 });
     expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, sales: [...sales, sale(149)] })).toMatchObject({ eligible: true, qualifyingSales: 150, calendarDays: 30, averageSalesPerDay: 5 });
   });
 
@@ -31,11 +32,13 @@ describe("agent monthly sales eligibility", () => {
       sale(3, { status: "PENDING" }),
       sale(4, { status: "REFUNDED" }),
       sale(5, { purpose: "ORDER" }),
+      sale(10, { planId: "unapproved-plan" }),
+      sale(11, { event: "RENEWAL" }),
       sale(6, { provider: null }),
       sale(7, { provider: { transactionId: "provider-7", reference: "wrong", status: "success", currency: "KES", amountMinor: 10000 } }),
       sale(9, { provider: { transactionId: "provider-9", reference: "reference-9", status: "success", currency: "KES", amountMinor: 9999 } }),
     ];
-    expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, sales })).toMatchObject({ eligible: false, qualifyingSales: 1, excludedEvidenceCount: 8 });
+    expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, sales })).toMatchObject({ eligible: false, qualifyingSales: 1, excludedEvidenceCount: 10 });
   });
 
   it("does not count another agent's sale or a sale outside the assessment period", () => {
@@ -48,6 +51,6 @@ describe("agent monthly sales eligibility", () => {
   });
 
   it("rejects invalid assessment windows", () => {
-    expect(() => evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: end, periodEndExclusive: start, sales: [] })).toThrow("AGENT_SALES_ASSESSMENT_INVALID");
+    expect(() => evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: end, periodEndExclusive: start, eligiblePlanIds: ["plan-1"], sales: [] })).toThrow("AGENT_SALES_ASSESSMENT_INVALID");
   });
 });
