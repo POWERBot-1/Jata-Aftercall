@@ -34,6 +34,7 @@ describe("MJENGO financial workflow boundaries", () => {
     expect(payrollRoute).toContain("verifyMjengoOrigin(req)");
     expect(payrollRoute).toContain("businessId, isActive: true");
     expect(payrollRoute).toContain("staff.length !== requested.length");
+    expect(payrollRoute).toContain("business: { connect: { id: businessId } }");
     expect(payrollRoute).toContain("staff: { connect: { id_businessId: { id: line.staffId, businessId } } }");
     expect(payrollRoute).toContain("idempotencyKey");
     expect(payrollRoute).toContain('status: "DRAFT"');

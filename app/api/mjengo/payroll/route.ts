@@ -99,7 +99,8 @@ export async function POST(req: Request) {
     }
     const staffById = new Map<string, { id: string; name: string }>(staff.map((member: any) => [member.id, { id: member.id, name: member.name }]));
     const lines = requested.map((line: any) => ({
-      // Connect through the composite staff key; the parent run supplies businessId.
+      // Bind both tenant relations explicitly; nested staff connect does not infer Business.
+      business: { connect: { id: businessId } },
       staff: { connect: { id_businessId: { id: line.staffId, businessId } } },
       staffNameSnapshot: staffById.get(line.staffId)!.name,
       grossKES: line.grossKES,

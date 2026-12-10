@@ -180,7 +180,7 @@ await expectReject(
   "payroll tenant: an event cannot reference another business's run",
   db.query(
     `INSERT INTO "MjengoPayrollEvent"
-      (id, "businessId", "runId", "eventType", "fromStatus", "toStatus", "actorId, "createdAt")
+      (id, "businessId", "runId", "eventType", "fromStatus", "toStatus", "actorId", "createdAt")
      VALUES ('payroll_event_foreign', 'bizB', 'payroll_run_A', 'PAYROLL_APPROVED', 'DRAFT', 'APPROVED', 'u_other', NOW())`,
   ),
   "MjengoPayrollEvent_runId_businessId_fkey",
