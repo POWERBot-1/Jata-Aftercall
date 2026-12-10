@@ -21,9 +21,9 @@ export default function AgentsPage() {
       </MarketingSection>
       <MarketingSection title="How the programme is intended to work" id="how-it-works" tone="cream">
         <div className="mk-prose">
-          <p>The current referral capability is limited to consented agent registration and application evidence. It does not yet attribute a merchant's business signup or subscription sale. Recruiting another agent is separate from referring a business and does not automatically earn a reward.</p>
+          <p>The current referral capability is limited to consented agent registration and application evidence. It does not yet attribute a merchant&apos;s business signup or subscription sale. Recruiting another agent is separate from referring a business and does not automatically earn a reward.</p>
           <p>Registration alone does not guarantee activation or a commission. Any future earning must depend on verified transactions and an approved, versioned programme policy. Commission rates, payment schedules and payout arrangements have not been activated.</p>
-          <p>Agents will be expected to respect privacy, obtain appropriate consent and give businesses accurate information. Eligibility and the agent agreement will be provided before applications open.</p>
+          <p>Agents will be expected to respect privacy, obtain appropriate consent and give businesses accurate information. Eligibility and the agent agreement will be provided before any agent is activated.</p>
         </div>
         <div className="mk-btn-row">
           <Link href="/privacy" className="mk-btn mk-btn--ghost">Privacy policy</Link>
