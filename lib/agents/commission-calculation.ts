@@ -118,12 +118,12 @@ export function evaluateCommission(input: {
   } else return { eligible: false, reason: "POLICY_INVALID" };
   // Enforce the cap independently of the configured rule, including fixed-amount policies.
   // Floor to the smallest currency unit so rounding can never exceed 30% of the eligible base.
+  if (commission > BigInt(Number.MAX_SAFE_INTEGER)) return { eligible: false, reason: "AMOUNT_OVERFLOW" };
   const maximumCommission = (BigInt(eligibleMinor) * BigInt(AGENT_COMMISSION_MAX_BASIS_POINTS)) / BigInt(10_000);
   if ((rule.kind === "PERCENTAGE" && rule.basisPoints > AGENT_COMMISSION_MAX_BASIS_POINTS) || commission > maximumCommission) {
     return { eligible: false, reason: "COMMISSION_CAP_EXCEEDED" };
   }
   if (commission === BigInt(0)) return { eligible: false, reason: "ZERO_COMMISSION" };
-  if (commission > BigInt(Number.MAX_SAFE_INTEGER)) return { eligible: false, reason: "AMOUNT_OVERFLOW" };
   return {
     eligible: true, paymentId: payment.id, paymentReference: payment.reference, policyId: policy.id,
     policyVersion: policy.version, agentId: attribution.agentId, businessId: payment.businessId,
