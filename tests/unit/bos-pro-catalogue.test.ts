@@ -56,7 +56,7 @@ import { ERP_PRO_PLAN_CARD, PLAN_BADGES, PLAN_INCLUDES, PLAN_ICONS } from "@/lib
 const root = path.resolve(__dirname, "../..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 
-/** The seven offers in the required order, as the homepage must render them. */
+/** The seven helper-managed offers, before the homepage-only MJENGO eighth card. */
 const REQUIRED_ORDER = [
   "MONTHLY",
   "ANNUAL",
@@ -170,6 +170,8 @@ describe("homepage: the eight products in the exact mobile-first order", () => {
     // Two columns only from 620px, three-across only from 1080px — never below.
     expect(styles).toContain("@media (min-width: 620px) { .lp-pricing .lp-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }");
     expect(styles).toContain("@media (min-width: 1080px) {");
+    expect(styles).toContain('.lp-pricing .lp-plans[data-plan-count="8"] .lp-plan:nth-child(7)');
+    expect(styles).toContain('.lp-pricing .lp-plans[data-plan-count="8"] .lp-plan:nth-child(8)');
     // No `order:` rule may reshuffle cards away from DOM order.
     expect(styles).not.toMatch(/\.lp-plan[^{]*\{\s*[^}]*\border\s*:/);
   });
