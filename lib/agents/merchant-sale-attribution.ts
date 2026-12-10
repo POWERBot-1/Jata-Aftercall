@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { referralTokenHash } from "@/lib/agents/referral-registration";
 import type { Prisma } from "@prisma/client";
 
@@ -51,7 +52,7 @@ export async function recordMerchantSaleAttribution(
   const now = new Date();
   await tx.agentMerchantSaleAttribution.create({
     data: {
-      id: `amsa_${crypto.randomUUID()}`,
+      id: `amsa_${randomUUID()}`,
       agentApplicationId: agents[0].id,
       businessId: businesses[0].id,
       linkId: validLinks[0].id,
