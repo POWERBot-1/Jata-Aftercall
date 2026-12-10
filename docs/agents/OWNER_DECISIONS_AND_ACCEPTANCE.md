@@ -88,7 +88,7 @@ directive's scope, the directive controls; everywhere else, this document contro
 
 The Platform Owner subsequently approved the following agent commercial rules, which supersede conflicting unmerged proposals, including the historical 40% commission / ten-sales-per-month proposal:
 
-- Sales eligibility: at least five qualifying subscription-plan sales per configured working day on average over the monthly assessment period.
+- Sales eligibility: at least five qualifying subscription-plan sales per Nairobi calendar day on average over the monthly assessment period.
 - Commission: a hard maximum of 30% of each qualifying plan's eligible value. This is a ceiling, not a selected commission rate.
 - Refund reversals: only after valid unsatisfactory-service grounds are established and evidenced.
 - Reconciliation: after each working day.
