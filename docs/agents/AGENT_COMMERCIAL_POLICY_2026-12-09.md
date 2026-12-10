@@ -14,7 +14,7 @@
 
 ## Sales eligibility calculation
 
-For a closed monthly assessment period: average = distinct qualifying sales / Nairobi calendar days in the closed monthly period. Eligibility is average >= 5. The working-day calendar and partial-period rule must be explicitly configured and versioned. Do not silently substitute calendar days, elapsed days, weekdays, or an assumed public-holiday calendar.
+For a closed monthly assessment period: average = distinct qualifying sales / Nairobi calendar days in the closed monthly period. Eligibility is average >= 5. The monthly period boundaries and partial-period rule must be explicitly configured and versioned. Do not silently substitute calendar days, elapsed days, weekdays, or an assumed public-holiday calendar.
 
 A qualifying sale must be a distinct, provider-verified successful KES subscription-plan payment, with a persisted provider-confirmed paid timestamp, a positive matched amount, and an approved agent-to-merchant sale-attribution record. Applications, recruitment, registrations, orders, bookings, unpaid or duplicate events do not count. Refunded sales are excluded from performance calculations only under a documented refund-state policy; no refund or commission reversal may be inferred from browser data.
 
