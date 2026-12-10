@@ -99,7 +99,8 @@ export async function POST(req: Request) {
     }
     const staffById = new Map<string, { id: string; name: string }>(staff.map((member: any) => [member.id, { id: member.id, name: member.name }]));
     const lines = requested.map((line: any) => ({
-      staffId: line.staffId,
+      // Connect through the composite staff key; the parent run supplies businessId.
+      staff: { connect: { id_businessId: { id: line.staffId, businessId } } },
       staffNameSnapshot: staffById.get(line.staffId)!.name,
       grossKES: line.grossKES,
       deductionsKES: line.deductionsKES,
