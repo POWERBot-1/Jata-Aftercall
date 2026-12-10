@@ -13,7 +13,7 @@ CREATE TABLE "AgentMerchantSaleAttribution" (
   CONSTRAINT "AgentMerchantSaleAttribution_valid_window_check" CHECK ("validUntil" IS NULL OR "validUntil" > "validFrom"),
   CONSTRAINT "AgentMerchantSaleAttribution_source_check" CHECK ("source" = 'MERCHANT_SIGNUP'),
   CONSTRAINT "AgentMerchantSaleAttribution_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-  CONSTRAINT "AgentMerchantSaleAttribution_link_owner_fkey" FOREIGN KEY ("linkId", "agentApplicationId") REFERENCES "AgentReferralLink"("id", "referrerApplicationId") ON DELETE RESTRICT ON UPDATE CASCADE
+  CONSTRAINT "AgentMerchantSaleAttribution_linkId_agentApplicationId_fkey" FOREIGN KEY ("linkId", "agentApplicationId") REFERENCES "AgentReferralLink"("id", "referrerApplicationId") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 CREATE UNIQUE INDEX "AgentMerchantSaleAttribution_businessId_key" ON "AgentMerchantSaleAttribution"("businessId");
 CREATE INDEX "AgentMerchantSaleAttribution_agentApplicationId_validFrom_idx" ON "AgentMerchantSaleAttribution"("agentApplicationId", "validFrom");
