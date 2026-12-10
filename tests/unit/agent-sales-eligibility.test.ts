@@ -19,22 +19,23 @@ const sale = (n: number, overrides: Partial<AgentQualifyingSaleEvidence> = {}): 
 
 describe("agent monthly sales eligibility", () => {
   it("requires an average of at least five qualifying sales per configured working day", () => {
-    const sales = Array.from({ length: 109 }, (_, i) => sale(i));
-    expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, workingDays: 22, sales })).toMatchObject({ eligible: false, qualifyingSales: 109, workingDays: 22, averageSalesPerWorkingDay: 109 / 22 });
-    expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, workingDays: 22, sales: [...sales, sale(109)] })).toMatchObject({ eligible: true, qualifyingSales: 110, averageSalesPerWorkingDay: 5 });
+    const sales = Array.from({ length: 149 }, (_, i) => sale(i));
+    expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, sales })).toMatchObject({ eligible: false, qualifyingSales: 149, calendarDays: 30, averageSalesPerDay: 149 / 30 });
+    expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, sales: [...sales, sale(149)] })).toMatchObject({ eligible: true, qualifyingSales: 150, calendarDays: 30, averageSalesPerDay: 5 });
   });
 
   it("deduplicates payment events and excludes non-subscription, unpaid, refunded or invalid provider evidence", () => {
     const sales = [
       sale(1), sale(1),
-      sale(2, { status: "PENDING" }),
-      sale(3, { status: "REFUNDED" }),
-      sale(4, { purpose: "ORDER" }),
-      sale(5, { provider: null }),
-      sale(6, { provider: { transactionId: "provider-6", reference: "wrong", status: "success", currency: "KES", amountMinor: 10000 } }),
-      sale(7, { provider: { transactionId: "provider-7", reference: "reference-7", status: "success", currency: "KES", amountMinor: 9999 } }),
+      sale(2), sale(8, { provider: { transactionId: "provider-2", reference: "reference-8", status: "success", currency: "KES", amountMinor: 10000 } }),
+      sale(3, { status: "PENDING" }),
+      sale(4, { status: "REFUNDED" }),
+      sale(5, { purpose: "ORDER" }),
+      sale(6, { provider: null }),
+      sale(7, { provider: { transactionId: "provider-7", reference: "wrong", status: "success", currency: "KES", amountMinor: 10000 } }),
+      sale(9, { provider: { transactionId: "provider-9", reference: "reference-9", status: "success", currency: "KES", amountMinor: 9999 } }),
     ];
-    expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, workingDays: 1, sales })).toMatchObject({ eligible: false, qualifyingSales: 1, excludedEvidenceCount: 7 });
+    expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, sales })).toMatchObject({ eligible: false, qualifyingSales: 1, excludedEvidenceCount: 8 });
   });
 
   it("does not count another agent's sale or a sale outside the assessment period", () => {
@@ -43,11 +44,10 @@ describe("agent monthly sales eligibility", () => {
       sale(2, { verifiedAt: new Date("2026-10-31T23:59:59.999Z") }),
       sale(3, { verifiedAt: end }),
     ];
-    expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, workingDays: 1, sales })).toMatchObject({ eligible: false, qualifyingSales: 0, excludedEvidenceCount: 3 });
+    expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, sales })).toMatchObject({ eligible: false, qualifyingSales: 0, excludedEvidenceCount: 3 });
   });
 
-  it("rejects invalid assessment windows and working-day denominators", () => {
-    expect(() => evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: end, periodEndExclusive: start, workingDays: 22, sales: [] })).toThrow("AGENT_SALES_ASSESSMENT_INVALID");
-    expect(() => evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, workingDays: 0, sales: [] })).toThrow("AGENT_SALES_ASSESSMENT_INVALID");
+  it("rejects invalid assessment windows", () => {
+    expect(() => evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: end, periodEndExclusive: start, sales: [] })).toThrow("AGENT_SALES_ASSESSMENT_INVALID");
   });
 });
