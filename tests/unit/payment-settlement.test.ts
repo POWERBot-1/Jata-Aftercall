@@ -45,14 +45,24 @@ describe("atomic, idempotent payment settlement", () => {
   afterEach(() => vi.useRealTimers());
 
   it("settles payment, subscription, business status and event marker together", async () => {
-    const result = await activateSubscriptionForPayment("pay-a", "event-1", { paystackId: "56", raw: { verified: true } });
+    const result = await activateSubscriptionForPayment("pay-a", "event-1", {
+      paystackId: "56",
+      providerConfirmedAt: "2026-01-01T00:00:03.000Z",
+      raw: { verified: true },
+    });
     expect(result.alreadySettled).toBe(false);
-    expect(state.payment).toMatchObject({ status: "PAID", paystackId: "56" });
+    expect(state.payment).toMatchObject({ status: "PAID", paystackId: "56", verifiedAt: new Date("2026-01-01T00:00:03.000Z") });
     expect(state.subscription).toMatchObject({ status: "ACTIVE", businessId: "biz-a", userId: "user-a", planId: "plan-a" });
     expect(state.subscription.startAt.toISOString()).toBe("2026-01-01T00:00:00.000Z");
     expect(state.subscription.expiresAt.toISOString()).toBe("2026-01-31T00:00:00.000Z");
     expect(state.processed.has("event-1")).toBe(true);
     expect(state.businessUpdates).toBe(1);
+  });
+
+  it("does not invent a provider verification timestamp when paid_at is absent", async () => {
+    await activateSubscriptionForPayment("pay-a", "event-no-paid-at", { paystackId: "56" });
+    expect(state.payment.status).toBe("PAID");
+    expect(state.payment).not.toHaveProperty("verifiedAt");
   });
 
   it("keeps a verified settlement when optional provider raw contains inline image data", async () => {
