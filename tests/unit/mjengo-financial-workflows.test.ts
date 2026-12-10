@@ -62,7 +62,7 @@ describe("MJENGO financial workflow boundaries", () => {
   });
 
   it("does not report a failed payroll read as an empty payroll history", () => {
-    expect(workforceLoader).toContain("payroll: { available: Array.isArray(payrollRuns)");
+    expect(workforceLoader).toContain("payroll: { available: includePayroll && Array.isArray(payrollRuns)");
     expect(workforcePage).toContain("requireMjengoOwner");
     expect(workforcePage).toContain("includePayroll: ownerGate.ok");
     expect(workforcePage).toContain("Payroll records are restricted to the verified business owner");
