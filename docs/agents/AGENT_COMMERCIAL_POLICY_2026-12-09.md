@@ -57,7 +57,7 @@ Implemented in this branch:
 Not yet implemented or proven:
 - Durable agent-to-merchant sale-attribution model and consented attribution journey.
 - Production call-site connecting the monthly sales evaluator to authenticated agent eligibility and dashboard.
-- Versioned configured working-day calendar and partial-month semantics.
+- Closed-month boundary and partial-month semantics.
 - Explicit commission rate, gross/net eligible-value basis, taxes/discounts/fees and rounding approval.
 - Transactional commission accrual writer connected to verified payment settlement.
 - Complaint adjudication, partial/full reversal decision workflow and evidence model.
