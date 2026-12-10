@@ -1,5 +1,4 @@
 import { isProviderTransactionId } from "@/lib/paymentVerification";
-import { nairobiCalendarDay } from "@/lib/dateFormat";
 
 export const AGENT_MINIMUM_AVERAGE_SALES_PER_DAY = 5 as const;
 
@@ -27,7 +26,7 @@ export type AgentQualifyingSaleEvidence = {
 export type AgentSalesEligibility = {
   eligible: boolean;
   qualifyingSales: number;
-  calendarDays: number;
+  workingDays: number;
   averageSalesPerDay: number;
   requiredAverage: 5;
   periodStart: Date;
@@ -41,33 +40,25 @@ export type AgentSalesEligibility = {
  * provider data from an independently verified source. This is not an attribution resolver,
  * provider verifier, database writer or payout authorization.
  *
- * The denominator is Nairobi calendar days in the supplied monthly period. Daily reconciliation
- * after each working day is a separate operational requirement.
+ * The denominator is the explicitly configured number of working days in the monthly assessment period.
+ * The caller must obtain that count from the approved, versioned working-day calendar; this helper
+ * does not infer weekends, public holidays, or partial-month treatment. Daily reconciliation is separate.
  */
 export function evaluateAgentSalesEligibility(input: {
   agentApplicationId: string;
   periodStart: Date;
   periodEndExclusive: Date;
   eligiblePlanIds: readonly string[];
+  workingDays: number;
   sales: readonly AgentQualifyingSaleEvidence[];
 }): AgentSalesEligibility {
-  const { agentApplicationId, periodStart, periodEndExclusive, eligiblePlanIds, sales } = input;
+  const { agentApplicationId, periodStart, periodEndExclusive, eligiblePlanIds, workingDays, sales } = input;
   if (typeof agentApplicationId !== "string" || !agentApplicationId.trim() ||
       !(periodStart instanceof Date) || !Number.isFinite(periodStart.getTime()) ||
       !(periodEndExclusive instanceof Date) || !Number.isFinite(periodEndExclusive.getTime()) ||
       periodEndExclusive <= periodStart || !Array.isArray(eligiblePlanIds) || eligiblePlanIds.length === 0 ||
-      eligiblePlanIds.some((id) => typeof id !== "string" || !id.trim()) || !Array.isArray(sales)) {
-    throw new Error("AGENT_SALES_ASSESSMENT_INVALID");
-  }
-
-  const startDay = nairobiCalendarDay(periodStart);
-  const endDay = nairobiCalendarDay(periodEndExclusive);
-  const dayOrdinal = (day: string) => {
-    const [year, month, date] = day.split("-").map(Number);
-    return Date.UTC(year, month - 1, date) / 86_400_000;
-  };
-  const calendarDays = dayOrdinal(endDay) - dayOrdinal(startDay);
-  if (!Number.isSafeInteger(calendarDays) || calendarDays <= 0) {
+      eligiblePlanIds.some((id) => typeof id !== "string" || !id.trim()) ||
+      !Number.isSafeInteger(workingDays) || workingDays <= 0 || !Array.isArray(sales)) {
     throw new Error("AGENT_SALES_ASSESSMENT_INVALID");
   }
 
@@ -116,11 +107,11 @@ export function evaluateAgentSalesEligibility(input: {
     else excludedEvidenceCount += 1;
   }
 
-  const averageSalesPerDay = qualifyingSales / calendarDays;
+  const averageSalesPerDay = qualifyingSales / workingDays;
   return {
     eligible: averageSalesPerDay >= AGENT_MINIMUM_AVERAGE_SALES_PER_DAY,
     qualifyingSales,
-    calendarDays,
+    workingDays,
     averageSalesPerDay,
     requiredAverage: AGENT_MINIMUM_AVERAGE_SALES_PER_DAY,
     periodStart,
