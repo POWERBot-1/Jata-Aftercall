@@ -45,7 +45,8 @@ describe("MJENGO financial workflow boundaries", () => {
   it("requires verified business ownership for payroll and refunds", () => {
     expect(mjengoAccess).toContain("export async function requireMjengoOwner");
     expect(mjengoAccess).toContain("ownerId: gate.session.userId");
-    expect(payrollRoute).toContain("requireMjengoOwner");
+    expect(payrollRoute.match(/requireMjengoOwner\\(businessId, session\\)/g)).toHaveLength(2);
+    expect(payrollRoute).not.toContain("requireMjengoAccess");
     expect(payrollTransition).toContain("requireMjengoOwner");
     expect(refundRoute).toContain("requireMjengoOwner");
   });

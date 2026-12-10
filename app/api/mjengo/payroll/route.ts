@@ -50,7 +50,7 @@ export async function POST(req: Request) {
   let body: any;
   try { body = await req.json(); } catch { return reply({ error: "Invalid JSON." }, 400); }
   const businessId = typeof body.businessId === "string" ? body.businessId.trim() : "";
-  const gate = await requireMjengoAccess(businessId, session);
+  const gate = await requireMjengoOwner(businessId, session);
   if (!gate.ok) return reply({ error: gate.error }, gate.status);
 
   const periodStart = validDate(body.periodStart);
