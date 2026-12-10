@@ -1,14 +1,16 @@
 /**
  * JATA BOS PRO (`ERP_PRO`) in the public catalogue — homepage, /pricing and the shared helpers.
  *
- * The 2026-10-29 mobile-first owner order puts seven offers in one grid:
+ * The homepage keeps the seven helper-managed offers in their established order and appends
+ * MJENGO OS as the eighth display-only card. The /pricing catalogue remains the seven offers:
  *   1. JATA Monthly — KES 149        5. Business POS — KES 499/month
  *   2. JATA Annual — KES 999         6. JATA BOS PRO — KES 3,000 per 30 days
  *   3. AI Business Front Desk        7. JATA Autopilot — KES 2,499/month
- *   4. Website Studio — KES 999
+ *   4. Website Studio — KES 999        8. MJENGO OS — KES 2,000/month
  *
  * These tests pin that order (which is also the mobile reading order, since the grid is a single
- * column on phones), that BOS PRO appears exactly once per view, that its card links to
+ * column on phones), that MJENGO OS is eighth on the homepage but absent from /pricing's
+ * helper-managed grid, and that BOS PRO appears exactly once per view, that its card links to
  * `/products/erp-pro`, that stored `PlanConfig` prices win over the documented fallback, and that
  * showing the product never makes `ERP_PRO` a payable choice or weakens any payment or
  * entitlement control.
@@ -64,6 +66,7 @@ const REQUIRED_ORDER = [
   "ERP_PRO",
   "JATA_AUTOPILOT",
 ];
+const HOMEPAGE_REQUIRED_ORDER = [...REQUIRED_ORDER, "MJENGO_OS"];
 
 const REQUIRED_NAMES = [
   "Monthly — KES 149/month",
@@ -84,6 +87,7 @@ const STORED_ROWS = [
   { id: "p5", key: "BUSINESS_POS", name: "JATA AFTERCALL — Business POS — KES 499/month", priceKES: 499, durationDays: 30, isActive: true },
   { id: "p6", key: "ERP_PRO", name: "POS / ERP - PRO", priceKES: 3000, durationDays: 30, isActive: true },
   { id: "p7", key: "JATA_AUTOPILOT", name: "JATA Autopilot — KES 2,499/month", priceKES: 2499, durationDays: 30, isActive: true },
+  { id: "p8", key: "MJENGO_OS", name: "MJENGO OS — Business Management — KES 2,000/month", priceKES: 2000, durationDays: 30, isActive: true },
 ];
 
 const planCards = (html: string) =>
@@ -95,16 +99,16 @@ const planCards = (html: string) =>
 const renderHome = async () => renderToStaticMarkup(await HomePage());
 const renderPricing = async () => renderToStaticMarkup(await PricingPage());
 
-describe("homepage: the seven offers in the exact mobile-first order", () => {
-  it("renders exactly seven cards in the required order, one grid, no extra sections", async () => {
+describe("homepage: the eight products in the exact mobile-first order", () => {
+  it("renders the seven offers followed by MJENGO OS as the eighth card in one grid", async () => {
     state.fail = false;
     state.plans = STORED_ROWS;
     const html = await renderHome();
     const cards = planCards(html);
 
-    expect(cards.map((card) => card.key)).toEqual(REQUIRED_ORDER);
+    expect(cards.map((card) => card.key)).toEqual(HOMEPAGE_REQUIRED_ORDER);
     expect(html.match(/class="lp-plans"/g)).toHaveLength(1);
-    expect(html).toContain('data-plan-count="7"');
+    expect(html).toContain('data-plan-count="8"');
     // Names appear in the required order (first occurrence in the grid).
     const positions = REQUIRED_NAMES.map((name) => html.indexOf(name));
     expect(positions.every((index) => index >= 0)).toBe(true);
@@ -115,10 +119,29 @@ describe("homepage: the seven offers in the exact mobile-first order", () => {
     state.fail = true;
     try {
       const html = await renderHome();
-      expect(planCards(html).map((card) => card.key)).toEqual(REQUIRED_ORDER);
+      expect(planCards(html).map((card) => card.key)).toEqual(HOMEPAGE_REQUIRED_ORDER);
     } finally {
       state.fail = false;
     }
+  });
+
+  it("renders MJENGO OS eighth with its construction icon, stored price and separate product CTA", async () => {
+    state.fail = false;
+    state.plans = STORED_ROWS;
+    const html = await renderHome();
+    const cards = planCards(html);
+    const mjengo = cards.find((card) => card.key === "MJENGO_OS");
+    expect(cards.at(-1)?.key).toBe("MJENGO_OS");
+    expect(mjengo).toBeTruthy();
+    expect(mjengo!.inner).toContain("MJENGO OS");
+    expect(mjengo!.inner).toContain("Construction &amp; operations");
+    expect(mjengo!.inner).toContain('class="lp-plan__icon"');
+    expect(mjengo!.inner).toMatch(/lp-plan__icon"[^>]*>\s*<svg/);
+    expect(mjengo!.inner).toContain(">KES 2,000<");
+    expect(mjengo!.inner).toContain("per 30 days");
+    expect(mjengo!.inner).toContain('href="/products/mjengo-os"');
+    expect(mjengo!.inner).not.toContain("/register");
+    expect(mjengo!.inner).not.toContain("/checkout");
   });
 
   it("is the mobile reading order: one column by default, DOM order = visual order, no CSS reordering", () => {
