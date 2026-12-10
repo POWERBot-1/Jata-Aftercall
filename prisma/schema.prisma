@@ -834,6 +834,7 @@ model Payment {
   @@index([userId])
   @@index([businessId])
   @@index([orderId])
+  @@index([verifiedAt, status, purpose])
 }
 
 enum PaymentStatus {
