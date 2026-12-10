@@ -210,7 +210,7 @@ export default async function HomePage() {
                   </article>
                 );
               })}
-              <article className="lp-plan" data-product="MJENGO_OS" aria-label="MJENGO OS">
+              <article id="mjengo-os" className="lp-plan" data-product="MJENGO_OS" aria-label="MJENGO OS">
                 <span className="lp-plan__icon" aria-hidden="true">
                   <LandingIcon name="construction" />
                 </span>
