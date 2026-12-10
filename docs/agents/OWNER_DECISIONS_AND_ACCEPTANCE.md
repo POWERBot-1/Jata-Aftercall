@@ -82,3 +82,30 @@ items. It is recorded verbatim in `docs/agents/OWNER_DIRECTIVE_2026-12-09_FULL_P
 The text above this notice is preserved unedited. It accurately describes the authority that existed
 before 2026-12-09 and is retained for audit rather than rewritten. Where the two conflict within the
 directive's scope, the directive controls; everywhere else, this document controls.
+
+
+## Owner-approved commercial and operating rules — 2026-12-09
+
+The Platform Owner has supplied the following policy decisions for the agent programme. These supersede conflicting unmerged proposals and must be implemented as a versioned, auditable policy. Approval of these rules does not itself authorize live provider activation, financial transfers, production data changes, deployment or bypass of release gates.
+
+| Rule | Approved decision | Implementation boundary / remaining precision |
+|---|---|---|
+| Agent sales eligibility | At least **5 qualifying subscription-plan sales on average per working day**. | Evaluate over the monthly assessment period: qualifying paid plan sales divided by the configured working days in that period must be >= 5. Count distinct, provider-verified, non-refunded qualifying subscription sales; exclude applications, agent recruits, unpaid checkouts, duplicate events and non-plan payments. The authoritative working-day calendar/timezone and treatment of partial months must be configured and tested before activation. |
+| Commission ceiling | Commission is **capped at 30% of the value of each qualifying plan**. | 30% is a hard maximum, not an instruction to pay exactly 30%. The effective rate, commission value basis (including treatment of VAT, discounts, fees and taxes), rounding and effective date require explicit versioned configuration. No accrual or payable posting may exceed the cap; fail closed if the effective rate or basis is unresolved. |
+| Refund / reversal grounds | Reversal is subject to **valid unsatisfactory-service grounds**. | A refund request, chargeback notice or complaint alone is not sufficient. Require documented service complaint, evidence, reason code, review/decision, linkage to original payment and commission entry, and an idempotent audited reversal. Define reviewer authority, response windows, partial-refund treatment, appeal and treatment of provider-confirmed refunds before enabling financial reversals. |
+| Financial reconciliation | Reconcile **after each working day**. | A durable idempotent close must compare provider-settled payments/refunds/transfers with internal payment and commission ledgers; report unmatched, duplicate, late, reversed and unresolved items. Working-day calendar, cut-off, retry, sign-off and exception ownership remain operational configuration. |
+| Agent journey review | Complete authenticated agent journeys are reviewed **after every month**. | Monthly acceptance must exercise the full authenticated journey and role/tenant boundaries, including application, verification, activation, referral, qualifying sale, commission visibility, reports, payout status and privacy/account lifecycle. A monthly review does not replace per-change automated tests or security controls. |
+| Payout operations | Payout operations occur **monthly**. | Monthly batch only; no automatic transfer until payee ownership, payable-balance calculation, approval authority, tax/withholding treatment, transfer integration, idempotency, failure recovery and provider reconciliation are implemented and explicitly enabled. |
+| Daily reporting | **Daily reports are required.** | Daily report should separately show applications and active agents, qualifying plan sales and daily/monthly average against threshold, gross verified plan value, commission accrued/reversed/payable, refunds/disputes, reconciliation exceptions and payout status. Recipients, delivery channel, cut-off, retention and escalation are still to be configured. Never label application/referral registrations as sales. |
+
+### Eligibility calculation invariant
+
+For a completed monthly assessment period, average qualifying sales per working day = distinct qualifying subscription sales / configured working days. Eligibility requires a result >= 5. The numerator and denominator, timezone, period boundaries, late-arriving provider events, full/partial refunds and any approved exception must be persisted in the assessment evidence so the result can be reproduced. Do not silently substitute calendar days, elapsed days, business signup counts or a rolling daily average.
+
+### Financial safety invariants
+
+- Enforce the 30% maximum in the server-side policy evaluator and at the ledger-writing boundary; never trust browser-supplied rates or amounts.
+- Keep accrual, reversal and payout records append-only and idempotent, with immutable policy version/snapshot and source-event identifiers.
+- Do not backdate, silently edit or delete financial entries. Corrections use linked, audited compensating entries.
+- Daily reconciliation exceptions block affected amounts from becoming payable until resolved; monthly payout batches exclude unresolved or disputed balances.
+- Where a policy detail above is still marked unresolved, remain disabled/fail-closed rather than inventing a default.
