@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Pricing grid browser check — every homepage offer in one grid: the seven owner-ordered offers,
- * optional Front Desk Standard/Pro tiers after Starter, and MJENGO OS as the eighth base card.
+ * Pricing grid browser check — the seven owner-ordered offers plus MJENGO OS as the eighth card.
+ * Additional Front Desk tiers remain in their dedicated family block below this primary grid.
  * The check follows the actual active catalogue: Standard/Pro are optional until configured;
  * Voice is deliberately excluded until inbound voice reception is operational.
  *
@@ -58,18 +58,12 @@ const VIEWPORTS = [
   { label: "1366", width: 1366, height: 768, columns: 3 },
 ];
 
-// The authoritative commercial data this change must not alter. Order is the owner-mandated
-// 2026-10-29 mobile-first homepage sequence with the AI Front Desk 2.0 tiers directly after the
-// Starter card: Monthly, Annual, Front Desk Starter/Standard/Pro/Voice, Website Studio,
-// Business POS, JATA BOS PRO, JATA Autopilot. The three newer tiers exist only where their
-// stored PlanConfig rows exist (the seeded CI catalogue); production without optional tiers
-// renders eight cards: the seven established offers plus MJENGO OS.
+// The primary homepage grid preserves the seven named offers in owner order, then MJENGO OS.
+// Optional Front Desk Standard/Pro/Voice tiers remain visible in their separate family block.
 const EXPECTED = [
   { key: "MONTHLY", price: "KES 149", period: "per 30 days", cta: "/register" },
   { key: "ANNUAL", price: "KES 999", period: "per year", cta: "/register" },
   { key: "AI_BUSINESS_FRONT_DESK", price: "KES 499", period: "per 30 days", cta: "/register" },
-  { key: "AI_FRONT_DESK_STANDARD", price: "KES 999", period: "per 30 days", cta: "/register" },
-  { key: "AI_FRONT_DESK_PRO", price: "KES 1,999", period: "per 30 days", cta: "/register" },
   { key: "INTERACTIVE_BUSINESS", price: "KES 999", period: "per 30 days", cta: "/register" },
   { key: "BUSINESS_POS", price: "KES 499", period: "per 30 days", cta: "/dashboard/pos" },
   { key: "ERP_PRO", price: "KES 3,000", period: "per 30 days", cta: "/products/erp-pro" },
@@ -161,8 +155,8 @@ for (const viewport of VIEWPORTS) {
       actualKeys.every((key) => expectedKeys.includes(key)) &&
       ["MONTHLY", "ANNUAL", "AI_BUSINESS_FRONT_DESK", "INTERACTIVE_BUSINESS"].every((key) => actualKeys.includes(key)),
     `grids=${f.gridCount} cards=${f.cards.length} expectedActive=${expectedKeys.length}`);
-  check(`${viewport.label}px: Voice tier is not advertised before voice reception readiness`,
-    !actualKeys.includes("AI_FRONT_DESK_VOICE"));
+  check(`${viewport.label}px: Front Desk Standard/Pro/Voice stay in their dedicated family block`,
+    !["AI_FRONT_DESK_STANDARD", "AI_FRONT_DESK_PRO", "AI_FRONT_DESK_VOICE"].some((key) => actualKeys.includes(key)));
   check(`${viewport.label}px: every card renders a visible product icon`, f.cards.every((c) => c.iconVisible), f.cards.map((c) => `${c.key}:${c.iconVisible}`).join(" | "));
   check(`${viewport.label}px: no separate POS section`, !f.separatePosSection);
   check(`${viewport.label}px: no separate MJENGO section`, !f.separateMjengoSection);
