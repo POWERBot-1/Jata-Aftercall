@@ -76,6 +76,10 @@ describe("homepage plan cards", () => {
     for (const name of expectedOrder) expect(grid, name).toContain(name);
     expect(html).not.toContain('id="business-pos-heading"');
     expect(html.match(/class="lp-plan"/g)).toHaveLength(8);
+    const autopilotPosition = html.indexOf('data-plan="JATA_AUTOPILOT"');
+    const mjengoPosition = html.indexOf('data-product="MJENGO_OS"');
+    expect(autopilotPosition).toBeGreaterThanOrEqual(0);
+    expect(mjengoPosition).toBeGreaterThan(autopilotPosition);
     expect(html).not.toContain(">Interactive Business<");
   };
 
