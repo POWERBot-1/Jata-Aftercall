@@ -144,9 +144,8 @@ export default async function HomePage() {
             </div>
 
             <div className="lp-plans" data-plan-count={plans.length + 1}>
-              {/* Tier cards display the approved tier price (displayTierPricing) so this grid
-                  and the family block below can never disagree; all other cards keep the
-                  stored-price-wins rule. */}
+              {/* The page-plan cards use the approved tier price (displayTierPricing); owner
+                  products keep their stored-price-wins rule and separate purchase routes. */}
               {plans.map((raw) => {
                 const p = displayTierPricing(raw);
                 // The POS, JATA BOS PRO and JATA Autopilot are cards in this grid but never
