@@ -13,15 +13,16 @@ export default function AgentsPage() {
     >
       <MarketingSection title="Programme availability" id="availability">
         <div className="mk-prose">
-          <p>Applications can be submitted using an existing account, but phone verification, agent activation, referral links and the full sales dashboard are not yet available.</p>
-          <p>Submitting an application does not activate you as an agent. Programme terms and verification must be available before activation.</p>
+          <p>Existing-account applications are available. Phone ownership verification and administrator activation controls have been implemented, but remain disabled until an approved live verification channel and programme eligibility rules are in place.</p>
+          <p>Consent-based referral links and application attribution are also implemented behind disabled controls. They currently record agent registration or application evidence only — not referred business sales, verified payments or commission eligibility. A full sales and earnings dashboard, verified commission accrual and payouts are not available.</p>
+          <p>Submitting an application does not activate you as an agent. Programme terms, eligibility review and approved verification must be in place before activation.</p>
         </div>
         <div className="mk-btn-row"><Link href="/agents/apply" className="mk-btn">Apply using an existing account</Link><Link href="/agents/dashboard" className="mk-btn mk-btn--ghost">View application status</Link></div>
       </MarketingSection>
       <MarketingSection title="How the programme is intended to work" id="how-it-works" tone="cream">
         <div className="mk-prose">
-          <p>Agents will be able to introduce businesses directly. Recruiting another agent is separate from referring a business and does not automatically earn a reward.</p>
-          <p>Registration alone will not guarantee a commission. Eligibility will depend on verified transactions and approved programme rules. Commission rates, payment schedules and payout arrangements have not been activated.</p>
+          <p>The current referral capability is limited to consented agent registration and application evidence. It does not yet attribute a merchant's business signup or subscription sale. Recruiting another agent is separate from referring a business and does not automatically earn a reward.</p>
+          <p>Registration alone does not guarantee activation or a commission. Any future earning must depend on verified transactions and an approved, versioned programme policy. Commission rates, payment schedules and payout arrangements have not been activated.</p>
           <p>Agents will be expected to respect privacy, obtain appropriate consent and give businesses accurate information. Eligibility and the agent agreement will be provided before applications open.</p>
         </div>
         <div className="mk-btn-row">
