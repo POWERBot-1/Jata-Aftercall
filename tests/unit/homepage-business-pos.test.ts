@@ -5,9 +5,9 @@
  * was deployed and reachable from the dashboard, but an owner had no way to find it from the public
  * site. That entry used to be a standalone promotional block below the pricing section.
  *
- * Product decision (2026-10-25, revised 2026-10-27): the POS is the sixth (last) card of the
- * *same* pricing grid as the four page plans, so no plan is isolated in its own section. The
- * commercial and security behaviour
+ * Product decision (2026-10-25, revised 2026-10-27): the POS stays fifth in the shared grid.
+ * The homepage now keeps the seven established offers in order and appends MJENGO OS eighth.
+ * The commercial and security behaviour
  * is unchanged: the card names the product, shows the price the server owns, says plainly that the
  * POS switches on only after Paystack confirms payment, and links into the existing
  * `/dashboard/pos` flow. The POS is still a private plan key (`PRIVATE_PLAN_KEYS`), so it is not a
@@ -64,7 +64,7 @@ const gridMarkup = (html: string) => {
 };
 
 describe("the homepage renders the Business POS in the shared pricing grid (2026-10-25)", () => {
-  it("keeps the POS fifth in the one grid under the 2026-10-29 owner order", async () => {
+  it("keeps the POS fifth and MJENGO OS eighth in the one grid", async () => {
     const html = await renderHome();
     const cards = planCards(html);
 
@@ -76,10 +76,11 @@ describe("the homepage renders the Business POS in the shared pricing grid (2026
       "BUSINESS_POS",
       "ERP_PRO",
       "JATA_AUTOPILOT",
+      "MJENGO_OS",
     ]);
-    // One grid container holds all seven cards.
+    // One grid container holds all eight primary product cards.
     expect(html.match(/class="lp-plans"/g)).toHaveLength(1);
-    expect(html).toContain('data-plan-count="7"');
+    expect(html).toContain('data-plan-count="8"');
     expect(gridMarkup(html)).toContain('data-plan="BUSINESS_POS"');
   });
 
@@ -178,7 +179,7 @@ describe("the homepage renders the Business POS in the shared pricing grid (2026
     expect(cards.find((card) => card.key === "BUSINESS_POS")!.inner).not.toContain('href="/register"');
   });
 
-  it("still renders all seven cards when the database is unavailable (the existing fallback)", async () => {
+  it("still renders all eight primary cards when the database is unavailable", async () => {
     const db = await import("@/lib/db");
     const findMany = db.default.planConfig.findMany as unknown as { mockImplementationOnce: (fn: () => Promise<never>) => void };
     findMany.mockImplementationOnce(async () => {
@@ -194,6 +195,7 @@ describe("the homepage renders the Business POS in the shared pricing grid (2026
       "BUSINESS_POS",
       "ERP_PRO",
       "JATA_AUTOPILOT",
+      "MJENGO_OS",
     ]);
     expect(html).toContain("Monthly — KES 149/month");
     expect(html).toContain("Annual — KES 999/year");
