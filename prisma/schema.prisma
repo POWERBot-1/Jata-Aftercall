@@ -545,6 +545,11 @@ model Business {
   erpConfiguration        ErpConfiguration?
   erpSubscription         ErpSubscription?
   erpEntitlement          ErpEntitlement?
+  mjengoSubscription      MjengoSubscription?
+  mjengoEntitlement       MjengoEntitlement?
+  mjengoPayrollRuns       MjengoPayrollRun[]
+  mjengoPayrollLines      MjengoPayrollLine[]
+  mjengoPayrollEvents     MjengoPayrollEvent[]
   erpAccounts             ErpAccount[]
   erpPeriods              ErpPeriod[]
   erpJournals             ErpJournal[]
@@ -1683,6 +1688,7 @@ model PosStaff {
   id                String    @id @default(cuid())
   businessId        String
   business          Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  mjengoPayrollLines MjengoPayrollLine[]
   userId            String?
   name              String
   phone             String?
@@ -1694,6 +1700,7 @@ model PosStaff {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
+  @@unique([id, businessId])
   @@index([businessId, roleKey])
   @@index([businessId, userId])
 }
@@ -4881,4 +4888,113 @@ model ProductLifecycleExecutionEvent {
   createdAt   DateTime @default(now())
   @@index([taskId, createdAt])
   @@index([eventType, createdAt])
+}
+
+model MjengoSubscription {
+  id               String   @id @default(cuid())
+  businessId       String   @unique
+  business         Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId           String
+  planId           String
+  planKey          String   @default("MJENGO_OS")
+  status           String   @default("PENDING")
+  startAt          DateTime?
+  expiresAt        DateTime?
+  graceUntil       DateTime?
+  paymentId        String?
+  paymentReference String?
+  cancelledAt      DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([businessId, status])
+  @@index([paymentId])
+}
+
+/// MJENGO OS entitlement is isolated from ERP PRO and POS entitlements.
+model MjengoEntitlement {
+  id          String   @id @default(cuid())
+  businessId  String   @unique
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  packageKey  String   @default("MJENGO_OS")
+  status      String   @default("NONE")
+  activatedAt DateTime?
+  expiresAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([businessId, status])
+}
+
+
+/// Active ERP PRO subscription storage, separate from legacy shared ERP rows and MJENGO OS.
+
+
+/// Tenant-scoped payroll batch. Draft totals are calculated only from owner-supplied amounts;
+/// statutory deductions and external disbursement are never inferred or simulated.
+model MjengoPayrollRun {
+  id             String   @id @default(cuid())
+  businessId     String
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  periodStart    DateTime
+  periodEnd      DateTime
+  status         String   @default("DRAFT")
+  grossKES       Int
+  deductionsKES  Int
+  netKES         Int
+  idempotencyKey String
+  createdById    String
+  approvedById   String?
+  approvedAt     DateTime?
+  paidAt         DateTime?
+  paymentAttestedById String?
+  payoutReference String?
+  lines          MjengoPayrollLine[]
+  events         MjengoPayrollEvent[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([businessId, idempotencyKey])
+  @@unique([id, businessId])
+  @@unique([businessId, periodStart, periodEnd])
+  @@index([businessId, status, periodStart])
+}
+
+model MjengoPayrollLine {
+  id                String   @id @default(cuid())
+  businessId        String
+  business          Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  runId             String
+  run               MjengoPayrollRun @relation(fields: [runId, businessId], references: [id, businessId], onDelete: Cascade)
+  staffId           String
+  staff             PosStaff @relation(fields: [staffId, businessId], references: [id, businessId], onDelete: Restrict)
+  staffNameSnapshot String
+  grossKES          Int
+  deductionsKES     Int
+  netKES            Int
+  deductionNote     String?  @db.Text
+  createdAt         DateTime @default(now())
+
+  @@unique([runId, staffId])
+  @@index([businessId, staffId, createdAt])
+}
+
+
+/// Append-only audit trail for payroll approval and owner-attested external payment.
+model MjengoPayrollEvent {
+  id          String   @id @default(cuid())
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  runId       String
+  run         MjengoPayrollRun @relation(fields: [runId, businessId], references: [id, businessId], onDelete: Restrict)
+  eventType   String
+  fromStatus  String
+  toStatus    String
+  actorId     String
+  reason      String?  @db.Text
+  metadataJson String? @db.Text
+  createdAt   DateTime @default(now())
+
+  @@index([businessId, createdAt])
+  @@index([runId, createdAt])
 }

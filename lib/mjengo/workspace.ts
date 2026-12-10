@@ -4,8 +4,8 @@
  * Every read here is tenant-scoped by `businessId` and returns only what the workspace renders:
  * counts and short lists that the underlying module already owns. Nothing is synthesised — an
  * unavailable model (offline build, module not deployed) returns an empty list, never an invented
- * number, and a payroll figure is never computed because no payroll ledger exists in this
- * codebase (see WORKFORCE below).
+ * number. Payroll values come only from the persisted MJENGO payroll ledger; an unavailable ledger
+ * is reported as unavailable rather than being presented as an empty payroll history.
  *
  * The gate is applied by `requireMjengoAccess` in the page, before any loader runs. Loaders
  * therefore take the already-authorized businessId and never accept a client-supplied scope.
@@ -236,29 +236,43 @@ export async function loadAccountingOverview(businessId: string) {
 }
 
 /**
- * Workforce.
+ * Workforce and payroll preparation ledger.
  *
- * There is no payroll ledger in this codebase: `PosStaff` stores staff identity, role and branch,
- * and no salary, deduction, payslip or statutory-remittance table exists. The workspace therefore
- * reports staff and absence-of-payroll honestly instead of computing a wage figure. Payroll is
- * labelled BLOCKED in the report, not simulated.
+ * Payroll values are explicit owner-entered amounts. The platform does not infer statutory
+ * deductions, calculate tax obligations, or claim that a bank/provider disbursement occurred.
  */
-export async function loadWorkforceOverview(businessId: string) {
+export async function loadWorkforceOverview(businessId: string, options: { includePayroll?: boolean } = {}) {
   const staff = await safe(
     async () =>
       model("posStaff")
         ? await model("posStaff").findMany({
             where: { businessId },
-            select: { id: true, name: true, role: true, isActive: true, branchId: true },
+            select: { id: true, name: true, roleKey: true, isActive: true, branchId: true },
             orderBy: { name: "asc" },
             take: 100,
           })
         : [],
     [] as any[],
   );
+  const includePayroll = options.includePayroll !== false;
+  const payrollRuns = includePayroll ? await safe(
+    async () => {
+      const payrollModel = model("mjengoPayrollRun");
+      if (!payrollModel) throw new Error("MJENGO payroll model is unavailable.");
+      return await payrollModel.findMany({
+        where: { businessId },
+        orderBy: [{ periodStart: "desc" }, { createdAt: "desc" }],
+        take: 20,
+        include: { lines: { orderBy: { staffNameSnapshot: "asc" } } },
+      });
+    },
+    null as any,
+  ) : null;
   return {
     staff,
-    payroll: { available: false as const, reason: "No payroll, payslip or statutory-remittance ledger exists in this deployment." },
+    // Never turn a missing table, unavailable model or failed query into a false "no payroll" state.
+    // Non-owners do not trigger a payroll query at all.
+    payroll: { available: includePayroll && Array.isArray(payrollRuns), runs: Array.isArray(payrollRuns) ? payrollRuns : [] },
   };
 }
 

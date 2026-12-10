@@ -27,6 +27,8 @@ const POS_MIGRATIONS = [
   "20261102000000_pos_report_snapshots",
   "20261103000000_pos_categories",
   "20261104000000_pos_repayment_idempotency",
+  // MJENGO adds a composite staff key so payroll lines cannot cross business boundaries.
+  "20261209100000_mjengo_payroll_ledger",
 ];
 const migration = POS_MIGRATIONS.map((dir) => readFileSync(path.join(root, "prisma/migrations", dir, "migration.sql"), "utf8")).join("\n");
 const storeSource = readFileSync(path.join(root, "lib/pos/store.ts"), "utf8");

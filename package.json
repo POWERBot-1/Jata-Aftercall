@@ -15,6 +15,7 @@
     "test:e2e": "vitest run tests/e2e/interactive-business-journey.test.ts",
     "test:e2e:pos": "vitest run tests/e2e/business-pos-journey.test.ts",
     "test:e2e:hub": "vitest run tests/e2e/business-hub-journey.test.ts",
+    "test:e2e:mjengo": "vitest run tests/e2e/mjengo-workforce-journey.test.ts",
     "test:db:migrations": "node scripts/test-local-postgres-migrations.mjs",
     "seed": "tsx prisma/seed.ts",
     "demo:restore": "tsx scripts/restore-demo-businesses.ts",
