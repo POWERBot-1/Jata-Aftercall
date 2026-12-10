@@ -189,21 +189,14 @@ describe("homepage: the four AI Front Desk tiers live in the pricing experience"
       expect(standard.inner).toContain(tierStatus);
       expect(pro.inner).toContain(tierStatus);
 
-      // Out-of-spec stored tier rows (fail-closed PLAN_PRICING_INVALID): the grid must show
-      // the approved price, never the refused stored price, so the grid and the family block
-      // on the same page can never print conflicting prices (Codex P2 on PR #88).
+      // Standard/Pro tiers stay in their dedicated family block, not the eight-card primary
+      // product grid. Invalid stored prices must never appear in that family block.
       if (name === "mismatch") {
-        const gridPro = planCardInner(html, "AI_FRONT_DESK_PRO");
-        const gridStandard = planCardInner(html, "AI_FRONT_DESK_STANDARD");
-        expect(gridPro, "grid renders the Pro tier card").not.toBeNull();
-        expect(gridStandard, "grid renders the Standard tier card").not.toBeNull();
-        expect(gridPro!).toContain("KES 1,999");
-        expect(gridStandard!).toContain("KES 999");
-        // The refused stored price must appear on neither the grid card nor the family card
-        // (page-level absence is not asserted: the hero demo carries unrelated sample prices).
-        expect(gridPro!).not.toContain("2,500");
+        expect(planCardInner(html, "AI_FRONT_DESK_PRO")).toBeNull();
+        expect(planCardInner(html, "AI_FRONT_DESK_STANDARD")).toBeNull();
+        expect(pro.inner).toContain("KES 1,999");
+        expect(standard.inner).toContain("KES 999");
         expect(pro.inner).not.toContain("2,500");
-        expect(gridStandard!).not.toContain("900");
         expect(standard.inner).not.toContain("900");
       }
 

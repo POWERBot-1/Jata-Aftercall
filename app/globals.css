@@ -3416,41 +3416,7 @@ button:focus-visible {
 .lp-front-desk .mk-grid { margin-top: 1rem; }
 .lp-front-desk__all { margin-top: 1.25rem; }
 
-/* Dedicated MJENGO OS homepage identity: construction tower-crane mark, warm site amber,
-   and a restrained highlighted card. Scoped to this one product card only. */
-.lp-front-desk#mjengo-os .mk-card[data-product="MJENGO_OS"] {
-  border-color: rgba(240, 160, 60, 0.5);
-  background: linear-gradient(135deg, #fffdf8 0%, #fff7e9 100%);
-}
-.mjengo-home-card__heading {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  margin-bottom: 1rem;
-}
-.mjengo-home-icon {
-  display: grid;
-  width: 3.5rem;
-  height: 3.5rem;
-  flex: 0 0 3.5rem;
-  place-items: center;
-  border: 1px solid rgba(180, 83, 9, 0.22);
-  border-radius: 1rem;
-  background: linear-gradient(145deg, #f7bd68 0%, #e58a2b 100%);
-  color: #24170b;
-  box-shadow: 0 8px 22px rgba(180, 83, 9, 0.18);
-}
-.mjengo-home-icon svg { width: 2rem; height: 2rem; }
-.mjengo-home-card__eyebrow {
-  margin: 0 0 0.2rem !important;
-  color: #92400e !important;
-  font-size: 0.66rem !important;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  line-height: 1.3 !important;
-  text-transform: uppercase;
-}
-.mjengo-home-card__heading h3 { margin: 0; font-size: 1.15rem; font-weight: 850; letter-spacing: -0.025em; }
+/* MJENGO OS now uses the same lp-plan icon chip, spacing and typography as all seven peers. */
 @media (min-width: 620px) { .lp-pricing .lp-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /*
  * Offers, one grid: three across on a desktop in full rows plus a centred last card (3 + 3 + 1 …)
@@ -3469,7 +3435,11 @@ button:focus-visible {
   .lp-pricing .lp-plans .lp-plan { grid-column: span 2; }
   .lp-pricing .lp-plans[data-plan-count="5"] .lp-plan:nth-child(4) { grid-column: 2 / span 2; }
   .lp-pricing .lp-plans[data-plan-count="5"] .lp-plan:nth-child(5) { grid-column: 4 / span 2; }
+  /* The /pricing catalogue retains its seven-offer layout; the homepage's eight-card grid
+     centres its final pair on desktop. */
   .lp-pricing .lp-plans[data-plan-count="7"] .lp-plan:nth-child(7) { grid-column: 3 / span 2; }
+  .lp-pricing .lp-plans[data-plan-count="8"] .lp-plan:nth-child(7) { grid-column: 2 / span 2; }
+  .lp-pricing .lp-plans[data-plan-count="8"] .lp-plan:nth-child(8) { grid-column: 4 / span 2; }
   .lp-pricing .lp-plans[data-plan-count="10"] .lp-plan:nth-child(10) { grid-column: 3 / span 2; }
 }
 

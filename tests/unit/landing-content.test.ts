@@ -193,15 +193,22 @@ describe("landing copy makes no unverified claim", () => {
     expect(icons).toContain('aria-hidden="true"');
   });
 
-  it("gives MJENGO OS a dedicated construction icon on the homepage", () => {
+  it("places MJENGO OS as the eighth homepage pricing card with the shared product icon", () => {
     const page = readFileSync(path.join(root, "app/page.tsx"), "utf8");
     const icons = readFileSync(path.join(root, "components/landing/Icons.tsx"), "utf8");
     const landing = readFileSync(path.join(root, "lib/landing.ts"), "utf8");
+    const pricing = readFileSync(path.join(root, "lib/pricing.ts"), "utf8");
     expect(landing).toContain('| "construction"');
     expect(icons).toMatch(/construction:\s*\(/);
+    expect(page).toContain('data-plan="MJENGO_OS"');
     expect(page).toContain('data-product="MJENGO_OS"');
-    expect(page).toContain('className="mjengo-home-icon"');
     expect(page).toContain('<LandingIcon name="construction" />');
+    expect(page).toContain('data-plan-count={plans.length + 1}');
+    expect(page).toContain('href="/products/mjengo-os"');
+    expect(page).not.toContain('id="mjengo-os"');
+    // It is a homepage display card only; the shared pricing helper keeps it private.
+    expect(pricing).toContain('"MJENGO_OS"');
+    expect(pricing).toMatch(/MJENGO OS remains deliberately absent from this helper/);
   });
 
   it("keeps the JATA BOS PRO card truthful: renamed product, separate from POS, exclusions stated, no eTIMS claim", () => {

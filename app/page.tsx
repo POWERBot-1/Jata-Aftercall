@@ -9,7 +9,7 @@ import { getSession } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { formatNumber } from "@/lib/format";
 import { FALLBACK_PLANS, HOMEPAGE_AUTOPILOT_PLAN_KEY, HOMEPAGE_ERP_PRO_PLAN_KEY, homepagePlanCards, planDisplayName, type HomepagePlanCard } from "@/lib/pricing";
-import { AI_FRONT_DESK_VOICE_KEY, FRONT_DESK_TIER_KEYS } from "@/lib/frontDeskTiers";
+import { AI_FRONT_DESK_VOICE_KEY, AI_FRONT_DESK_STANDARD_KEY, AI_FRONT_DESK_PRO_KEY, FRONT_DESK_TIER_KEYS } from "@/lib/frontDeskTiers";
 import { getVoiceReadiness } from "@/lib/telnyx/voice-readiness";
 import { displayTierPricing, frontDeskFamilyCard } from "@/lib/productCatalogue";
 import { POS_PLAN_KEY } from "@/lib/pos/entitlement";
@@ -34,13 +34,11 @@ export const dynamic = "force-dynamic";
  *     JATA Autopilot plans never become payable choices. Marketing order comes from
  *     `homepagePlanCards()`.
  *   • A database failure falls back to every advertised plan, not just the original two.
- *   • Under the 2026-10-29 mobile-first owner order the grid runs Monthly, Annual, AI Business
- *     Front Desk, Website Studio, Business POS, JATA BOS PRO, JATA Autopilot — the exact mobile
- *     reading order, since the grid is a single column on phones. The three owner-only products
- *     keep their own CTAs: Business POS links to the authenticated `/dashboard/pos` flow, JATA
- *     BOS PRO to its public detail page `/products/erp-pro`, and the standard JATA Autopilot
- *     package to `/dashboard/autopilot` — never to `/register` or the business-page checkout —
- *     and their prices are the stored plan prices, so showing the cards grants nothing.
+ *   • The mobile-first grid keeps the seven existing offers in their approved order, then adds
+ *     MJENGO OS as the eighth, presentation-only card. Its icon shares the same card treatment;
+ *     its separate product route and workspace payment/entitlement gates remain unchanged.
+ *     Business POS links to `/dashboard/pos`, JATA BOS PRO to `/products/erp-pro`, Autopilot to
+ *     `/dashboard/autopilot`, and MJENGO OS to `/products/mjengo-os` — never to page checkout.
  *   • The four fictional demo cards show active services only; fallback content is labelled
  *     synthetic. Links require the dedicated demo owner, no non-demo payment rows, and a published
  *     ACTIVE business with active services — not a matching slug alone.
@@ -59,13 +57,20 @@ export default async function HomePage() {
   // shows the tier, gated, so the complete approved package family is discoverable here
   // without visiting /products first (customer-interface completion directive).
   const plans = homepagePlanCards(storedPlans.length > 0 ? storedPlans : FALLBACK_PLANS)
-    .filter((plan) => plan.key !== "AI_FRONT_DESK_VOICE");
+    // Keep the eight primary product cards in the requested order. Standard/Pro/Voice remain
+    // discoverable in the dedicated four-tier family block below, not interleaved as extra icons.
+    .filter((plan) =>
+      plan.key !== AI_FRONT_DESK_VOICE_KEY &&
+      plan.key !== AI_FRONT_DESK_STANDARD_KEY &&
+      plan.key !== AI_FRONT_DESK_PRO_KEY
+    );
   const mjengoPlan = storedPlans.find((plan) => plan.key === "MJENGO_OS") ?? null;
   const mjengoPlanValid = Boolean(mjengoPlan && mjengoPlan.priceKES === MJENGO_PLAN_PRICE_KES && mjengoPlan.durationDays === MJENGO_PLAN_DURATION_DAYS);
 
   // The four AI Front Desk 2.0 tiers, at the approved tier prices, with availability from
   // the same price-matched catalogue row and Voice provider gate /products uses. The grid
-  // above keeps the owner-mandated seven cards; this family block is presentation only —
+  // above keeps the seven helper-managed offers plus the separate MJENGO OS eighth card;
+  // this family block is presentation only —
   // it never starts checkout and never grants an entitlement.
   const voiceReadiness = getVoiceReadiness();
   const frontDeskFamily = FRONT_DESK_TIER_KEYS.map((key) =>
@@ -138,10 +143,9 @@ export default async function HomePage() {
               </div>
             </div>
 
-            <div className="lp-plans" data-plan-count={plans.length}>
-              {/* Tier cards display the approved tier price (displayTierPricing) so this grid
-                  and the family block below can never disagree; all other cards keep the
-                  stored-price-wins rule. */}
+            <div className="lp-plans" data-plan-count={plans.length + 1}>
+              {/* The page-plan cards use the approved tier price (displayTierPricing); owner
+                  products keep their stored-price-wins rule and separate purchase routes. */}
               {plans.map((raw) => {
                 const p = displayTierPricing(raw);
                 // The POS, JATA BOS PRO and JATA Autopilot are cards in this grid but never
@@ -211,6 +215,54 @@ export default async function HomePage() {
                   </article>
                 );
               })}
+
+              {/* MJENGO OS is PRIVATE and deliberately stays outside homepagePlanCards so it
+                  cannot enter any public payable-plan list. This eighth homepage card is
+                  presentation only; the product page owns its separate workspace purchase flow. */}
+              <article
+                className="lp-plan"
+                data-featured="false"
+                data-plan="MJENGO_OS"
+                data-product="MJENGO_OS"
+                aria-label="MJENGO OS — Construction & operations"
+              >
+                <span className="lp-plan__icon" aria-hidden="true">
+                  <LandingIcon name="construction" />
+                </span>
+                <p className="lp-plan__name">MJENGO OS</p>
+                <span className="lp-plan__badge">Construction &amp; operations</span>
+                <p className="lp-plan__price">
+                  {mjengoPlanValid && mjengoPlan
+                    ? `KES ${formatNumber(mjengoPlan.priceKES)}`
+                    : "Pricing currently unavailable"}
+                </p>
+                <p className="lp-plan__period">
+                  {mjengoPlanValid && mjengoPlan
+                    ? `per ${mjengoPlan.durationDays} days • ${mjengoPlan.durationDays} days access`
+                    : "Billing details unavailable"}
+                </p>
+                <p className="lp-plan__blurb">
+                  A dedicated workspace for business operations, separate from Business POS and JATA BOS PRO.
+                </p>
+                <ul className="lp-plan__includes">
+                  {[
+                    "Projects, jobs and materials",
+                    "Procurement, sales and customers",
+                    "Workforce, accounting and reports",
+                  ].map((item) => (
+                    <li key={item}>
+                      <span className="lp-plan__tick" aria-hidden="true">✓</span>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <Link href="/products/mjengo-os" className="lp-plan__cta">
+                  Explore MJENGO OS
+                </Link>
+                <p className="lp-plan__fine">
+                  <Link href="/pricing#mjengo-plan">View plans →</Link>
+                </p>
+              </article>
             </div>
 
             {/* The complete AI Front Desk 2.0 family lives inside the pricing experience so
@@ -249,32 +301,6 @@ export default async function HomePage() {
                   See the complete product catalogue <span aria-hidden="true">→</span>
                 </Link>
               </p>
-            </div>
-
-            <div className="lp-front-desk" id="mjengo-os">
-              <p className="lp-kicker lp-kicker--light">Business management</p>
-              <h3 className="lp-h2 lp-h2--light">MJENGO OS</h3>
-              <p className="lp-lede lp-lede--light">
-                A dedicated workspace for business operations — sales, stock, procurement, customers,
-                accounting and reports. Separate from Business POS and JATA BOS PRO.
-              </p>
-              <div className="mk-grid">
-                <article className="mk-card" data-product="MJENGO_OS">
-                  <div className="mjengo-home-card__heading">
-                    <span className="mjengo-home-icon" aria-hidden="true">
-                      <LandingIcon name="construction" />
-                    </span>
-                    <div>
-                      <p className="mjengo-home-card__eyebrow">Construction & operations</p>
-                      <h3>MJENGO OS</h3>
-                    </div>
-                  </div>
-                  <p className="mk-card__price">{mjengoPlanValid && mjengoPlan ? `KES ${formatNumber(mjengoPlan.priceKES)} / ${mjengoPlan.durationDays} days` : "Pricing currently unavailable"}</p>
-                  <p>Explore projects and jobs, materials, procurement, sales, customers, workforce, accounting and reports.</p>
-                  <Link href="/products/mjengo-os">View MJENGO OS details →</Link>
-                  <Link href="/pricing#mjengo-plan">View plans →</Link>
-                </article>
-              </div>
             </div>
 
             <p className="lp-pricing__note">

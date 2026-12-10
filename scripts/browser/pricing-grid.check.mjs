@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 /**
- * Pricing grid browser check — every catalogue offer in one grid (2026-10-29 owner order with
- * the AI Front Desk 2.0 tiers slotted after Starter: Monthly, Annual, Front Desk
- * Starter/Standard/Pro/Voice, Website Studio, Business POS, JATA BOS PRO, JATA Autopilot).
+ * Pricing grid browser check — the seven owner-ordered offers plus MJENGO OS as the eighth card.
+ * Additional Front Desk tiers remain in their dedicated family block below this primary grid.
  * The check follows the actual active catalogue: Standard/Pro are optional until configured;
  * Voice is deliberately excluded until inbound voice reception is operational.
  *
@@ -22,8 +21,8 @@
  *      line up; every card renders a visible product icon.
  *   5. The order, prices, billing periods and CTA destinations are the authoritative ones, with
  *      the Business POS card ending in `/dashboard/pos`, the JATA BOS PRO card in
- *      `/products/erp-pro`, the JATA Autopilot card in `/dashboard/autopilot` and the page plans
- *      in `/register`.
+ *      `/products/erp-pro`, Autopilot in `/dashboard/autopilot`, MJENGO OS in
+ *      `/products/mjengo-os`, and the page plans in `/register`.
  *
  * Set SHOT_DIR to write screenshots (JPEG) for review. Exits 2 when Chrome is missing, so a run
  * without a browser is reported as NOT RUN rather than as a pass.
@@ -59,22 +58,17 @@ const VIEWPORTS = [
   { label: "1366", width: 1366, height: 768, columns: 3 },
 ];
 
-// The authoritative commercial data this change must not alter. Order is the owner-mandated
-// 2026-10-29 mobile-first homepage sequence with the AI Front Desk 2.0 tiers directly after the
-// Starter card: Monthly, Annual, Front Desk Starter/Standard/Pro/Voice, Website Studio,
-// Business POS, JATA BOS PRO, JATA Autopilot. The three newer tiers exist only where their
-// stored PlanConfig rows exist (the seeded CI catalogue); production pre-migration renders the
-// original seven cards.
+// The primary homepage grid preserves the seven named offers in owner order, then MJENGO OS.
+// Optional Front Desk Standard/Pro/Voice tiers remain visible in their separate family block.
 const EXPECTED = [
   { key: "MONTHLY", price: "KES 149", period: "per 30 days", cta: "/register" },
   { key: "ANNUAL", price: "KES 999", period: "per year", cta: "/register" },
   { key: "AI_BUSINESS_FRONT_DESK", price: "KES 499", period: "per 30 days", cta: "/register" },
-  { key: "AI_FRONT_DESK_STANDARD", price: "KES 999", period: "per 30 days", cta: "/register" },
-  { key: "AI_FRONT_DESK_PRO", price: "KES 1,999", period: "per 30 days", cta: "/register" },
   { key: "INTERACTIVE_BUSINESS", price: "KES 999", period: "per 30 days", cta: "/register" },
   { key: "BUSINESS_POS", price: "KES 499", period: "per 30 days", cta: "/dashboard/pos" },
   { key: "ERP_PRO", price: "KES 3,000", period: "per 30 days", cta: "/products/erp-pro" },
   { key: "JATA_AUTOPILOT", price: "KES 2,499", period: "per 30 days", cta: "/dashboard/autopilot" },
+  { key: "MJENGO_OS", price: "KES 2,000", period: "per 30 days", cta: "/products/mjengo-os" },
 ];
 
 const browser = await puppeteer.launch({
@@ -141,6 +135,7 @@ const facts = (page) =>
       strayCards: cards.filter((card) => !grid || !grid.contains(card)).length,
       columns: grid ? getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length : 0,
       separatePosSection: Boolean(document.querySelector("#business-pos-heading")),
+      separateMjengoSection: Boolean(document.querySelector("#mjengo-os")),
     };
   });
 
@@ -160,10 +155,11 @@ for (const viewport of VIEWPORTS) {
       actualKeys.every((key) => expectedKeys.includes(key)) &&
       ["MONTHLY", "ANNUAL", "AI_BUSINESS_FRONT_DESK", "INTERACTIVE_BUSINESS"].every((key) => actualKeys.includes(key)),
     `grids=${f.gridCount} cards=${f.cards.length} expectedActive=${expectedKeys.length}`);
-  check(`${viewport.label}px: Voice tier is not advertised before voice reception readiness`,
-    !actualKeys.includes("AI_FRONT_DESK_VOICE"));
+  check(`${viewport.label}px: Front Desk Standard/Pro/Voice stay in their dedicated family block`,
+    !["AI_FRONT_DESK_STANDARD", "AI_FRONT_DESK_PRO", "AI_FRONT_DESK_VOICE"].some((key) => actualKeys.includes(key)));
   check(`${viewport.label}px: every card renders a visible product icon`, f.cards.every((c) => c.iconVisible), f.cards.map((c) => `${c.key}:${c.iconVisible}`).join(" | "));
   check(`${viewport.label}px: no separate POS section`, !f.separatePosSection);
+  check(`${viewport.label}px: no separate MJENGO section`, !f.separateMjengoSection);
   check(`${viewport.label}px: no horizontal overflow`, f.docScrollWidth <= f.viewport && f.cards.every((c) => c.box.right <= f.viewport + 0.5 && c.box.left >= -0.5), `scrollWidth=${f.docScrollWidth} viewport=${f.viewport}`);
   check(`${viewport.label}px: no card content spills outside its card`, f.cards.every((c) => !c.overflowsCard));
 
@@ -207,8 +203,10 @@ for (const viewport of VIEWPORTS) {
   const bosIndex = f.cards.findIndex((e) => e.key === "ERP_PRO");
   const autopilotIndex = f.cards.findIndex((e) => e.key === "JATA_AUTOPILOT");
   const posIndex = f.cards.findIndex((e) => e.key === "BUSINESS_POS");
-  check(`${viewport.label}px: the BOS PRO card is second-to-last and links to its product page`, f.cards[bosIndex]?.key === "ERP_PRO" && f.cards[bosIndex]?.ctaText === "Explore JATA BOS PRO" && f.cards[bosIndex]?.name.includes("JATA BOS PRO") && f.cards[bosIndex]?.ctaHref === "/products/erp-pro", f.cards[bosIndex]?.ctaText ?? "missing");
-  check(`${viewport.label}px: the Autopilot card is last and keeps its own CTA`, f.cards[autopilotIndex]?.key === "JATA_AUTOPILOT" && f.cards[autopilotIndex]?.ctaText === "Open JATA Autopilot" && f.cards[autopilotIndex]?.name.includes("JATA Autopilot"), f.cards[autopilotIndex]?.ctaText ?? "missing");
+  const mjengoIndex = f.cards.findIndex((e) => e.key === "MJENGO_OS");
+  check(`${viewport.label}px: the BOS PRO card is third-to-last and links to its product page`, bosIndex === f.cards.length - 3 && f.cards[bosIndex]?.key === "ERP_PRO" && f.cards[bosIndex]?.ctaText === "Explore JATA BOS PRO" && f.cards[bosIndex]?.name.includes("JATA BOS PRO") && f.cards[bosIndex]?.ctaHref === "/products/erp-pro", f.cards[bosIndex]?.ctaText ?? "missing");
+  check(`${viewport.label}px: the Autopilot card is second-to-last and keeps its own CTA`, autopilotIndex === f.cards.length - 2 && f.cards[autopilotIndex]?.key === "JATA_AUTOPILOT" && f.cards[autopilotIndex]?.ctaText === "Open JATA Autopilot" && f.cards[autopilotIndex]?.name.includes("JATA Autopilot"), f.cards[autopilotIndex]?.ctaText ?? "missing");
+  check(`${viewport.label}px: MJENGO OS is the eighth/final card with its construction product route`, mjengoIndex === f.cards.length - 1 && f.cards[mjengoIndex]?.name.includes("MJENGO OS") && f.cards[mjengoIndex]?.ctaText === "Explore MJENGO OS" && f.cards[mjengoIndex]?.ctaHref === "/products/mjengo-os", f.cards[mjengoIndex]?.ctaText ?? "missing");
   check(`${viewport.label}px: the POS card keeps its own CTA`, f.cards[posIndex]?.key === "BUSINESS_POS" && f.cards[posIndex]?.ctaText === "Open Business POS", f.cards[posIndex]?.ctaText ?? "missing");
 
   await shot(page, `pricing-${viewport.label}`);
