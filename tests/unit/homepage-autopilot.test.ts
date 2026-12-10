@@ -74,7 +74,7 @@ describe("the homepage renders the standard JATA Autopilot package in the shared
       "JATA_AUTOPILOT",
     ]);
     expect(html.match(/class="lp-plans"/g)).toHaveLength(1);
-    expect(html).toContain('data-plan-count="7"');
+    expect(html).toContain('data-plan-count="8"');
     expect(html.match(/data-plan="JATA_AUTOPILOT"/g)).toHaveLength(1);
   });
 
@@ -106,7 +106,7 @@ describe("the homepage renders the standard JATA Autopilot package in the shared
     expect(autopilot.inner.indexOf("lp-plan__icon")).toBeLessThan(autopilot.inner.indexOf("lp-plan__name"));
     // Every card renders an icon, so the shared rows stay aligned at every width.
     for (const card of cards) expect(card.inner, card.key).toContain("lp-plan__icon");
-    expect(html.match(/lp-plan__icon/g)).toHaveLength(7);
+    expect(html.match(/lp-plan__icon/g)).toHaveLength(8);
   });
 
   it("names the standard package, the verified price and the way in", async () => {
