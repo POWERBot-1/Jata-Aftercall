@@ -12,6 +12,7 @@ export type AgentQualifyingSaleEvidence = {
   currency: string;
   amountMinor: number;
   planId: string | null;
+  event: "NEW_SALE" | "RENEWAL" | "UPGRADE";
   verifiedAt: Date;
   provider: null | {
     transactionId: string;
@@ -46,13 +47,15 @@ export function evaluateAgentSalesEligibility(input: {
   agentApplicationId: string;
   periodStart: Date;
   periodEndExclusive: Date;
+  eligiblePlanIds: readonly string[];
   sales: readonly AgentQualifyingSaleEvidence[];
 }): AgentSalesEligibility {
-  const { agentApplicationId, periodStart, periodEndExclusive, sales } = input;
+  const { agentApplicationId, periodStart, periodEndExclusive, eligiblePlanIds, sales } = input;
   if (typeof agentApplicationId !== "string" || !agentApplicationId.trim() ||
       !(periodStart instanceof Date) || !Number.isFinite(periodStart.getTime()) ||
       !(periodEndExclusive instanceof Date) || !Number.isFinite(periodEndExclusive.getTime()) ||
-      periodEndExclusive <= periodStart || !Array.isArray(sales)) {
+      periodEndExclusive <= periodStart || !Array.isArray(eligiblePlanIds) || eligiblePlanIds.length === 0 ||
+      eligiblePlanIds.some((id) => typeof id !== "string" || !id.trim()) || !Array.isArray(sales)) {
     throw new Error("AGENT_SALES_ASSESSMENT_INVALID");
   }
 
@@ -95,7 +98,8 @@ export function evaluateAgentSalesEligibility(input: {
       sale.purpose === "SUBSCRIPTION" &&
       sale.currency === "KES" &&
       Number.isSafeInteger(sale.amountMinor) && sale.amountMinor > 0 &&
-      typeof sale.planId === "string" && sale.planId.trim().length > 0 &&
+      typeof sale.planId === "string" && eligiblePlanIds.includes(sale.planId) &&
+      sale.event === "NEW_SALE" &&
       sale.verifiedAt instanceof Date && Number.isFinite(sale.verifiedAt.getTime()) &&
       sale.verifiedAt >= periodStart && sale.verifiedAt < periodEndExclusive &&
       provider != null &&
