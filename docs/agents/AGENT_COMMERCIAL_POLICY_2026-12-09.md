@@ -33,7 +33,7 @@ Daily reconciliation must compare provider-verified payments, refunds and transf
 Daily reports must distinguish:
 - applications, verified agents and suspended agents;
 - distinct qualifying sales for the day and month-to-date;
-- month-to-date average sales per configured working day and the five-sale threshold;
+- month-to-date average sales per Nairobi calendar day and the five-sale threshold;
 - verified subscription value;
 - commission accrued, reversed, held and payable (only when policy is active);
 - refund/dispute cases and reconciliation exceptions;
