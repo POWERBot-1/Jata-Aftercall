@@ -210,7 +210,7 @@ describe("landing copy makes no unverified claim", () => {
     expect(mjengoCard).toBeGreaterThan(gridStart);
     expect(mjengoCard).toBeLessThan(familySection);
     expect(gridEnd).toBeGreaterThan(mjengoCard);
-    expect(page).not.toContain('id="mjengo-os"');
+    expect(page).toContain('<article id="mjengo-os" className="lp-plan" data-product="MJENGO_OS"');
   });
 
   it("keeps the JATA BOS PRO card truthful: renamed product, separate from POS, exclusions stated, no eTIMS claim", () => {
