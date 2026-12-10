@@ -10,7 +10,7 @@ export default function RegistrationReferralLink() {
       const data = await response.json();
       if (!response.ok || typeof data.path !== "string" || !/^\/agents\/register\?ref=[A-Za-z0-9_-]{43}$/.test(data.path)) setError(data.error || "Could not create a link.");
       else if (typeof data.applicationPath !== "string" || !/^\/agents\/apply\?ref=[A-Za-z0-9_-]{43}$/.test(data.applicationPath) || data.path.slice(-43) !== data.applicationPath.slice(-43)) setError("Could not create application link.");
-      else if (typeof data.merchantPath !== "string" || !/^\\/agents\\/merchant\\?ref=[A-Za-z0-9_-]{43}$/.test(data.merchantPath) || data.path.slice(-43) !== data.merchantPath.slice(-43)) setError("Could not create merchant referral link.");
+      else if (typeof data.merchantPath !== "string" || !/^\/agents\/merchant\?ref=[A-Za-z0-9_-]{43}$/.test(data.merchantPath) || data.path.slice(-43) !== data.merchantPath.slice(-43)) setError("Could not create merchant referral link.");
       else { setLink(new URL(data.path, window.location.origin).href); setApplicationLink(new URL(data.applicationPath, window.location.origin).href); setMerchantLink(new URL(data.merchantPath, window.location.origin).href); }
     } catch { setError("Connection interrupted. A link may have been rotated; generate another if needed."); }
     finally { setBusy(false); }
