@@ -56,7 +56,8 @@ export type LandingIconKey =
   | "bot"
   | "wand"
   | "store"
-  | "ledger";
+  | "ledger"
+  | "construction";
 
 export const LANDING_BENEFITS: readonly LandingBenefit[] = [
   { icon: "phone", title: "WhatsApp & Call in one tap", body: "Large, thumb-sized contact buttons above the fold. Customers can reach you without filling in a form." },
