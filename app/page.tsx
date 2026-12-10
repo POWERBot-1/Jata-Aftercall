@@ -242,9 +242,20 @@ export default async function HomePage() {
                     : "Billing details unavailable"}
                 </p>
                 <p className="lp-plan__blurb">
-                  A dedicated workspace for business operations — sales, stock, procurement,
-                  customers, accounting and reports. Separate from Business POS and JATA BOS PRO.
+                  A dedicated workspace for business operations, separate from Business POS and JATA BOS PRO.
                 </p>
+                <ul className="lp-plan__includes">
+                  {[
+                    "Projects, jobs and materials",
+                    "Procurement, sales and customers",
+                    "Workforce, accounting and reports",
+                  ].map((item) => (
+                    <li key={item}>
+                      <span className="lp-plan__tick" aria-hidden="true">✓</span>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
                 <Link href="/products/mjengo-os" className="lp-plan__cta">
                   Explore MJENGO OS
                 </Link>
