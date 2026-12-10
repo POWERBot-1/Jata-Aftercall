@@ -245,7 +245,8 @@ function measureFacts() {
     const el = document.querySelector(selector);
     return el ? getComputedStyle(el)[prop] : null;
   };
-  const planCards = Array.from(document.querySelectorAll(".lp-plan")).map((card) => ({
+  // Only catalogue cards carry data-plan. The separately rendered MJENGO OS card is intentionally outside this ordered catalogue assertion.
+  const planCards = Array.from(document.querySelectorAll(".lp-plan[data-plan]")).map((card) => ({
     key: card.getAttribute("data-plan"),
     name: card.querySelector(".lp-plan__name")?.textContent?.trim() ?? "",
     ctaHref: card.querySelector(".lp-plan__cta")?.getAttribute("href") ?? "",
