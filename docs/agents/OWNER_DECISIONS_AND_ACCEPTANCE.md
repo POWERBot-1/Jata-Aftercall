@@ -82,3 +82,18 @@ items. It is recorded verbatim in `docs/agents/OWNER_DIRECTIVE_2026-12-09_FULL_P
 The text above this notice is preserved unedited. It accurately describes the authority that existed
 before 2026-12-09 and is retained for audit rather than rewritten. Where the two conflict within the
 directive's scope, the directive controls; everywhere else, this document controls.
+
+
+## Owner policy update — 2026-12-09
+
+The Platform Owner subsequently approved the following agent commercial rules, which supersede conflicting unmerged proposals, including the historical 40% commission / ten-sales-per-month proposal:
+
+- Sales eligibility: at least five qualifying subscription-plan sales per configured working day on average over the monthly assessment period.
+- Commission: a hard maximum of 30% of each qualifying plan's eligible value. This is a ceiling, not a selected commission rate.
+- Refund reversals: only after valid unsatisfactory-service grounds are established and evidenced.
+- Reconciliation: after each working day.
+- Complete authenticated agent journey review: after each month.
+- Payout operations: monthly.
+- Reporting: daily.
+
+The detailed policy and its calculation, controls, implementation state and unresolved operational parameters are recorded in `docs/agents/AGENT_COMMERCIAL_POLICY_2026-12-09.md`. This decision does not by itself approve a commission rate, gross/net value basis, working-day calendar, refund reviewer/appeal policy, payout recipient, live provider activation, transfer, or production enablement. Those paths remain fail-closed until their requirements are implemented and separately verified.
