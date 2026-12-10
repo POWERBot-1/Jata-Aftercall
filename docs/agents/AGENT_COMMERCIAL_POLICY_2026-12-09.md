@@ -55,11 +55,11 @@ Implemented in this branch:
 - Additive nullable Payment.verifiedAt storage, populated only from Paystack's provider-confirmed paid_at value on a verified settlement. Historical payments are intentionally left NULL; updatedAt is not backfilled as a proxy.
 
 Not yet implemented or proven:
-- Durable agent-to-merchant sale-attribution model and consented attribution journey.
+- Durable consented agent-to-merchant attribution and Paystack-verified subscription-sale evidence are implemented on PR #165. The evidence is not yet connected to a policy-approved commission accrual.
 - Production call-site connecting the monthly sales evaluator to authenticated agent eligibility and dashboard.
 - Configured working-day calendar, closed-month boundary and partial-month semantics.
 - Explicit commission rate, gross/net eligible-value basis, taxes/discounts/fees and rounding approval.
-- Transactional commission accrual writer connected to verified payment settlement.
+- Transactional commission accrual writer connected to verified payment-sale evidence.
 - Complaint adjudication, partial/full reversal decision workflow and evidence model.
 - Daily provider-to-ledger reconciliation close and durable scheduler.
 - Daily report generation/delivery and recipient authorization.
