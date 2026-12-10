@@ -18,7 +18,7 @@ const sale = (n: number, overrides: Partial<AgentQualifyingSaleEvidence> = {}): 
 });
 
 describe("agent monthly sales eligibility", () => {
-  it("requires an average of at least five qualifying sales per configured working day", () => {
+  it("requires an average of at least five qualifying sales per calendar day", () => {
     const sales = Array.from({ length: 149 }, (_, i) => sale(i));
     expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, sales })).toMatchObject({ eligible: false, qualifyingSales: 149, calendarDays: 30, averageSalesPerDay: 149 / 30 });
     expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, sales: [...sales, sale(149)] })).toMatchObject({ eligible: true, qualifyingSales: 150, calendarDays: 30, averageSalesPerDay: 5 });
