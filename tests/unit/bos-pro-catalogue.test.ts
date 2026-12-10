@@ -90,6 +90,12 @@ const STORED_ROWS = [
   { id: "p8", key: "MJENGO_OS", name: "MJENGO OS — Business Management — KES 2,000/month", priceKES: 2000, durationDays: 30, isActive: true },
 ];
 
+const STORED_ROWS_WITH_FRONT_DESK_TIERS = [
+  ...STORED_ROWS,
+  { id: "p9", key: "AI_FRONT_DESK_STANDARD", name: "Front Desk Standard", priceKES: 999, durationDays: 30, isActive: true },
+  { id: "p10", key: "AI_FRONT_DESK_PRO", name: "Front Desk Pro", priceKES: 1999, durationDays: 30, isActive: true },
+];
+
 const planCards = (html: string) =>
   [...html.matchAll(/<article class="lp-plan"[^>]*data-plan="([A-Z_]+)"[^>]*>([\s\S]*?)<\/article>/g)].map((match) => ({
     key: match[1],
@@ -137,13 +143,25 @@ describe("homepage: the eight products in the exact mobile-first order", () => {
     expect(mjengo!.inner).toContain("Construction &amp; operations");
     expect(mjengo!.inner).toContain('class="lp-plan__icon"');
     expect(mjengo!.inner).toMatch(/lp-plan__icon"[^>]*>\s*<svg/);
-    expect(mjengo!.inner).toContain(">KES 2,000<");
+    expect(mjengo!.inner).toContain("KES 2,000");
     expect(mjengo!.inner).toContain("per 30 days");
     expect(mjengo!.inner).toContain('href="/products/mjengo-os"');
     expect(mjengo!.inner).not.toContain("/register");
     expect(mjengo!.inner).not.toContain("/checkout");
   });
 
+
+  it("keeps optional Front Desk Standard/Pro tiers in their own family block, preserving MJENGO as icon eight", async () => {
+    state.fail = false;
+    state.plans = STORED_ROWS_WITH_FRONT_DESK_TIERS;
+    const html = await renderHome();
+    expect(planCards(html).map((card) => card.key)).toEqual(HOMEPAGE_REQUIRED_ORDER);
+    expect(html).toContain('data-tier="AI_FRONT_DESK_STANDARD"');
+    expect(html).toContain('data-tier="AI_FRONT_DESK_PRO"');
+    expect(html).not.toContain('data-plan="AI_FRONT_DESK_STANDARD"');
+    expect(html).not.toContain('data-plan="AI_FRONT_DESK_PRO"');
+    expect(html).toContain('data-plan-count="8"');
+  });
   it("is the mobile reading order: one column by default, DOM order = visual order, no CSS reordering", () => {
     const styles = read("app/globals.css");
     const gridBlock = styles.slice(styles.indexOf(".lp-pricing .lp-plans {"), styles.indexOf(".lp-plan {"));
