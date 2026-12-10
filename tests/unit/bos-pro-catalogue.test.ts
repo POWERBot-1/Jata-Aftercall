@@ -145,6 +145,8 @@ describe("homepage: the eight products in the exact mobile-first order", () => {
     expect(mjengo!.inner).toMatch(/lp-plan__icon"[^>]*>\s*<svg/);
     expect(mjengo!.inner).toContain("KES 2,000");
     expect(mjengo!.inner).toContain("per 30 days");
+    expect(mjengo!.inner).toContain("Projects, jobs and materials");
+    expect(mjengo!.inner).toContain("Workforce, accounting and reports");
     expect(mjengo!.inner).toContain('href="/products/mjengo-os"');
     expect(mjengo!.inner).not.toContain("/register");
     expect(mjengo!.inner).not.toContain("/checkout");
