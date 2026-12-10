@@ -35,6 +35,13 @@ describe("commission policy evaluation (hypothetical fixtures only)", () => {
     expect(evaluate({ policy: { ...policy, rule: { ...rule, rounding: "DOWN" } }, payment: small, eligibleMinor: 1 })).toMatchObject({ reason: "ZERO_COMMISSION" });
     expect(evaluate({ policy: { ...policy, rule: { kind: "FIXED", minorUnits: 123 } } })).toMatchObject({ commissionMinor: 123 });
   });
+  it("enforces the 30% hard ceiling for percentage and fixed rules", () => {
+    expect(evaluate({ policy: { ...policy, rule: { kind: "PERCENTAGE", basisPoints: 3000, rounding: "DOWN" } } })).toMatchObject({ eligible: true, commissionMinor: 3000 });
+    expect(evaluate({ policy: { ...policy, rule: { kind: "PERCENTAGE", basisPoints: 3001, rounding: "DOWN" } } })).toMatchObject({ eligible: false, reason: "COMMISSION_CAP_EXCEEDED" });
+    expect(evaluate({ policy: { ...policy, rule: { kind: "FIXED", minorUnits: 3001 } } })).toMatchObject({ eligible: false, reason: "COMMISSION_CAP_EXCEEDED" });
+    expect(evaluate({ policy: { ...policy, rule: { kind: "FIXED", minorUnits: 3000 } } })).toMatchObject({ eligible: true, commissionMinor: 3000 });
+    expect(evaluate({ policy: { ...policy, rule: { kind: "PERCENTAGE", basisPoints: 3000, rounding: "HALF_UP" } }, eligibleMinor: 1 })).toMatchObject({ eligible: false, reason: "ZERO_COMMISSION" });
+  });
   it("rejects incorrect bases, non-integer values and unsafe overflow", () => {
     expect(evaluate({ eligibleMinor: 10001 })).toMatchObject({ reason: "BASIS_INVALID" });
     expect(evaluate({ eligibleMinor: 9999 })).toMatchObject({ reason: "BASIS_INVALID" });
