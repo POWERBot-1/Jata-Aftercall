@@ -40,7 +40,7 @@ describe("agent monthly sales eligibility", () => {
       sale(12, { paystackId: "different-provider-id" }),
       sale(9, { provider: { transactionId: "provider-9", reference: "reference-9", status: "success", currency: "KES", amountMinor: 9999 } }),
     ];
-    expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, sales })).toMatchObject({ eligible: false, qualifyingSales: 2, excludedEvidenceCount: 11 });
+    expect(evaluateAgentSalesEligibility({ agentApplicationId: "agent-1", periodStart: start, periodEndExclusive: end, eligiblePlanIds: ["plan-1"], sales })).toMatchObject({ eligible: false, qualifyingSales: 2, excludedEvidenceCount: 11 });
   });
 
   it("does not count another agent's sale or a sale outside the assessment period", () => {
