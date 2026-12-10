@@ -66,11 +66,12 @@ describe("homepage plan cards", () => {
   // The seven established offers retain their mobile-first order; MJENGO OS is appended eighth.
   const expectedOrder = ["Monthly — KES 149/month", "Annual — KES 999/year", "AI Business Front Desk — KES 499/month", "Website Studio — KES 999/month", "JATA AFTERCALL — Business POS", "JATA BOS PRO", "JATA Autopilot — KES 2,499/month", "MJENGO OS"];
   const assertOrder = (html: string) => {
-    const positions = expectedOrder.map((name) => html.indexOf(name));
+    // Compare positions inside the grid only; MJENGO is referenced elsewhere on the page too.
+    const grid = html.slice(html.indexOf('class="lp-plans"'), html.indexOf('class="lp-pricing__note"'));
+    const positions = expectedOrder.map((name) => grid.indexOf(name));
     expect(positions.every((index) => index >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     // All eight cards live in the one grid; MJENGO OS has no separate section.
-    const grid = html.slice(html.indexOf('class="lp-plans"'), html.indexOf('class="lp-pricing__note"'));
     for (const name of expectedOrder) expect(grid, name).toContain(name);
     expect(html).not.toContain('id="business-pos-heading"');
     expect(html.match(/class="lp-plan"/g)).toHaveLength(8);
