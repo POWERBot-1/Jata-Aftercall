@@ -91,7 +91,9 @@ const objects = await db.query(`
   SELECT
     (SELECT COUNT(*)::int FROM pg_trigger WHERE NOT tgisinternal) AS triggers,
     (SELECT COUNT(*)::int FROM information_schema.views WHERE table_name = 'ErpJournalIntegrity') AS views,
-    (SELECT COUNT(*)::int FROM pg_constraint WHERE conname = 'ErpJournalLine_journalId_fkey') AS line_fk
+    (SELECT COUNT(*)::int FROM pg_constraint WHERE conname = 'ErpJournalLine_journalId_fkey') AS line_fk,
+    (SELECT COUNT(*)::int FROM pg_constraint WHERE conname IN ('MjengoPayrollLine_runId_businessId_fkey', 'MjengoPayrollLine_staffId_businessId_fkey', 'MjengoPayrollEvent_runId_businessId_fkey')) AS payroll_fks,
+    (SELECT COUNT(*)::int FROM pg_trigger WHERE tgname = 'MjengoPayrollEvent_immutable' AND NOT tgisinternal) AS payroll_immutable_trigger
 `);
 record(
   "migration status: ledger triggers, integrity view and the line foreign key exist after deploy",
@@ -101,6 +103,11 @@ record(
 
 // The FK is added NOT VALID on purpose: new writes are enforced, historic rows are not scanned.
 // Report the real state instead of implying the constraint validated the data.
+record(
+  "migration status: payroll composite tenant foreign keys and append-only trigger exist after deploy",
+  objects.rows[0].payroll_fks === 3 && objects.rows[0].payroll_immutable_trigger === 1,
+  `${objects.rows[0].payroll_fks} payroll FKs, ${objects.rows[0].payroll_immutable_trigger} immutable-event trigger`,
+);
 const fkState = await db.query(
   `SELECT convalidated FROM pg_constraint WHERE conname = 'ErpJournalLine_journalId_fkey'`,
 );

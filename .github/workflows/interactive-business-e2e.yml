@@ -118,6 +118,11 @@ jobs:
           echo "::add-mask::$fixture_password"
           printf 'DEMO_FIXTURE_PASSWORD=%s\n' "$fixture_password" >> "$GITHUB_ENV"
 
+      - name: Verify MJENGO SQL invariants on PGlite
+        run: npm run verify:mjengo:pg
+
+      - name: Verify MJENGO navigation routes
+        run: npm run verify:mjengo:nav
       - name: Seed plans
         env:
           JATA_ALLOW_FIXTURE_SEED: "true"
