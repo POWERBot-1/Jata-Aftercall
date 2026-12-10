@@ -79,18 +79,16 @@ const MEMBER_ROUTES = [
 ];
 
 // Owner-mandated seven-offer sequence, followed by the homepage-only MJENGO OS card as number 8.
-// The separate product stays out of the public payable-plan helper and checkout.
+// Optional Front Desk tiers stay in their dedicated family block, not this primary grid.
 // The seeded catalogue includes the AI Front Desk 2.0 tiers, but Voice stays out of every
 // customer-facing plan list until inbound voice reception passes its readiness gates
-// (publiclyListedPlans + checkout both fail closed), so the disposable database renders ten
-// homepage cards: the seven helper-managed offers with Standard/Pro after Starter, followed by
-// MJENGO OS as the eighth base product. Production without optional tiers renders eight cards.
+// (publiclyListedPlans + checkout both fail closed), so the primary homepage grid renders eight
+// cards in every environment. All four Front Desk tiers remain discoverable in their separate
+// family block below the primary grid.
 const EXPECTED_PLAN_ORDER = [
   "MONTHLY",
   "ANNUAL",
   "AI_BUSINESS_FRONT_DESK",
-  "AI_FRONT_DESK_STANDARD",
-  "AI_FRONT_DESK_PRO",
   "INTERACTIVE_BUSINESS",
   "BUSINESS_POS",
   "ERP_PRO",
