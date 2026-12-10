@@ -220,6 +220,12 @@ export async function activateSubscriptionForPayment(
         !containsInlineImageDataUrl(verification.paystackId)
         ? verification.paystackId
         : undefined;
+      const providerPaidAt = typeof verification?.providerConfirmedAt === "string"
+        ? new Date(verification.providerConfirmedAt)
+        : null;
+      const verifiedAtForStorage = providerPaidAt && Number.isFinite(providerPaidAt.getTime())
+        ? providerPaidAt
+        : undefined;
       const changed = await tx.payment.updateMany({
         // Compare-and-set on the state that was read: a concurrent settlement of any kind makes
         // this write match nothing, and the branch below then resolves idempotently.
@@ -227,6 +233,7 @@ export async function activateSubscriptionForPayment(
         data: {
           status: "PAID",
           ...(paystackIdForStorage ? { paystackId: paystackIdForStorage } : {}),
+          ...(verifiedAtForStorage ? { verifiedAt: verifiedAtForStorage } : {}),
           ...(rawForStorage !== undefined ? { raw: rawForStorage } : {}),
         },
       });
