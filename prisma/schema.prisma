@@ -297,7 +297,6 @@ model AgentReferralLink {
   attributions AgentReferralAttribution[]
   merchantAttributions AgentMerchantSaleAttribution[]
   verifiedSubscriptionSales AgentVerifiedSubscriptionSale[]
-  verifiedSubscriptionSales AgentVerifiedSubscriptionSale[]
 
   @@index([referrerApplicationId])
   @@unique([id, referrerApplicationId])
@@ -336,6 +335,7 @@ model AgentMerchantSaleAttribution {
 
   @@index([agentApplicationId, validFrom])
   @@index([linkId])
+  verifiedSales AgentVerifiedSubscriptionSale[]
 }
 
 
