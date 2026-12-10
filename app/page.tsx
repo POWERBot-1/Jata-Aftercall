@@ -260,7 +260,15 @@ export default async function HomePage() {
               </p>
               <div className="mk-grid">
                 <article className="mk-card" data-product="MJENGO_OS">
-                  <h3>MJENGO OS</h3>
+                  <div className="mjengo-home-card__heading">
+                    <span className="mjengo-home-icon" aria-hidden="true">
+                      <LandingIcon name="construction" />
+                    </span>
+                    <div>
+                      <p className="mjengo-home-card__eyebrow">Construction & operations</p>
+                      <h3>MJENGO OS</h3>
+                    </div>
+                  </div>
                   <p className="mk-card__price">{mjengoPlanValid && mjengoPlan ? `KES ${formatNumber(mjengoPlan.priceKES)} / ${mjengoPlan.durationDays} days` : "Pricing currently unavailable"}</p>
                   <p>Explore projects and jobs, materials, procurement, sales, customers, workforce, accounting and reports.</p>
                   <Link href="/products/mjengo-os">View MJENGO OS details →</Link>
