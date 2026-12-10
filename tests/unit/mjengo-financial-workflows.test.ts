@@ -27,15 +27,15 @@ describe("MJENGO financial workflow boundaries", () => {
     expect(payrollEventsMigration).toContain("BEFORE UPDATE OR DELETE");
   });
 
-  it("requires paid MJENGO access and same-business active staff before creating payroll drafts", () => {
-    expect(payrollRoute).toContain("requireMjengoAccess(businessId, session)");
+  it("requires verified owner access and same-business active staff before creating payroll drafts", () => {
+    expect(payrollRoute).toContain("requireMjengoOwner(businessId, session)");
     expect(payrollRoute).toContain("verifyMjengoOrigin(req)");
     expect(payrollRoute).toContain("businessId, isActive: true");
     expect(payrollRoute).toContain("staff.length !== requested.length");
     expect(payrollRoute).toContain("idempotencyKey");
     expect(payrollRoute).toContain('status: "DRAFT"');
     expect(payrollRoute).toContain("No payment or statutory remittance was initiated.");
-    expect(payrollTransition).toContain("requireMjengoAccess");
+    expect(payrollTransition).toContain("requireMjengoOwner");
     expect(payrollTransition).toContain("confirmHighRiskAction");
     expect(payrollTransition).toContain("PAYMENT_ATTESTED");
     expect(payrollTransition).toContain("PAYMENT_OWNER_ATTESTED");
@@ -45,14 +45,14 @@ describe("MJENGO financial workflow boundaries", () => {
   it("requires verified business ownership for payroll and refunds", () => {
     expect(mjengoAccess).toContain("export async function requireMjengoOwner");
     expect(mjengoAccess).toContain("ownerId: gate.session.userId");
-    expect(payrollRoute.match(/requireMjengoOwner\\(businessId, session\\)/g)).toHaveLength(2);
+    expect(payrollRoute.match(/requireMjengoOwner\(businessId, session\)/g)).toHaveLength(2);
     expect(payrollRoute).not.toContain("requireMjengoAccess");
     expect(payrollTransition).toContain("requireMjengoOwner");
     expect(refundRoute).toContain("requireMjengoOwner");
   });
 
   it("uses the existing reserved-refund provider lifecycle with explicit owner confirmation", () => {
-    expect(refundRoute).toContain("requireMjengoAccess");
+    expect(refundRoute).toContain("requireMjengoOwner");
     expect(refundRoute).toContain("confirmHighRiskAction");
     expect(refundRoute).toContain("requestRefund");
     expect(refundRoute).toContain("refundSummary");
