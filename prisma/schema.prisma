@@ -819,6 +819,8 @@ model Payment {
   raw        String?       @db.Text
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
+  // Set only from the provider-confirmed paid_at timestamp; null means no trustworthy event time.
+  verifiedAt DateTime?
   // Interactive Business: one payment stack, many purposes (§25 reuses Paystack).
   // SUBSCRIPTION | ORDER | BOOKING_DEPOSIT
   purpose    String        @default("SUBSCRIPTION")
