@@ -59,6 +59,7 @@ model AgentApplication {
   phoneVerifiedAt       DateTime?
   referralReports AgentReferralReportSnapshot[]
   commissionEntries AgentCommissionLedgerEntry[]
+  verifiedSubscriptionSales AgentVerifiedSubscriptionSale[]
   adminNotificationEvent AgentAdminNotificationEvent?
   phoneChallenge        AgentPhoneChallenge?
   referralLinks         AgentReferralLink[]
@@ -294,6 +295,8 @@ model AgentReferralLink {
   revokedAt DateTime?
   createdAt DateTime @default(now())
   attributions AgentReferralAttribution[]
+  merchantAttributions AgentMerchantSaleAttribution[]
+  verifiedSubscriptionSales AgentVerifiedSubscriptionSale[]
 
   @@index([referrerApplicationId])
   @@unique([id, referrerApplicationId])
@@ -315,6 +318,50 @@ model AgentReferralAttribution {
 }
 
 // A challenge is not an agent entitlement and never stores the OTP itself.
+// Consented attribution of a merchant business to an active agent. This is not a sale,
+// payment verification, eligibility decision or commission entitlement.
+model AgentMerchantSaleAttribution {
+  id String @id @default(cuid())
+  agentApplicationId String
+  businessId String @unique
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  linkId String
+  link AgentReferralLink @relation(fields: [linkId, agentApplicationId], references: [id, referrerApplicationId], onDelete: Restrict)
+  consentedAt DateTime
+  validFrom DateTime @default(now())
+  validUntil DateTime?
+  source String @default("MERCHANT_SIGNUP")
+  createdAt DateTime @default(now())
+
+  @@index([agentApplicationId, validFrom])
+  @@index([linkId])
+  verifiedSales AgentVerifiedSubscriptionSale[]
+}
+
+
+/// Immutable evidence of a provider-verified subscription payment within a consented merchant attribution.
+/// This record is not commission eligibility, an accrual, or a payable balance.
+model AgentVerifiedSubscriptionSale {
+  id                    String   @id
+  paymentId             String   @unique
+  payment               Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  businessId            String
+  attribution           AgentMerchantSaleAttribution @relation(fields: [businessId], references: [businessId], onDelete: Restrict, map: "AgentVerifiedSubscriptionSale_attribution_fkey")
+  agentApplicationId    String
+  agentApplication      AgentApplication @relation(fields: [agentApplicationId], references: [id], onDelete: Restrict, map: "AgentVerifiedSubscriptionSale_agent_fkey")
+  linkId                String
+  link                  AgentReferralLink @relation(fields: [linkId], references: [id], onDelete: Restrict, map: "AgentVerifiedSubscriptionSale_link_fkey")
+  providerTransactionId String   @unique
+  providerVerifiedAt    DateTime
+  currency              String
+  amountMinor           BigInt
+  planId                String?
+  createdAt             DateTime @default(now())
+
+  @@index([agentApplicationId, providerVerifiedAt], map: "AgentVerifiedSubscriptionSale_agent_verifiedAt_idx")
+  @@index([businessId, providerVerifiedAt], map: "AgentVerifiedSubscriptionSale_business_verifiedAt_idx")
+}
+
 model AgentPhoneChallenge {
   id            String   @id @default(cuid())
   applicationId String   @unique
@@ -482,6 +529,7 @@ model Business {
   events        AnalyticsEvent[]
   subscription  Subscription?
   payments      Payment[]
+  agentMerchantAttribution AgentMerchantSaleAttribution?
   members       BusinessMember[]
   // ── JATA Interactive Business (category-aware experience platform) ──
   experience          BusinessExperience?
@@ -819,6 +867,8 @@ model Payment {
   raw        String?       @db.Text
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
+  // Set only from the provider-confirmed paid_at timestamp; null means no trustworthy event time.
+  verifiedAt DateTime?
   // Interactive Business: one payment stack, many purposes (§25 reuses Paystack).
   // SUBSCRIPTION | ORDER | BOOKING_DEPOSIT
   purpose    String        @default("SUBSCRIPTION")
@@ -828,10 +878,12 @@ model Payment {
   customerEmail String?    // Guest checkout payer — never a secret (§47)
   posPublicationResolution PosPublicationResolution?
   agentCommissionEntries AgentCommissionLedgerEntry[]
+  agentVerifiedSubscriptionSale AgentVerifiedSubscriptionSale?
 
   @@index([userId])
   @@index([businessId])
   @@index([orderId])
+  @@index([verifiedAt, status, purpose])
 }
 
 enum PaymentStatus {

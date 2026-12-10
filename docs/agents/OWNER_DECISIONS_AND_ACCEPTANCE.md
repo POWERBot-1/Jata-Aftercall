@@ -10,7 +10,7 @@ Status: **ACCEPTANCE BLOCKED — DO NOT MERGE OR DEPLOY**. No entries below are 
 | Earning and payment | Qualifying verified events, agent eligibility at the event, recurrence and earning versus payable timing | No verified event-to-ledger writer or payouts |
 | Refunds and chargebacks | Full/partial reversal basis, timing, chargeback treatment and dispute resolution | Ledger storage primitives are not an integrated refund lifecycle |
 | Caps, holds and thresholds | Caps, holding periods, thresholds, settlement and payout methods/timing | No approved values and no real payout activation |
-| Attribution | Precedence/conflicts, attribution windows, consent, correction and expiration | Consented registration/application evidence only; no authoritative sale attribution |
+| Attribution | Precedence/conflicts, attribution windows, consent, correction and expiration | Consented merchant attribution and provider-verified subscription-sale evidence implemented; correction/appeal policy and full commission linkage remain incomplete |
 | Hierarchy | Whether recruitment is enabled, permissible relationships, subordinate scope and any compensation | No default multilevel compensation or hierarchy entitlement |
 | Retention and privacy | Evidence, audit, personal-data retention, deletion/legal hold and recovery | Restrictive foreign keys and immutability guards require an approved deletion/recovery design |
 | Privileged operations | Administrative authority, dual review, emergency access, adjustment and audit requirements | Admin audit foundations exist; exceptional financial adjustments are not implemented |
@@ -21,7 +21,7 @@ The owner's approval of policy is distinct from approval to enable a provider, u
 
 | Requirement | Code / existing evidence | Acceptance status and gap |
 |---|---|---|
-| Paystack transaction verification and signature | `app/api/paystack/verify/route.ts`, `app/api/paystack/webhook/route.ts`, `lib/paymentVerification.ts` | **BLOCKED** for programme: verified settlement ingestion/attribution and a connected commission writer are absent; existing payment paths are not full commission E2E |
+| Paystack transaction verification and signature | `app/api/paystack/verify/route.ts`, `app/api/paystack/webhook/route.ts`, `lib/paymentVerification.ts` | **BLOCKED** for programme: verified subscription-sale evidence is now persisted from the authoritative settlement path; the connected commission accrual writer remains absent; existing payment paths are not full commission E2E |
 | Immutable commissions, partial/full reversals and reconciliation | `prisma/migrations/20261111000000_agent_commission_ledger`, `lib/agents/commission-{calculation,reconciliation}.ts`, `tests/prisma/agent-commission-ledger-postgres.test.ts` | **BLOCKED**: storage and hypothetical/read-only evaluators do not establish policy-approved posting, provider reconciliation or audited adjustments |
 | Historical Nairobi reports and late data | `lib/agents/report-periods.ts`, report routes and `tests/prisma/agent-report-versions-postgres.test.ts` | **BLOCKED**: referral evidence only; historical eligibility, late financial events, automatic detection and over-5,000 bounded complete reports absent |
 | Scheduler | `lib/agents/referral-report-scheduler*.ts`, cron route, scheduler PostgreSQL/security tests | **BLOCKED**: disabled hook, bounded pages, concurrency and stale-run fencing exist; retry exhaustion, retention and complete historical reporting are absent |
@@ -82,3 +82,18 @@ items. It is recorded verbatim in `docs/agents/OWNER_DIRECTIVE_2026-12-09_FULL_P
 The text above this notice is preserved unedited. It accurately describes the authority that existed
 before 2026-12-09 and is retained for audit rather than rewritten. Where the two conflict within the
 directive's scope, the directive controls; everywhere else, this document controls.
+
+
+## Owner policy update — 2026-12-09
+
+The Platform Owner subsequently approved the following agent commercial rules, which supersede conflicting unmerged proposals, including the historical 40% commission / ten-sales-per-month proposal:
+
+- Sales eligibility: at least five qualifying subscription-plan sales per configured working day on average over the monthly assessment period.
+- Commission: a hard maximum of 30% of each qualifying plan's eligible value. This is a ceiling, not a selected commission rate.
+- Refund reversals: only after valid unsatisfactory-service grounds are established and evidenced.
+- Reconciliation: after each working day.
+- Complete authenticated agent journey review: after each month.
+- Payout operations: monthly.
+- Reporting: daily.
+
+The detailed policy and its calculation, controls, implementation state and unresolved operational parameters are recorded in `docs/agents/AGENT_COMMERCIAL_POLICY_2026-12-09.md`. This decision does not by itself approve a commission rate, gross/net value basis, working-day calendar, refund reviewer/appeal policy, payout recipient, live provider activation, transfer, or production enablement. Those paths remain fail-closed until their requirements are implemented and separately verified.

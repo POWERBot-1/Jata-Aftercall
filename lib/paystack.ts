@@ -220,6 +220,12 @@ export async function activateSubscriptionForPayment(
         !containsInlineImageDataUrl(verification.paystackId)
         ? verification.paystackId
         : undefined;
+      const providerPaidAt = typeof verification?.providerConfirmedAt === "string"
+        ? new Date(verification.providerConfirmedAt)
+        : null;
+      const verifiedAtForStorage = providerPaidAt && Number.isFinite(providerPaidAt.getTime())
+        ? providerPaidAt
+        : undefined;
       const changed = await tx.payment.updateMany({
         // Compare-and-set on the state that was read: a concurrent settlement of any kind makes
         // this write match nothing, and the branch below then resolves idempotently.
@@ -227,6 +233,7 @@ export async function activateSubscriptionForPayment(
         data: {
           status: "PAID",
           ...(paystackIdForStorage ? { paystackId: paystackIdForStorage } : {}),
+          ...(verifiedAtForStorage ? { verifiedAt: verifiedAtForStorage } : {}),
           ...(rawForStorage !== undefined ? { raw: rawForStorage } : {}),
         },
       });
@@ -237,6 +244,37 @@ export async function activateSubscriptionForPayment(
           return { subscription: await tx.subscription.findUnique({ where: { businessId: payment.businessId } }), alreadySettled: true };
         }
         throw new Error("PAYMENT_STATE_CHANGED");
+      }
+
+      // Durable Paystack-verified subscription-sale evidence for an already-consented merchant
+      // attribution. This is evidence only, not plan eligibility, commission calculation or payout.
+      const providerVerifiedAt = typeof verification?.providerConfirmedAt === "string"
+        ? new Date(verification.providerConfirmedAt)
+        : null;
+      if (payment.purpose === "SUBSCRIPTION" && providerEvidence &&
+          providerVerifiedAt && Number.isFinite(providerVerifiedAt.getTime())) {
+        await tx.$executeRaw`
+          INSERT INTO "AgentVerifiedSubscriptionSale"
+            ("id", "paymentId", "businessId", "agentApplicationId", "linkId",
+             "providerTransactionId", "providerVerifiedAt", "currency", "amountMinor", "planId", "createdAt")
+          SELECT
+            'avss_' || md5(${payment.id} || ':' || ${String(verification.paystackId)}),
+            p."id", a."businessId", a."agentApplicationId", a."linkId",
+            ${String(verification.paystackId)}, ${providerVerifiedAt},
+            p."currency", p."amount"::BIGINT, p."planId", CURRENT_TIMESTAMP
+          FROM "Payment" p
+          JOIN "AgentMerchantSaleAttribution" a ON a."businessId" = p."businessId"
+          JOIN "AgentApplication" agent ON agent."id" = a."agentApplicationId"
+          WHERE p."id" = ${payment.id}
+            AND p."status" = 'PAID'
+            AND p."purpose" = 'SUBSCRIPTION'
+            AND p."currency" = 'KES'
+            AND p."amount" > 0
+            AND agent."agentStatus" = 'ACTIVE'
+            AND a."validFrom" <= ${providerVerifiedAt}
+            AND (a."validUntil" IS NULL OR a."validUntil" > ${providerVerifiedAt})
+          ON CONFLICT ("paymentId") DO NOTHING
+        `;
       }
     }
 

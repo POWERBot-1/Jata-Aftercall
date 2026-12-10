@@ -331,3 +331,26 @@ The disposable PostgreSQL/Prisma WASM mock-provider test exercises dead-letter t
 ### Referral evidence drift on inspection
 
 The authenticated own-agent revision inspection now compares the selected immutable revision with current referral evidence in a single database statement. It reports `MATCHED` or `RECONCILIATION_REQUIRED`, including additions, removed events and changed source/time; it does not change report membership. The comparison is executed on inspection, not by a background detector, and it is scoped to referral evidence—not historical eligibility, verified sales or commission. A five-second PostgreSQL statement timeout fails closed. Legacy count-only reports still cannot have their historical membership reconstructed. The existing 5,000-member reconciliation and inspection limits remain.
+
+
+## Owner commercial policy implementation increment — 2026-12-09
+
+- Added a pure monthly sales-performance evaluator. It counts distinct provider-success matched KES NEW_SALE subscription payments for an explicitly supplied eligible-plan allowlist within an assessment window and divides by the explicitly configured number of working days in the monthly period; local Paystack transaction IDs must match provider evidence, and the average must be at least five. Invalid, duplicate, non-subscription, unpaid, refunded, mismatched or out-of-period evidence is excluded.
+- Added a hard 30% commission ceiling to the pure commission evaluator. It rejects percentage rules above 3,000 basis points and rejects fixed or percentage calculations above the floor-rounded 30% of eligible value.
+- Added nullable `Payment.verifiedAt`, populated only from Paystack's verified `paid_at` timestamp during settlement. Existing records remain NULL; no timestamp is inferred from `updatedAt`.
+- Corrected the public agent programme page to distinguish application/registration capabilities from unavailable merchant-sale attribution, verified commissions and payouts.
+
+**Not a complete live programme:** the new sales evaluator is not yet connected to a durable agent-to-merchant sale-attribution model or an authenticated eligibility decision. A configured working-day calendar, partial-month policy, commission rate/value basis, accrual writer, refund adjudication, daily reconciliation close, daily report delivery, monthly journey runner and monthly payout processing remain incomplete. No live commission, refund reversal or payout is enabled. See `docs/agents/AGENT_COMMERCIAL_POLICY_2026-12-09.md`.
+
+
+## PR #165 continuation — verified merchant subscription-sale evidence
+
+On candidate head `f2a47cc4d12f5410a221376f7b1b981a48f1cc41`, the following additional slice is implemented:
+
+- `AgentMerchantSaleAttribution` stores a merchant's explicit consented relationship to an active agent and referral link.
+- Paystack's authoritative subscription settlement path now records an immutable-intent `AgentVerifiedSubscriptionSale` evidence row only when the payment is a KES subscription payment, the verified provider transaction ID is valid, the provider-confirmed `paid_at` timestamp exists, and the active agent's merchant attribution covers that timestamp.
+- The row links the local payment, business attribution, agent, referral link, provider transaction ID, provider-confirmed timestamp, amount, currency and plan. Unique payment and provider transaction constraints prevent replay/double attribution.
+- The evidence write occurs in the same database transaction as the successful subscription settlement. Missing `paid_at`, missing attribution, inactive agent or an out-of-window attribution creates no sale evidence. This evidence does not itself make a sale qualifying under a commission policy, calculate commission or create a payable ledger entry.
+- The additive migration is `20261211000000_agent_verified_subscription_sales`; Prisma model relations, migration target guard and settlement-boundary tests are included.
+
+The new candidate must still pass its own PostgreSQL migration/schema reconciliation, complete test suite, production build and authenticated browser/release checks. The commission policy store and accrual writer, refund adjudication, daily close/report delivery and monthly payout workflow remain incomplete. No live rate, payout, provider activation, production migration or deployment is enabled.
