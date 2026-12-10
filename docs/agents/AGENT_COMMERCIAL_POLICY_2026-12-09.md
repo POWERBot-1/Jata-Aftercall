@@ -4,7 +4,7 @@
 
 ## Approved rules
 
-1. **Sales performance:** an agent must average at least **five qualifying subscription-plan sales per calendar day**, assessed over the monthly assessment period.
+1. **Sales performance:** an agent must average at least **five qualifying subscription-plan sales per working day**, assessed over the monthly assessment period.
 2. **Commission ceiling:** commission on an individual qualifying plan is capped at **30% of that plan's eligible value**. Thirty percent is a ceiling, not a selected default payout rate.
 3. **Refund reversals:** a reversal is permitted only where valid unsatisfactory-service grounds are established and evidenced. A complaint or refund request alone is not a sufficient adjudication.
 4. **Reconciliation:** financial reconciliation is performed after each working day.
@@ -14,7 +14,7 @@
 
 ## Sales eligibility calculation
 
-For a closed monthly assessment period: average = distinct qualifying sales / Nairobi calendar days in the closed monthly period. Eligibility is average >= 5. The monthly period boundaries and partial-period rule must be explicitly configured and versioned. Do not silently substitute working days, elapsed days, or a partial-month denominator for the full Nairobi calendar-month day count.
+For a closed monthly assessment period: average = distinct qualifying sales / configured working days in the closed monthly assessment period. Eligibility is average >= 5. The working-day calendar, monthly period boundaries and partial-period rule must be explicitly configured and versioned. Do not infer working days from weekdays or silently substitute calendar days, elapsed days, or a partial-month denominator.
 
 A qualifying sale must be a distinct, provider-verified successful KES subscription-plan payment, with a persisted provider-confirmed paid timestamp, a positive matched amount, an approved eligible plan ID, and an approved agent-to-merchant sale-attribution record. The current evaluator counts NEW_SALE only; renewals and upgrades remain excluded until expressly approved. The locally stored Paystack transaction ID must match independently verified provider evidence. Applications, recruitment, registrations, orders, bookings, unpaid or duplicate events do not count. Refunded sales are excluded from performance calculations only under a documented refund-state policy; no refund or commission reversal may be inferred from browser data.
 
@@ -33,7 +33,7 @@ Daily reconciliation must compare provider-verified payments, refunds and transf
 Daily reports must distinguish:
 - applications, verified agents and suspended agents;
 - distinct qualifying sales for the day and month-to-date;
-- month-to-date average sales per Nairobi calendar day and the five-sale threshold;
+- month-to-date average sales per configured working day and the five-sale threshold;
 - verified subscription value;
 - commission accrued, reversed, held and payable (only when policy is active);
 - refund/dispute cases and reconciliation exceptions;
@@ -57,7 +57,7 @@ Implemented in this branch:
 Not yet implemented or proven:
 - Durable agent-to-merchant sale-attribution model and consented attribution journey.
 - Production call-site connecting the monthly sales evaluator to authenticated agent eligibility and dashboard.
-- Closed-month boundary and partial-month semantics.
+- Configured working-day calendar, closed-month boundary and partial-month semantics.
 - Explicit commission rate, gross/net eligible-value basis, taxes/discounts/fees and rounding approval.
 - Transactional commission accrual writer connected to verified payment settlement.
 - Complaint adjudication, partial/full reversal decision workflow and evidence model.
