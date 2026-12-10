@@ -98,7 +98,7 @@ export function evaluateAgentSalesEligibility(input: {
       typeof sale.planId === "string" && sale.planId.trim().length > 0 &&
       sale.verifiedAt instanceof Date && Number.isFinite(sale.verifiedAt.getTime()) &&
       sale.verifiedAt >= periodStart && sale.verifiedAt < periodEndExclusive &&
-      provider !== null &&
+      provider != null &&
       isProviderTransactionId(provider.transactionId) &&
       provider.status === "success" &&
       provider.reference === sale.reference &&
