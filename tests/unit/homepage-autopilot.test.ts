@@ -5,9 +5,8 @@
  * never advertised it: the three Autopilot plan keys are private (`PRIVATE_PLAN_KEYS`, §67) and
  * `homepagePlanCards()` only re-appended the Business POS as a presentation card, so no
  * Autopilot card or icon ever rendered. The standard package (`JATA_AUTOPILOT`, KES 2,499 /
- * 30 days per `AUTOPILOT_PLAN_CATALOG`, the seed and `FALLBACK_PLANS`) is the fourth card of
- * the same grid under the owner-mandated 2026-10-27 homepage order, with the spark mark the
- * workspace already uses for this product.
+ * 30 days per `AUTOPILOT_PLAN_CATALOG`, the seed and `FALLBACK_PLANS`) is the seventh core
+ * product card. MJENGO OS follows as the eighth card; Autopilot keeps its spark mark and route.
  *
  * Commercial and security behaviour is unchanged: the card names the product, shows the price
  * the server owns, says the preview is free and live actions start only after Paystack confirms
@@ -60,7 +59,7 @@ const planCards = (html: string) =>
   }));
 
 describe("the homepage renders the standard JATA Autopilot package in the shared pricing grid", () => {
-  it("puts JATA Autopilot seventh (last) in the one grid under the 2026-10-29 owner order", async () => {
+  it("puts JATA Autopilot seventh and MJENGO OS eighth in the one grid", async () => {
     const html = await renderHome();
     const cards = planCards(html);
 
@@ -72,9 +71,10 @@ describe("the homepage renders the standard JATA Autopilot package in the shared
       "BUSINESS_POS",
       "ERP_PRO",
       "JATA_AUTOPILOT",
+      "MJENGO_OS",
     ]);
     expect(html.match(/class="lp-plans"/g)).toHaveLength(1);
-    expect(html).toContain('data-plan-count="7"');
+    expect(html).toContain('data-plan-count="8"');
     expect(html.match(/data-plan="JATA_AUTOPILOT"/g)).toHaveLength(1);
   });
 
@@ -106,7 +106,7 @@ describe("the homepage renders the standard JATA Autopilot package in the shared
     expect(autopilot.inner.indexOf("lp-plan__icon")).toBeLessThan(autopilot.inner.indexOf("lp-plan__name"));
     // Every card renders an icon, so the shared rows stay aligned at every width.
     for (const card of cards) expect(card.inner, card.key).toContain("lp-plan__icon");
-    expect(html.match(/lp-plan__icon/g)).toHaveLength(7);
+    expect(html.match(/lp-plan__icon/g)).toHaveLength(8);
   });
 
   it("names the standard package, the verified price and the way in", async () => {
