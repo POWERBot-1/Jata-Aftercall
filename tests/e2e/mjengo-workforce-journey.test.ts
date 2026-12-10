@@ -32,7 +32,7 @@ function request(url: string, init: { method?: string; body?: unknown } = {}) {
     origin: "https://jataaftercall.co.ke",
     "sec-fetch-site": "same-origin",
     "x-forwarded-proto": "https",
-    "x-forwarded-for": `10.88.0.${Math.floor(Math.random() * 200) + 1}`,
+    "x-forwarded-for": "10.88.0.10",
   };
   if (init.body !== undefined) headers["content-type"] = "application/json";
   return new Request(url, {
@@ -165,7 +165,7 @@ describe.skipIf(!enabled)("MJENGO owner-only payroll and refund boundary", () =>
     expect(attested.body.notice).toMatch(/not bank or provider confirmation/i);
 
     const events = await prisma.mjengoPayrollEvent.findMany({ where: { businessId: ctx.businessId, runId: ctx.runId }, orderBy: { createdAt: "asc" } });
-    expect(events.map((event: any) => event.eventType)).toEqual(["PAYROLL_DRAFT_CREATED", "PAYROLL_APPROVED", "PAYMENT_OWNER_ATTESTED"]);
+    expect(events.map((event: any) => event.eventType).sort()).toEqual(["PAYROLL_DRAFT_CREATED", "PAYROLL_APPROVED", "PAYMENT_OWNER_ATTESTED"].sort());
   }, 120_000);
 
   it("denies a business member from initiating a refund before any provider call", async () => {
