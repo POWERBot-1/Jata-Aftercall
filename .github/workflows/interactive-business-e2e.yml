@@ -186,6 +186,22 @@ jobs:
             exit 1
           fi
 
+      # MJENGO payroll/refund owner-boundary acceptance uses the same disposable database.
+      # The refund path is exercised only for a denied member; no provider call is made.
+      - name: Run the MJENGO owner-only financial journey
+        run: |
+          set -o pipefail
+          npm run test:e2e:mjengo 2>&1 | tee /tmp/step-mjengo-journey.log
+          plain=$(sed -e 's/\\x1b\\[[0-9;]*m//g' /tmp/step-mjengo-journey.log)
+          if printf '%s' "$plain" | grep -q "skipped"; then
+            echo "MJENGO journey skipped — DATABASE_URL did not reach vitest." >&2
+            exit 1
+          fi
+          if ! printf '%s' "$plain" | grep -qE "[0-9]+ passed"; then
+            echo "MJENGO journey reported no passing steps." >&2
+            exit 1
+          fi
+
       # The Business Hub journey (capabilities A–F) runs against the same migrated, seeded
       # database. It is the database-backed counterpart of the offline hub suite: the cascades,
       # the unique indexes that stop a double stamp and a double redemption, and the enum values
