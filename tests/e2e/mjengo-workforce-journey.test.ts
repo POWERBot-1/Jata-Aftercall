@@ -238,6 +238,40 @@ describe.skipIf(!enabled)("MJENGO operating workspace, projects, payroll and ref
     expect(activated.status).toBe(200);
     expect(activated.body.project.status).toBe("ACTIVE");
 
+    const prematureCompletion = await call(
+      projectPatch,
+      `https://jataaftercall.co.ke/api/mjengo/${ctx.businessId}/projects/${projectId}`,
+      { method: "PATCH", body: { status: "COMPLETED", expectedUpdatedAt: new Date(activated.body.project.updatedAt).toISOString() } },
+      { businessId: ctx.businessId, projectId },
+    );
+    expect(prematureCompletion.status).toBe(409);
+    expect(prematureCompletion.body.error).toContain("remaining task");
+
+    const taskCompleted = await call(
+      projectTaskPatch,
+      `https://jataaftercall.co.ke/api/mjengo/${ctx.businessId}/projects/${projectId}/tasks/${taskId}`,
+      { method: "PATCH", body: { status: "DONE", expectedUpdatedAt: new Date(progressed.body.task.updatedAt).toISOString() } },
+      { businessId: ctx.businessId, projectId, taskId },
+    );
+    expect(taskCompleted.status).toBe(200);
+
+    const completed = await call(
+      projectPatch,
+      `https://jataaftercall.co.ke/api/mjengo/${ctx.businessId}/projects/${projectId}`,
+      { method: "PATCH", body: { status: "COMPLETED", expectedUpdatedAt: new Date(activated.body.project.updatedAt).toISOString() } },
+      { businessId: ctx.businessId, projectId },
+    );
+    expect(completed.status).toBe(200);
+    expect(completed.body.project.status).toBe("COMPLETED");
+
+    const taskAfterClose = await call(
+      projectTaskPatch,
+      `https://jataaftercall.co.ke/api/mjengo/${ctx.businessId}/projects/${projectId}/tasks/${taskId}`,
+      { method: "PATCH", body: { status: "DONE", expectedUpdatedAt: new Date(taskCompleted.body.task.updatedAt).toISOString() } },
+      { businessId: ctx.businessId, projectId, taskId },
+    );
+    expect(taskAfterClose.status).toBe(409);
+
     const listed = await call(
       projectsGet,
       `https://jataaftercall.co.ke/api/mjengo/${ctx.businessId}/projects`,
@@ -246,7 +280,7 @@ describe.skipIf(!enabled)("MJENGO operating workspace, projects, payroll and ref
     );
     expect(listed.status).toBe(200);
     const project = listed.body.projects.find((row: any) => row.id === projectId);
-    expect(project).toMatchObject({ name: "Riverside Build " + suffix, budgetKES: 500000, actualCostKES: 85000, taskCount: 1 });
+    expect(project).toMatchObject({ name: "Riverside Build " + suffix, status: "COMPLETED", budgetKES: 500000, actualCostKES: 85000, taskCount: 1, completedTasks: 1 });
     expect(project.tasks[0]).toMatchObject({ title: "Foundation excavation", status: "IN_PROGRESS" });
     expect(project.costs[0]).toMatchObject({ category: "MATERIALS", amountKES: 85000 });
 
