@@ -46,7 +46,10 @@ function orderRequest(body: unknown) {
 }
 
 async function eventsFor(businessId: string) {
-  return prisma.integrationEventRecord.findMany({ where: { businessId, eventType: "order.created" } });
+  return prisma.integrationEventRecord.findMany({
+    where: { businessId, eventType: "order.created" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
 }
 
 beforeAll(async () => {
@@ -120,9 +123,11 @@ suite(`order route emits order.created (${engineLabel})`, () => {
 
     const events = await eventsFor(ids.business);
     expect(events.length).toBe(before + 1);
-    const newest = events[events.length - 1];
-    const envelope = JSON.parse(newest.payloadJson) as { data: { subjectId: string } };
-    expect(envelope.data.subjectId).toBe(body.order.id);
+    const matching = events.find((event) => {
+      const envelope = JSON.parse(event.payloadJson) as { data: { subjectId: string } };
+      return envelope.data.subjectId === body.order.id;
+    });
+    expect(matching).toBeDefined();
   });
 
   it("a preview order announces nothing", async () => {

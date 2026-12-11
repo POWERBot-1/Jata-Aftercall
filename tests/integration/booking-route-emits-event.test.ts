@@ -37,7 +37,10 @@ function bookingRequest(body: unknown) {
 }
 
 async function eventsFor(businessId: string) {
-  return prisma.integrationEventRecord.findMany({ where: { businessId, eventType: "booking.requested" } });
+  return prisma.integrationEventRecord.findMany({
+    where: { businessId, eventType: "booking.requested" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
 }
 
 /** A minimal but valid published experience document the route can normalize. */

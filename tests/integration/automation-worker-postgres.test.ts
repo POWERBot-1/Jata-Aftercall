@@ -158,8 +158,8 @@ suite(`durable automation worker (${engineLabel})`, () => {
     });
 
     const [first, second] = await Promise.all([
-      claimDueEvents({ identity: IDENTITY("worker_a"), limit: 100 }),
-      claimDueEvents({ identity: IDENTITY("worker_b"), limit: 100 }),
+      claimDueEvents({ identity: IDENTITY("worker_a"), limit: 100, businessIds: created.businessIds }),
+      claimDueEvents({ identity: IDENTITY("worker_b"), limit: 100, businessIds: created.businessIds }),
     ]);
 
     // Exactly one of the two racing claims owns the row.
@@ -177,8 +177,8 @@ suite(`durable automation worker (${engineLabel})`, () => {
     const business = await makeBusiness("once");
     await makeEvent(business.id, `evt_once_${stamp}`);
 
-    const first = await claimDueEvents({ identity: IDENTITY("worker_c"), limit: 100 });
-    const second = await claimDueEvents({ identity: IDENTITY("worker_c"), limit: 100 });
+    const first = await claimDueEvents({ identity: IDENTITY("worker_c"), limit: 100, businessIds: created.businessIds });
+    const second = await claimDueEvents({ identity: IDENTITY("worker_c"), limit: 100, businessIds: created.businessIds });
 
     expect(first.length).toBeGreaterThan(0);
     const firstIds = new Set(first.map((claim) => claim.id));
@@ -191,7 +191,7 @@ suite(`durable automation worker (${engineLabel})`, () => {
     const workflow = await makeWorkflow(business.id, "Worker dispatch");
     const event = await makeEvent(business.id, `evt_dispatch_${stamp}`);
 
-    const claimed = await claimDueEvents({ identity: IDENTITY("worker_d"), limit: 100 });
+    const claimed = await claimDueEvents({ identity: IDENTITY("worker_d"), limit: 100, businessIds: created.businessIds });
     const mine = claimed.filter((claim) => claim.id === event.id);
     expect(mine).toHaveLength(1);
 
@@ -215,11 +215,11 @@ suite(`durable automation worker (${engineLabel})`, () => {
     const business = await makeBusiness("lease");
     const event = await makeEvent(business.id, `evt_lease_${stamp}`);
 
-    const held = await claimDueEvents({ identity: IDENTITY("worker_e", 120_000), limit: 100 });
+    const held = await claimDueEvents({ identity: IDENTITY("worker_e", 120_000), limit: 100, businessIds: created.businessIds });
     expect(held.some((claim) => claim.id === event.id)).toBe(true);
 
     // Still leased: another worker must not touch it, even though its status is due.
-    const blocked = await claimDueEvents({ identity: IDENTITY("worker_f"), limit: 100 });
+    const blocked = await claimDueEvents({ identity: IDENTITY("worker_f"), limit: 100, businessIds: created.businessIds });
     expect(blocked.some((claim) => claim.id === event.id)).toBe(false);
 
     // Expire only the lease. Advancing the clock instead would also advance the row's
@@ -230,7 +230,7 @@ suite(`durable automation worker (${engineLabel})`, () => {
       data: { leaseExpiresAt: new Date(Date.now() - 1_000) },
     });
     const afterExpiry = await prisma.integrationEventRecord.findUnique({ where: { id: event.id } });
-    const available = await claimDueEvents({ identity: IDENTITY("worker_f"), limit: 100 });
+    const available = await claimDueEvents({ identity: IDENTITY("worker_f"), limit: 100, businessIds: created.businessIds });
     expect(
       available.some((claim) => claim.id === event.id),
       `state=${JSON.stringify({ status: afterExpiry?.status, owner: afterExpiry?.leaseOwner, lease: afterExpiry?.leaseExpiresAt, availableAt: afterExpiry?.availableAt, now: new Date(), claimed: available.length })}`,
@@ -253,7 +253,7 @@ suite(`durable automation worker (${engineLabel})`, () => {
       },
     });
 
-    const swept = await sweepExpiredLeases({ owner: "worker_g" });
+    const swept = await sweepExpiredLeases({ owner: "worker_g", businessIds: created.businessIds });
     expect(swept.recovered).toBeGreaterThanOrEqual(1);
 
     const stored = await prisma.integrationEventRecord.findUnique({ where: { id: event.id } });
@@ -263,7 +263,7 @@ suite(`durable automation worker (${engineLabel})`, () => {
     expect(stored?.leaseOwner).toBeNull();
 
     // Recovered rows are claimable again, which is what makes the retry real.
-    const reclaimed = await claimDueEvents({ identity: IDENTITY("worker_g"), limit: 100 });
+    const reclaimed = await claimDueEvents({ identity: IDENTITY("worker_g"), limit: 100, businessIds: created.businessIds });
     expect(reclaimed.some((claim) => claim.id === event.id)).toBe(true);
   });
 
@@ -282,7 +282,7 @@ suite(`durable automation worker (${engineLabel})`, () => {
       },
     });
 
-    await sweepExpiredLeases({ owner: "worker_h" });
+    await sweepExpiredLeases({ owner: "worker_h", businessIds: created.businessIds });
 
     const stored = await prisma.integrationEventRecord.findUnique({ where: { id: event.id } });
     expect(stored?.status).toBe("DEAD");
@@ -290,7 +290,7 @@ suite(`durable automation worker (${engineLabel})`, () => {
 
     // A DEAD event is never claimed again.
     const { claimDueEvents } = await import("@/lib/automation/worker");
-    const claimed = await claimDueEvents({ identity: IDENTITY("worker_h"), limit: 100 });
+    const claimed = await claimDueEvents({ identity: IDENTITY("worker_h"), limit: 100, businessIds: created.businessIds });
     expect(claimed.some((claim) => claim.id === event.id)).toBe(false);
   });
 
@@ -309,7 +309,7 @@ suite(`durable automation worker (${engineLabel})`, () => {
       },
     });
 
-    await sweepExpiredLeases({ owner: "worker_j" });
+    await sweepExpiredLeases({ owner: "worker_j", businessIds: created.businessIds });
 
     const stored = await prisma.integrationEventRecord.findUnique({ where: { id: event.id } });
     expect(stored?.status).toBe("DELIVERED");
@@ -340,7 +340,7 @@ suite(`durable automation worker (${engineLabel})`, () => {
     const workflow = await makeWorkflow(business.id, "Worker retry", retryDefinition);
     const event = await makeEvent(business.id, `evt_retry_${stamp}`);
 
-    const claimed = await claimDueEvents({ identity: IDENTITY("worker_k"), limit: 100 });
+    const claimed = await claimDueEvents({ identity: IDENTITY("worker_k"), limit: 100, businessIds: created.businessIds });
     const mine = claimed.filter((claim) => claim.id === event.id);
     expect(mine).toHaveLength(1);
 
@@ -383,6 +383,7 @@ suite(`durable automation worker (${engineLabel})`, () => {
       eventLimit: 20,
       sweepLimit: 20,
       includeSchedules: false,
+      businessIds: created.businessIds,
     });
 
     expect(result.owner).toBe("worker_pass");
@@ -420,6 +421,7 @@ suite(`durable automation worker (${engineLabel})`, () => {
       eventLimit: 100,
       sweepLimit: 100,
       includeSchedules: true,
+      businessIds: created.businessIds,
     });
     expect(first.schedules.results.some((entry) => entry.workflowId === workflow.id)).toBe(true);
 
@@ -429,6 +431,7 @@ suite(`durable automation worker (${engineLabel})`, () => {
       sweepLimit: 100,
       includeSchedules: true,
       now: () => Date.now() + 30_000, // still inside the 5-minute interval
+      businessIds: created.businessIds,
     });
     expect(second.schedules.results.some((entry) => entry.workflowId === workflow.id)).toBe(false);
 
@@ -574,7 +577,7 @@ suite(`poison message containment (${engineLabel})`, () => {
     const healthyWorkflow = await makeWorkflow(business.id, "Healthy after poison");
     const healthy = await makeEvent(business.id, `evt_healthy_${stamp}`);
 
-    const claimed = await claimDueEvents({ identity: IDENTITY("worker_poison"), limit: 100 });
+    const claimed = await claimDueEvents({ identity: IDENTITY("worker_poison"), limit: 100, businessIds: created.businessIds });
     const mine = claimed.filter((claim) => claim.id === poison.id || claim.id === healthy.id);
     expect(mine).toHaveLength(2);
 
