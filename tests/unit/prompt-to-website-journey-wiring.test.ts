@@ -23,6 +23,7 @@ describe("native OpenPage editor acceptance is wired into the authenticated rele
 
   it("tests real native editor autosave and immutable server revisions", () => {
     expect(authenticated).toContain("async function openPageEditorUI");
+    expect(authenticated).not.toMatch(/waitUntil:\s*["\']commit["\']/);
     expect(authenticated).toContain(".openpage-editor-root");
     expect(authenticated).toContain("Add Hero Block");
     expect(authenticated).toContain("openPageSiteRevision.findUnique");
