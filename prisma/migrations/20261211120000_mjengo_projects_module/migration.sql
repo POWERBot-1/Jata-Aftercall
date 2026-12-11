@@ -100,15 +100,15 @@ ALTER TABLE "MjengoProjectTask"
 
 ALTER TABLE "MjengoProjectCost"
   ADD CONSTRAINT "MjengoProjectCost_businessId_fkey"
-  FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   ADD CONSTRAINT "MjengoProjectCost_projectId_businessId_fkey"
-  FOREIGN KEY ("projectId", "businessId") REFERENCES "MjengoProject"("id", "businessId") ON DELETE CASCADE ON UPDATE CASCADE;
+  FOREIGN KEY ("projectId", "businessId") REFERENCES "MjengoProject"("id", "businessId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE "MjengoProjectEvent"
   ADD CONSTRAINT "MjengoProjectEvent_businessId_fkey"
-  FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   ADD CONSTRAINT "MjengoProjectEvent_projectId_businessId_fkey"
-  FOREIGN KEY ("projectId", "businessId") REFERENCES "MjengoProject"("id", "businessId") ON DELETE CASCADE ON UPDATE CASCADE;
+  FOREIGN KEY ("projectId", "businessId") REFERENCES "MjengoProject"("id", "businessId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- Cost records are append-only: corrections must be represented by a separate offsetting record.
 CREATE OR REPLACE FUNCTION prevent_mjengo_project_cost_mutation()
