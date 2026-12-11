@@ -5114,9 +5114,9 @@ model MjengoProjectTask {
 model MjengoProjectCost {
   id          String   @id @default(cuid())
   businessId  String
-  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
   projectId   String
-  project     MjengoProject @relation(fields: [projectId, businessId], references: [id, businessId], onDelete: Cascade)
+  project     MjengoProject @relation(fields: [projectId, businessId], references: [id, businessId], onDelete: Restrict)
   category    String
   description String   @db.Text
   amountKES   Int
@@ -5135,9 +5135,9 @@ model MjengoProjectCost {
 model MjengoProjectEvent {
   id          String   @id @default(cuid())
   businessId  String
-  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
   projectId   String
-  project     MjengoProject @relation(fields: [projectId, businessId], references: [id, businessId], onDelete: Cascade)
+  project     MjengoProject @relation(fields: [projectId, businessId], references: [id, businessId], onDelete: Restrict)
   eventType   String
   actorId     String
   metadataJson String? @db.Text
