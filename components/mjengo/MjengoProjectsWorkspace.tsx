@@ -64,6 +64,7 @@ export default function MjengoProjectsWorkspace({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [costKeys, setCostKeys] = useState<Record<string, string>>({});
 
   async function send(url: string, method: "POST" | "PATCH", payload: Record<string, unknown>) {
     setBusy(true);
@@ -124,14 +125,20 @@ export default function MjengoProjectsWorkspace({
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
+    const idempotencyKey = costKeys[projectId] ?? crypto.randomUUID();
+    setCostKeys((current) => ({ ...current, [projectId]: idempotencyKey }));
     const ok = await send(`/api/mjengo/${encodeURIComponent(businessId)}/projects/${encodeURIComponent(projectId)}/costs`, "POST", {
       category: form.get("category"),
       description: form.get("description"),
       amountKES: Number(form.get("amountKES")),
       occurredAt: form.get("occurredAt") || null,
       reference: form.get("reference"),
+      idempotencyKey,
     });
-    if (ok) formElement.reset();
+    if (ok) {
+      formElement.reset();
+      setCostKeys((current) => ({ ...current, [projectId]: crypto.randomUUID() }));
+    }
   }
 
   return (
