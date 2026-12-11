@@ -63,6 +63,17 @@ CREATE TABLE "MjengoProjectCost" (
   CONSTRAINT "MjengoProjectCost_category_check" CHECK ("category" IN ('MATERIALS', 'LABOUR', 'EQUIPMENT', 'TRANSPORT', 'OTHER'))
 );
 
+CREATE TABLE "MjengoProjectEvent" (
+  "id" TEXT NOT NULL,
+  "businessId" TEXT NOT NULL,
+  "projectId" TEXT NOT NULL,
+  "eventType" TEXT NOT NULL,
+  "actorId" TEXT NOT NULL,
+  "metadataJson" TEXT,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "MjengoProjectEvent_pkey" PRIMARY KEY ("id")
+);
+
 CREATE UNIQUE INDEX "MjengoProject_id_businessId_key" ON "MjengoProject"("id", "businessId");
 CREATE UNIQUE INDEX "MjengoProject_businessId_code_key" ON "MjengoProject"("businessId", "code");
 CREATE INDEX "MjengoProject_businessId_status_plannedStartAt_idx" ON "MjengoProject"("businessId", "status", "plannedStartAt");
@@ -73,6 +84,7 @@ CREATE INDEX "MjengoProjectTask_businessId_dueAt_idx" ON "MjengoProjectTask"("bu
 
 CREATE INDEX "MjengoProjectCost_businessId_projectId_occurredAt_idx" ON "MjengoProjectCost"("businessId", "projectId", "occurredAt");
 CREATE INDEX "MjengoProjectCost_businessId_category_occurredAt_idx" ON "MjengoProjectCost"("businessId", "category", "occurredAt");
+CREATE INDEX "MjengoProjectEvent_businessId_projectId_createdAt_idx" ON "MjengoProjectEvent"("businessId", "projectId", "createdAt");
 
 ALTER TABLE "MjengoProject"
   ADD CONSTRAINT "MjengoProject_businessId_fkey"
@@ -90,6 +102,12 @@ ALTER TABLE "MjengoProjectCost"
   ADD CONSTRAINT "MjengoProjectCost_projectId_businessId_fkey"
   FOREIGN KEY ("projectId", "businessId") REFERENCES "MjengoProject"("id", "businessId") ON DELETE CASCADE ON UPDATE CASCADE;
 
+ALTER TABLE "MjengoProjectEvent"
+  ADD CONSTRAINT "MjengoProjectEvent_businessId_fkey"
+  FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  ADD CONSTRAINT "MjengoProjectEvent_projectId_businessId_fkey"
+  FOREIGN KEY ("projectId", "businessId") REFERENCES "MjengoProject"("id", "businessId") ON DELETE CASCADE ON UPDATE CASCADE;
+
 -- Cost records are append-only: corrections must be represented by a separate offsetting record.
 CREATE OR REPLACE FUNCTION prevent_mjengo_project_cost_mutation()
 RETURNS trigger AS $$
@@ -101,3 +119,15 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER "MjengoProjectCost_append_only"
 BEFORE UPDATE OR DELETE ON "MjengoProjectCost"
 FOR EACH ROW EXECUTE FUNCTION prevent_mjengo_project_cost_mutation();
+
+
+CREATE OR REPLACE FUNCTION prevent_mjengo_project_event_mutation()
+RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION 'MJENGO project events are append-only';
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER "MjengoProjectEvent_append_only"
+BEFORE UPDATE OR DELETE ON "MjengoProjectEvent"
+FOR EACH ROW EXECUTE FUNCTION prevent_mjengo_project_event_mutation();
