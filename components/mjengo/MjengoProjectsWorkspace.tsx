@@ -1,5 +1,6 @@
 "use client";
 
+import type { FormEvent } from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -86,9 +87,10 @@ export default function MjengoProjectsWorkspace({
     }
   }
 
-  async function createProject(event: React.FormEvent<HTMLFormElement>) {
+  async function createProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const ok = await send(`/api/mjengo/${encodeURIComponent(businessId)}/projects`, "POST", {
       name: form.get("name"),
       code: form.get("code"),
@@ -99,12 +101,13 @@ export default function MjengoProjectsWorkspace({
       plannedStartAt: form.get("plannedStartAt") || null,
       plannedEndAt: form.get("plannedEndAt") || null,
     });
-    if (ok) event.currentTarget.reset();
+    if (ok) formElement.reset();
   }
 
-  async function createTask(event: React.FormEvent<HTMLFormElement>, projectId: string) {
+  async function createTask(event: FormEvent<HTMLFormElement>, projectId: string) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const ok = await send(`/api/mjengo/${encodeURIComponent(businessId)}/projects/${encodeURIComponent(projectId)}/tasks`, "POST", {
       title: form.get("title"),
       priority: form.get("priority"),
@@ -112,12 +115,13 @@ export default function MjengoProjectsWorkspace({
       dueAt: form.get("dueAt") || null,
       estimatedCostKES: Number(form.get("estimatedCostKES") || 0),
     });
-    if (ok) event.currentTarget.reset();
+    if (ok) formElement.reset();
   }
 
-  async function createCost(event: React.FormEvent<HTMLFormElement>, projectId: string) {
+  async function createCost(event: FormEvent<HTMLFormElement>, projectId: string) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const ok = await send(`/api/mjengo/${encodeURIComponent(businessId)}/projects/${encodeURIComponent(projectId)}/costs`, "POST", {
       category: form.get("category"),
       description: form.get("description"),
@@ -125,7 +129,7 @@ export default function MjengoProjectsWorkspace({
       occurredAt: form.get("occurredAt") || null,
       reference: form.get("reference"),
     });
-    if (ok) event.currentTarget.reset();
+    if (ok) formElement.reset();
   }
 
   return (
