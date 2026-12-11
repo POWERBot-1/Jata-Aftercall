@@ -74,19 +74,23 @@ const PRODUCTS: Record<string, ProductPage> = {
   "website-studio": {
     key: "INTERACTIVE_BUSINESS",
     eyebrow: "Website Studio",
-    title: "A fuller website, built from your business type.",
-    intro: "Website Studio builds a category-aware website from sections, catalogue items and bookings, with a canvas, live draft preview and inspector on one screen.",
+    title: "A visual multi-page website studio, built right into JATA.",
+    intro: "Compose multi-page business websites with 19 responsive visual blocks, curated theme presets, private draft previews, immutable version history, and one-click publishing to /b/<slug>.",
     sections: [
       { heading: "How it works", body: [
-        "Choose your business category, add products or services, then edit sections and theme in the studio canvas.",
-        "Preview your unpublished draft as the owner. Publishing validates content, references, entitlement and payment before a versioned snapshot goes live.",
-        "Customers keep the same /b/<slug> address; the experience engine renders the published document.",
+        "Open Website Studio from your business dashboard to drag, reorder, and configure Hero, Features, Pricing, Testimonials, Stats, FAQ, Gallery, and Contact blocks.",
+        "Add multiple pages (such as Home, Menu, Pricing, or Contact) and inspect mobile, tablet, and desktop layouts before publishing.",
+        "Preview unpublished drafts privately as an authorized business owner. Publishing saves an immutable server-verified snapshot to /b/<slug> with one-click rollback.",
       ] },
       { heading: "Entitlement and price", body: [
-        "Website Studio — KES 999 / 30 days. A confirmed entitlement is required before a website is published.",
+        "Website Studio — KES 999 / 30 days. A confirmed server-side entitlement is required to open the editor and publish live websites.",
       ] },
     ],
-    demo: { href: "/b/kamau-auto-care", label: "Open an example business page" },
+    actions: [
+      { href: "/products/website-studio/showcase", label: "Explore live multi-page showcase" },
+      { href: "/dashboard/studio", label: "Open Website Studio in dashboard" },
+    ],
+    demo: { href: "/b/kamau-auto-care", label: "Compare with classic Business Page" },
   },
   "business-pos": {
     key: "BUSINESS_POS",

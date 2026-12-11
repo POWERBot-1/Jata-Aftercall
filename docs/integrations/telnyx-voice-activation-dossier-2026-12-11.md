@@ -1,8 +1,9 @@
 # JATA AFTERCALL — Telnyx Voice Activation Audit, KYC Dossier & Operator Runbook (2026-12-11)
 
 **Branch:** `arena/6d09dfb0-jata-aftercall` (branched from `main@1ecd567600d329eef9c893c362d144f06fc42545`)  
+**Designated Telnyx Account (Owner Directive, 2026-12-11):** Existing **TAPNET Mission Control account (`gitanyakariuki@gmail.com`)** created via Google SSO (`1a1a6ece997943e7`, 2026-11-04). **Do not create duplicate Telnyx accounts and do not initiate additional funding.**  
 **Production Baseline:** Vercel `prj_mXn1031amrZQo4gyaVumKS4FltjW` — active deployment `dpl_5Cx45zfZwFqaNvfsoJTPCpiJv9XZ` (`READY`/`PROMOTED`)  
-**Commercial Guardrail:** Strict **USD 30.00** prepaid ceiling; no auto-recharge, no recurring commitments, no unapproved charges, and no customer billing activation before live handset verification.
+**Commercial Guardrail:** Strict **USD 30.00** prepaid ceiling; no auto-recharge, no recurring commitments, no unapproved charges, and no customer billing activation before live handset verification. All 7 fail-closed controls committed in `dbf1fc5` remain intact and mandatory.
 
 ---
 

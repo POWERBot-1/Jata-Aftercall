@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { loadWorkspace } from "@/lib/experience/workspace";
+import { getDefaultOpenPageSite } from "@/lib/openpage/public-site";
 import { StudioTabs } from "@/components/dashboard/StudioTabs";
 import { PreviewClient } from "@/components/dashboard/PreviewClient";
 import { EntitlementBanner } from "@/components/dashboard/EntitlementBanner";
 
 export const dynamic = "force-dynamic";
 
-// M11 #418: metadata shares the page's single per-request workspace load, so the SSR
-// root segment completes with the head and the hydration bootstrap scripts are emitted
-// after the content (see lib/request-cache.ts).
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   await loadWorkspace(id);
@@ -20,7 +18,15 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const workspace = await loadWorkspace(id);
   if (!workspace) notFound();
-  if (!workspace.experience) redirect(`/dashboard/businesses/${id}`);
+
+  const nativeSite = await getDefaultOpenPageSite(workspace.business.id);
+  const hasNativeDraft = Boolean(nativeSite?.draftJson || nativeSite?.publishedJson);
+  if (!workspace.experience && !hasNativeDraft) {
+    redirect(`/dashboard/businesses/${id}/studio`);
+  }
+
+  const draftVersion = hasNativeDraft ? (nativeSite?.draftVersion ?? 0) : (workspace.experience?.draftVersion ?? 0);
+  const publishedVersion = hasNativeDraft ? (nativeSite?.publishedVersion ?? 0) : (workspace.experience?.publishedVersion ?? 0);
 
   return (
     <div className="space-y-6">
@@ -34,8 +40,8 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
       <PreviewClient
         businessId={id}
         slug={workspace.business.slug}
-        draftVersion={workspace.experience.draftVersion}
-        publishedVersion={workspace.experience.publishedVersion}
+        draftVersion={draftVersion}
+        publishedVersion={publishedVersion}
       />
     </div>
   );

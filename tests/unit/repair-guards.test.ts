@@ -197,6 +197,9 @@ describe("runtime and schema guards", () => {
       // only — no existing table (including the four stamp-card tables) is altered, read or
       // rewritten, and no column is added to one.
       "20261129000000_loyalty_points_rewards",
+      // Native OpenPage Website Studio storage: three NEW tables linked to StudioWebsite.
+      // Additive only — existing Business, Experience and payment records remain untouched.
+      "20261130000000_openpage_native_document",
       // Integration Programme (2026-12): nine NEW tables for the Automation Engine, the AI
       // Front Desk graph runtime and the shared integration contracts. Additive only — no
       // existing table, column, index or constraint is altered, and every new table cascades
@@ -301,6 +304,7 @@ describe("runtime and schema guards", () => {
       "20261127000000_voice_call_foundation",
       "20261128000000_business_hub_conversion",
       "20261129000000_loyalty_points_rewards",
+      "20261130000000_openpage_native_document",
       "20261207000000_integration_programme",
       "20261207120000_event_lease",
       "20261209000000_agent_payment_verified_at",
