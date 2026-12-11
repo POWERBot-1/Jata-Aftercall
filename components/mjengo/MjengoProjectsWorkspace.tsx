@@ -215,7 +215,7 @@ export default function MjengoProjectsWorkspace({
                 <ul className="mt-2 space-y-2 text-sm">
                   {project.tasks.map((task) => (
                     <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-                      <span><strong>{task.title}</strong><span className="block text-xs text-muted-foreground">{task.assignedToName || "Unassigned"} · due {dateValue(task.dueAt)} · estimate {money(task.estimatedCostKES)}</span></span>
+                      <span><strong>{task.title}</strong><span className="block text-xs text-muted-foreground">{task.assignedToName || "Unassigned"} · {task.priority} · due {dateValue(task.dueAt)} · estimate {money(task.estimatedCostKES)}</span></span>
                       {canManage ? (
                         <select value={task.status} disabled={busy || ["COMPLETED", "CANCELLED"].includes(project.status) || task.status === "DONE"} onChange={(event) => send(
                           `/api/mjengo/${encodeURIComponent(businessId)}/projects/${encodeURIComponent(project.id)}/tasks/${encodeURIComponent(task.id)}`,
