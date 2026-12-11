@@ -53,10 +53,12 @@ export default function MjengoProjectsWorkspace({
   businessId,
   projects,
   unavailable,
+  canManage,
 }: {
   businessId: string;
   projects: Project[];
   unavailable: boolean;
+  canManage: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -142,21 +144,25 @@ export default function MjengoProjectsWorkspace({
       {error ? <p role="alert" className="rounded-sm border border-red-500 p-3 text-sm">{error}</p> : null}
       {notice ? <p role="status" className="rounded-sm border p-3 text-sm">{notice}</p> : null}
 
-      <section className="rounded-sm border p-4" aria-labelledby="mjengo-project-create">
-        <h3 id="mjengo-project-create" className="font-semibold">Create a project</h3>
-        <p className="mt-1 text-sm text-muted-foreground">Set the site, client, planned dates and owner-entered budget. This does not initiate a payment.</p>
-        <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={createProject}>
-          <label className="grid gap-1 text-sm">Project name<input required name="name" maxLength={120} className="rounded-sm border p-2" /></label>
-          <label className="grid gap-1 text-sm">Project code<input name="code" maxLength={32} className="rounded-sm border p-2" /></label>
-          <label className="grid gap-1 text-sm">Client<input name="clientName" maxLength={120} className="rounded-sm border p-2" /></label>
-          <label className="grid gap-1 text-sm">Site / location<input name="siteAddress" maxLength={500} className="rounded-sm border p-2" /></label>
-          <label className="grid gap-1 text-sm">Planned start<input type="date" name="plannedStartAt" className="rounded-sm border p-2" /></label>
-          <label className="grid gap-1 text-sm">Planned finish<input type="date" name="plannedEndAt" className="rounded-sm border p-2" /></label>
-          <label className="grid gap-1 text-sm">Budget (KES)<input type="number" min="0" max="2000000000" step="1" defaultValue="0" name="budgetKES" className="rounded-sm border p-2" /></label>
-          <label className="grid gap-1 text-sm sm:col-span-2">Scope / notes<textarea name="description" maxLength={4000} rows={2} className="rounded-sm border p-2" /></label>
-          <button disabled={busy || unavailable} className="rounded-sm bg-black px-4 py-2 text-sm font-medium text-white disabled:opacity-50">Create project</button>
-        </form>
-      </section>
+      {canManage ? (
+        <section className="rounded-sm border p-4" aria-labelledby="mjengo-project-create">
+          <h3 id="mjengo-project-create" className="font-semibold">Create a project</h3>
+          <p className="mt-1 text-sm text-muted-foreground">Set the site, client, planned dates and owner-entered budget. This does not initiate a payment.</p>
+          <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={createProject}>
+            <label className="grid gap-1 text-sm">Project name<input required name="name" maxLength={120} className="rounded-sm border p-2" /></label>
+            <label className="grid gap-1 text-sm">Project code<input name="code" maxLength={32} className="rounded-sm border p-2" /></label>
+            <label className="grid gap-1 text-sm">Client<input name="clientName" maxLength={120} className="rounded-sm border p-2" /></label>
+            <label className="grid gap-1 text-sm">Site / location<input name="siteAddress" maxLength={500} className="rounded-sm border p-2" /></label>
+            <label className="grid gap-1 text-sm">Planned start<input type="date" name="plannedStartAt" className="rounded-sm border p-2" /></label>
+            <label className="grid gap-1 text-sm">Planned finish<input type="date" name="plannedEndAt" className="rounded-sm border p-2" /></label>
+            <label className="grid gap-1 text-sm">Budget (KES)<input type="number" min="0" max="2000000000" step="1" defaultValue="0" name="budgetKES" className="rounded-sm border p-2" /></label>
+            <label className="grid gap-1 text-sm sm:col-span-2">Scope / notes<textarea name="description" maxLength={4000} rows={2} className="rounded-sm border p-2" /></label>
+            <button disabled={busy || unavailable} className="rounded-sm bg-black px-4 py-2 text-sm font-medium text-white disabled:opacity-50">Create project</button>
+          </form>
+        </section>
+      ) : (
+        <p className="rounded-sm border p-3 text-sm text-muted-foreground">Read-only project access. Only the verified business owner can create projects, change progress or record costs.</p>
+      )}
 
       <section className="space-y-4" aria-labelledby="mjengo-project-list">
         <div className="flex items-end justify-between gap-3">
@@ -170,15 +176,17 @@ export default function MjengoProjectsWorkspace({
                 <h4 className="text-lg font-semibold">{project.name}</h4>
                 <p className="text-sm text-muted-foreground">{[project.clientName, project.siteAddress].filter(Boolean).join(" · ") || "No client or site recorded"}</p>
               </div>
-              <label className="grid gap-1 text-xs">Project status
-                <select value={project.status} disabled={busy} onChange={(event) => send(
-                  `/api/mjengo/${encodeURIComponent(businessId)}/projects/${encodeURIComponent(project.id)}`,
-                  "PATCH",
-                  { status: event.target.value, expectedUpdatedAt: new Date(project.updatedAt).toISOString() },
-                )} className="rounded-sm border p-2 text-sm">
-                  {projectStatuses.map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}
-                </select>
-              </label>
+              {canManage ? (
+                <label className="grid gap-1 text-xs">Project status
+                  <select value={project.status} disabled={busy} onChange={(event) => send(
+                    `/api/mjengo/${encodeURIComponent(businessId)}/projects/${encodeURIComponent(project.id)}`,
+                    "PATCH",
+                    { status: event.target.value, expectedUpdatedAt: new Date(project.updatedAt).toISOString() },
+                  )} className="rounded-sm border p-2 text-sm">
+                    {projectStatuses.map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}
+                  </select>
+                </label>
+              ) : <span className="text-xs text-muted-foreground">{project.status.replaceAll("_", " ")}</span>}
             </div>
             {project.description ? <p className="mt-2 text-sm">{project.description}</p> : null}
             <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -196,29 +204,33 @@ export default function MjengoProjectsWorkspace({
                   {project.tasks.map((task) => (
                     <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
                       <span><strong>{task.title}</strong><span className="block text-xs text-muted-foreground">{task.assignedToName || "Unassigned"} · due {dateValue(task.dueAt)} · estimate {money(task.estimatedCostKES)}</span></span>
-                      <select value={task.status} disabled={busy} onChange={(event) => send(
-                        `/api/mjengo/${encodeURIComponent(businessId)}/projects/${encodeURIComponent(project.id)}/tasks/${encodeURIComponent(task.id)}`,
-                        "PATCH",
-                        { status: event.target.value, expectedUpdatedAt: new Date(task.updatedAt).toISOString() },
-                      )} className="rounded-sm border p-1 text-xs">
-                        {taskStatuses.map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}
-                      </select>
+                      {canManage ? (
+                        <select value={task.status} disabled={busy} onChange={(event) => send(
+                          `/api/mjengo/${encodeURIComponent(businessId)}/projects/${encodeURIComponent(project.id)}/tasks/${encodeURIComponent(task.id)}`,
+                          "PATCH",
+                          { status: event.target.value, expectedUpdatedAt: new Date(task.updatedAt).toISOString() },
+                        )} className="rounded-sm border p-1 text-xs">
+                          {taskStatuses.map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}
+                        </select>
+                      ) : <span className="text-xs text-muted-foreground">{task.status.replaceAll("_", " ")}</span>}
                     </li>
                   ))}
                   {project.tasks.length === 0 ? <li className="text-muted-foreground">No tasks planned yet.</li> : null}
                 </ul>
-                <form className="mt-3 grid gap-2 rounded-sm bg-muted/30 p-3" onSubmit={(event) => createTask(event, project.id)}>
-                  <label className="grid gap-1 text-xs">Task title<input required name="title" maxLength={120} className="rounded-sm border p-2 text-sm" /></label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="grid gap-1 text-xs">Priority<select name="priority" defaultValue="NORMAL" className="rounded-sm border p-2 text-sm">{["LOW","NORMAL","HIGH","URGENT"].map((v) => <option key={v}>{v}</option>)}</select></label>
-                    <label className="grid gap-1 text-xs">Due date<input type="date" name="dueAt" className="rounded-sm border p-2 text-sm" /></label>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="grid gap-1 text-xs">Assigned to<input name="assignedToName" maxLength={120} className="rounded-sm border p-2 text-sm" /></label>
-                    <label className="grid gap-1 text-xs">Estimated cost (KES)<input type="number" min="0" max="2000000000" step="1" defaultValue="0" name="estimatedCostKES" className="rounded-sm border p-2 text-sm" /></label>
-                  </div>
-                  <button disabled={busy || ["COMPLETED","CANCELLED"].includes(project.status)} className="justify-self-start rounded-sm border px-3 py-2 text-xs disabled:opacity-50">Add task</button>
-                </form>
+                {canManage ? (
+                  <form className="mt-3 grid gap-2 rounded-sm bg-muted/30 p-3" onSubmit={(event) => createTask(event, project.id)}>
+                    <label className="grid gap-1 text-xs">Task title<input required name="title" maxLength={120} className="rounded-sm border p-2 text-sm" /></label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="grid gap-1 text-xs">Priority<select name="priority" defaultValue="NORMAL" className="rounded-sm border p-2 text-sm">{["LOW","NORMAL","HIGH","URGENT"].map((v) => <option key={v}>{v}</option>)}</select></label>
+                      <label className="grid gap-1 text-xs">Due date<input type="date" name="dueAt" className="rounded-sm border p-2 text-sm" /></label>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="grid gap-1 text-xs">Assigned to<input name="assignedToName" maxLength={120} className="rounded-sm border p-2 text-sm" /></label>
+                      <label className="grid gap-1 text-xs">Estimated cost (KES)<input type="number" min="0" max="2000000000" step="1" defaultValue="0" name="estimatedCostKES" className="rounded-sm border p-2 text-sm" /></label>
+                    </div>
+                    <button disabled={busy || ["COMPLETED","CANCELLED"].includes(project.status)} className="justify-self-start rounded-sm border px-3 py-2 text-xs disabled:opacity-50">Add task</button>
+                  </form>
+                ) : null}
               </div>
 
               <div>
@@ -232,17 +244,19 @@ export default function MjengoProjectsWorkspace({
                   ))}
                   {project.costs.length === 0 ? <li className="text-muted-foreground">No resource costs recorded.</li> : null}
                 </ul>
-                <form className="mt-3 grid gap-2 rounded-sm bg-muted/30 p-3" onSubmit={(event) => createCost(event, project.id)}>
-                  <label className="grid gap-1 text-xs">Cost category<select name="category" defaultValue="MATERIALS" className="rounded-sm border p-2 text-sm">{costCategories.map((v) => <option key={v}>{v}</option>)}</select></label>
-                  <label className="grid gap-1 text-xs">Description<input required name="description" maxLength={1000} className="rounded-sm border p-2 text-sm" /></label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="grid gap-1 text-xs">Amount (KES)<input required type="number" min="1" max="2000000000" step="1" name="amountKES" className="rounded-sm border p-2 text-sm" /></label>
-                    <label className="grid gap-1 text-xs">Date<input type="date" name="occurredAt" className="rounded-sm border p-2 text-sm" /></label>
-                  </div>
-                  <label className="grid gap-1 text-xs">Reference (optional)<input name="reference" maxLength={120} className="rounded-sm border p-2 text-sm" /></label>
-                  <button disabled={busy || ["COMPLETED","CANCELLED"].includes(project.status)} className="justify-self-start rounded-sm border px-3 py-2 text-xs disabled:opacity-50">Record cost</button>
-                  <p className="text-xs text-muted-foreground">Cost entries are append-only. Corrections require a separate offsetting record.</p>
-                </form>
+                {canManage ? (
+                  <form className="mt-3 grid gap-2 rounded-sm bg-muted/30 p-3" onSubmit={(event) => createCost(event, project.id)}>
+                    <label className="grid gap-1 text-xs">Cost category<select name="category" defaultValue="MATERIALS" className="rounded-sm border p-2 text-sm">{costCategories.map((v) => <option key={v}>{v}</option>)}</select></label>
+                    <label className="grid gap-1 text-xs">Description<input required name="description" maxLength={1000} className="rounded-sm border p-2 text-sm" /></label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="grid gap-1 text-xs">Amount (KES)<input required type="number" min="1" max="2000000000" step="1" name="amountKES" className="rounded-sm border p-2 text-sm" /></label>
+                      <label className="grid gap-1 text-xs">Date<input type="date" name="occurredAt" className="rounded-sm border p-2 text-sm" /></label>
+                    </div>
+                    <label className="grid gap-1 text-xs">Reference (optional)<input name="reference" maxLength={120} className="rounded-sm border p-2 text-sm" /></label>
+                    <button disabled={busy || ["COMPLETED","CANCELLED"].includes(project.status)} className="justify-self-start rounded-sm border px-3 py-2 text-xs disabled:opacity-50">Record cost</button>
+                    <p className="text-xs text-muted-foreground">Cost entries are append-only. Corrections require a separate offsetting record.</p>
+                  </form>
+                ) : null}
               </div>
             </div>
           </article>
