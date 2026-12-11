@@ -23,6 +23,8 @@ import { seedBusiness } from "../helpers/prisma-fixtures";
 import { GET as payrollGet, POST as payrollPost } from "@/app/api/mjengo/payroll/route";
 import { POST as payrollTransitionPost } from "@/app/api/mjengo/[businessId]/payroll/[runId]/transition/route";
 import { POST as refundPost } from "@/app/api/mjengo/[businessId]/payments/[transactionId]/refund/route";
+import MjengoLayout from "@/app/dashboard/mjengo/[businessId]/layout";
+import MjengoOverview from "@/app/dashboard/mjengo/[businessId]/page";
 
 const ctx: Record<string, any> = { owner: null, member: null, businessId: "", staffId: "", runId: "" };
 
@@ -46,6 +48,23 @@ async function call(handler: (req: Request, context?: any) => Promise<Response>,
   const response = await handler(request(url, init), { params: Promise.resolve(params) });
   const body = await response.json().catch(() => null);
   return { status: response.status, body };
+}
+
+function flattenTree(node: any): any[] {
+  if (node === null || node === undefined || typeof node === "boolean") return [];
+  if (Array.isArray(node)) return node.flatMap(flattenTree);
+  if (typeof node !== "object") return [node];
+  return [node, ...flattenTree(node.props?.children)];
+}
+
+function renderedText(node: any): string {
+  return flattenTree(node).filter((value) => typeof value === "string" || typeof value === "number").join(" ");
+}
+
+function renderedHrefs(node: any): string[] {
+  return flattenTree(node)
+    .filter((value) => value && typeof value === "object" && typeof value.props?.href === "string")
+    .map((value) => value.props.href);
 }
 
 const payrollUrl = () => `https://jataaftercall.co.ke/api/mjengo/payroll?businessId=${ctx.businessId}`;
@@ -103,6 +122,54 @@ describe.skipIf(!enabled)("MJENGO owner-only payroll and refund boundary", () =>
   afterAll(async () => {
     await prisma.$disconnect().catch(() => undefined);
   }, 120_000);
+
+  it("renders the entitled MJENGO workspace shell and real operational overview", async () => {
+    h.session.current = { userId: ctx.owner.id, role: "OWNER", name: ctx.owner.name };
+    const shell = await MjengoLayout({
+      children: "MJENGO_OVERVIEW_CHILD",
+      params: Promise.resolve({ businessId: ctx.businessId }),
+    });
+    const shellText = renderedText(shell);
+    const hrefs = renderedHrefs(shell);
+
+    expect(shellText).toContain("MJENGO OS");
+    expect(shellText).toContain("ACTIVE");
+    expect(shellText).toContain("MJENGO_OVERVIEW_CHILD");
+    for (const module of ["sales", "inventory", "procurement", "customers", "accounting", "workforce", "reports", "settings"]) {
+      expect(hrefs).toContain(`/dashboard/mjengo/${ctx.businessId}/${module}`);
+    }
+
+    const overview = await MjengoOverview({ params: Promise.resolve({ businessId: ctx.businessId }) });
+    const overviewText = renderedText(overview);
+    expect(overviewText).toContain("Today, at a glance");
+    expect(overviewText).toContain("Sales, last 30 days");
+    expect(overviewText).toContain("Stock items");
+    expect(overviewText).toContain("Customer credit");
+    expect(overviewText).toContain("Reports");
+  }, 120_000);
+
+  it("does not render a workspace or leak module links to an ordinary business member", async () => {
+    h.session.current = { userId: ctx.member.id, role: "CUSTOMER", name: ctx.member.name };
+    const shell = await MjengoLayout({
+      children: "MUST_NOT_RENDER",
+      params: Promise.resolve({ businessId: ctx.businessId }),
+    });
+    const text = renderedText(shell);
+    expect(text).toContain("You do not have access to this business.");
+    expect(text).not.toContain("MUST_NOT_RENDER");
+    expect(renderedHrefs(shell).some((href) => href.includes("/dashboard/mjengo/"))).toBe(false);
+  });
+
+  it("returns a sign-in gate, not a missing route, for anonymous direct workspace navigation", async () => {
+    h.session.current = null;
+    const shell = await MjengoLayout({
+      children: "MUST_NOT_RENDER",
+      params: Promise.resolve({ businessId: ctx.businessId }),
+    });
+    const text = renderedText(shell);
+    expect(text).toContain("Sign in to continue.");
+    expect(text).not.toContain("MUST_NOT_RENDER");
+  });
 
   it("allows the verified owner to read payroll history", async () => {
     h.session.current = { userId: ctx.owner.id, role: "OWNER", name: ctx.owner.name };
