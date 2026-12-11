@@ -691,6 +691,11 @@ model Business {
   automationCredentials      AutomationCredential[]
   frontDeskAgents            FrontDeskAgent[]
   frontDeskCheckpoints       FrontDeskGraphCheckpoint[]
+  frontDeskConversations     FrontDeskConversation[]
+  frontDeskMessages          FrontDeskMessage[]
+  frontDeskCustomerMemories  FrontDeskCustomerMemory[]
+  frontDeskFollowUpTasks     FrontDeskFollowUpTask[]
+  frontDeskKnowledgeProposals FrontDeskKnowledgeProposal[]
   integrationAuditEvents     IntegrationAuditEvent[]
   integrationEventRecords    IntegrationEventRecord[]
 
@@ -5390,4 +5395,160 @@ model MjengoPayrollEvent {
 
   @@index([businessId, createdAt])
   @@index([runId, createdAt])
+}
+
+// ── AI Business Front Desk Employee (2026-12): durable conversations, consent-aware memory,
+//    scheduled follow-ups, and evidence-based autonomous improvement proposals ──────────────
+
+/// Durable, tenant-isolated customer conversation across web chat, WhatsApp, SMS, and voice.
+model FrontDeskConversation {
+  id                String    @id @default(cuid())
+  businessId        String
+  business          Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  externalThreadId  String
+  channel           String    @default("web_chat")
+  /// ACTIVE | WAITING_FOR_HUMAN | HUMAN_OWNED | RESOLVED | CONVERTED | ABANDONED
+  status            String    @default("ACTIVE")
+  customerKey       String?
+  customerName      String?
+  customerPhone     String?
+  preferredLanguage String    @default("en")
+  summary           String?   @db.Text
+  escalationReason  String?   @db.Text
+  assignedHumanId   String?
+  handedOffAt       DateTime?
+  takenOverAt       DateTime?
+  resolvedAt        DateTime?
+  /// Hard fail-safe: when true, the AI model may NEVER auto-reply to this thread.
+  aiPausedForThread Boolean   @default(false)
+  activeProductId   String?
+  activeProductName String?
+  lastIntent        String?
+  preview           Boolean   @default(false)
+  lastMessageAt     DateTime  @default(now())
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  messages          FrontDeskMessage[]
+
+  @@unique([businessId, externalThreadId])
+  @@index([businessId, status, lastMessageAt])
+  @@index([businessId, customerKey])
+}
+
+/// Durable chronological turn/message record with optional external provider idempotency key.
+model FrontDeskMessage {
+  id                String                @id @default(cuid())
+  businessId        String
+  business          Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  conversationId    String
+  conversation      FrontDeskConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// customer | assistant | human_agent | system
+  role              String
+  channel           String                @default("web_chat")
+  text              String                @db.Text
+  responseType      String?
+  sourceUsed        String?
+  confidence        String?
+  toolsInvokedJson  String?               @db.Text
+  /// Provider webhook message id (e.g., WhatsApp wamid or SMS id) for replay dedup.
+  externalMessageId String?
+  actorId           String?
+  createdAt         DateTime              @default(now())
+
+  @@unique([businessId, externalMessageId])
+  @@index([conversationId, createdAt])
+  @@index([businessId, createdAt])
+}
+
+/// Persistent, consent-aware cross-channel customer memory strictly isolated per tenant.
+model FrontDeskCustomerMemory {
+  id                 String    @id @default(cuid())
+  businessId         String
+  business           Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  /// Normalized customer identifier (E.164 phone or session handle) scoped strictly to this tenant.
+  customerKey        String
+  customerName       String?
+  customerPhone      String?
+  preferredLanguage  String    @default("en")
+  /// TRANSACTIONAL_ONLY | OPTED_IN | REVOKED
+  consentStatus      String    @default("TRANSACTIONAL_ONLY")
+  consentUpdatedAt   DateTime  @default(now())
+  summary            String?   @db.Text
+  preferencesJson    String?   @db.Text
+  lastChannel        String    @default("web_chat")
+  channelsSeenJson   String    @default("[]") @db.Text
+  lastTopic          String?
+  openFollowUpSummary String?  @db.Text
+  interactionCount   Int       @default(1)
+  lastInteractionAt  DateTime  @default(now())
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([businessId, customerKey])
+  @@index([businessId, lastInteractionAt])
+}
+
+/// Durable scheduled follow-up task with leasing, retry backoff, idempotency, and crash recovery.
+model FrontDeskFollowUpTask {
+  id              String    @id @default(cuid())
+  businessId      String
+  business        Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  conversationId  String?
+  customerKey     String?
+  customerName    String?
+  customerPhone   String?
+  channel         String    @default("web_chat")
+  purpose         String
+  messageDraft    String    @db.Text
+  /// PENDING | LEASED | COMPLETED | FAILED | CANCELLED | DEAD
+  status          String    @default("PENDING")
+  scheduledFor    DateTime
+  consentVerified Boolean   @default(false)
+  /// CUSTOMER_REQUEST | OWNER
+  authorizedBy    String    @default("CUSTOMER_REQUEST")
+  idempotencyKey  String
+  attempts        Int       @default(0)
+  maxAttempts     Int       @default(3)
+  nextAttemptAt   DateTime  @default(now())
+  leasedBy        String?
+  leasedUntil     DateTime?
+  lastError       String?   @db.Text
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([businessId, idempotencyKey])
+  @@index([businessId, status, scheduledFor])
+  @@index([status, nextAttemptAt])
+}
+
+/// Evidence-based autonomous improvement proposal with frozen regression verification and safe rollback.
+model FrontDeskKnowledgeProposal {
+  id                     String    @id @default(cuid())
+  businessId             String
+  business               Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  /// KNOWLEDGE_GAP | CONTRADICTION_RESOLUTION | FAQ_UPDATE
+  proposalType           String    @default("KNOWLEDGE_GAP")
+  /// PENDING_REVIEW | APPROVED | REJECTED | ROLLED_BACK
+  status                 String    @default("PENDING_REVIEW")
+  question               String    @db.Text
+  proposedAnswer         String    @db.Text
+  conflictField          String?
+  conflictSourceTitle    String?
+  evidenceJson           String    @db.Text
+  regressionPassed       Boolean   @default(false)
+  regressionScore        Int       @default(0)
+  regressionReportJson   String    @db.Text
+  targetFaqId            String?
+  previousAnswerSnapshot String?   @db.Text
+  approvedById           String?
+  approvedAt             DateTime?
+  rolledBackById         String?
+  rolledBackAt           DateTime?
+  version                Int       @default(1)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@index([businessId, status, createdAt])
 }

@@ -7,6 +7,7 @@ import { StatusPill } from "@/components/ui/StatusPill";
 import { WorkspacePanel, WorkspaceSectionHead, WorkspaceStat } from "@/components/workspace/WorkspaceUI";
 import { aiFrontDeskStatusLabel } from "@/lib/statusLabels";
 import type { PublicationSummary } from "@/components/ai/AIFrontDeskWorkspace";
+import AIFrontDeskOperationsCenter from "@/components/ai/AIFrontDeskOperationsCenter";
 import {
   AlertTriangle,
   ClipboardList,
@@ -22,10 +23,25 @@ import {
   Users,
 } from "lucide-react";
 
-type SectionTab = "overview" | "conversations" | "orders" | "products" | "customers" | "knowledge" | "ask_my_bot";
+type SectionTab =
+  | "overview"
+  | "conversations"
+  | "handoff"
+  | "agent_channels"
+  | "memory_followups"
+  | "improvements"
+  | "orders"
+  | "products"
+  | "customers"
+  | "knowledge"
+  | "ask_my_bot";
 
 const TABS: Array<{ id: SectionTab; label: string }> = [
   { id: "overview", label: "Overview" },
+  { id: "handoff", label: "Human handoff" },
+  { id: "agent_channels", label: "Agent & channels" },
+  { id: "memory_followups", label: "Memory & follow-ups" },
+  { id: "improvements", label: "Improvement loop" },
   { id: "conversations", label: "Conversations" },
   { id: "orders", label: "Orders & pre-orders" },
   { id: "products", label: "Products & stock" },
@@ -698,6 +714,17 @@ export default function AIDashboardClient({
             </p>
           ) : null}
         </WorkspacePanel>
+      ) : null}
+
+      {activeTab === "handoff" ||
+      activeTab === "agent_channels" ||
+      activeTab === "memory_followups" ||
+      activeTab === "improvements" ? (
+        <AIFrontDeskOperationsCenter
+          businessId={businessId}
+          section={activeTab}
+          onMutated={() => void loadDashboard()}
+        />
       ) : null}
     </div>
   );
