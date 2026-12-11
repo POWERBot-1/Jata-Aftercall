@@ -5122,9 +5122,11 @@ model MjengoProjectCost {
   amountKES   Int
   occurredAt  DateTime @default(now())
   reference   String?
+  idempotencyKey String
   recordedById String
   createdAt   DateTime @default(now())
 
+  @@unique([businessId, idempotencyKey])
   @@index([businessId, projectId, occurredAt])
   @@index([businessId, category, occurredAt])
 }
