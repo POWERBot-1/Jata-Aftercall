@@ -24,9 +24,10 @@ export async function requireMjengoAccess(businessId: string, session?: any) {
 }
 
 /**
- * Sensitive MJENGO payroll and refund records are owner-controlled. Ordinary business
- * membership (including MANAGER/ADMIN/STAFF/VIEWER) is not sufficient to read or mutate
- * payroll or execute a refund. This intentionally does not trust the session's global role.
+ * Sensitive MJENGO financial and operational mutations are owner-controlled. Ordinary business
+ * membership (including MANAGER/ADMIN/STAFF/VIEWER) is not sufficient to create or change
+ * payroll, refunds, project budgets, project progress or project costs. This intentionally does
+ * not trust the session's global role.
  */
 export async function requireMjengoOwner(businessId: string, session?: any) {
   const gate = await requireMjengoAccess(businessId, session);
