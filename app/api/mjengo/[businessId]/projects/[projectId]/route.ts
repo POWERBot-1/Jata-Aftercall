@@ -52,6 +52,12 @@ export async function PATCH(req: Request, context: Context) {
       if (status !== current.status && !transitions[current.status]?.includes(status)) {
         return { kind: "transition" as const, currentStatus: current.status };
       }
+      if (status === "COMPLETED" && current.status !== "COMPLETED") {
+        const unfinishedTasks = await tx.mjengoProjectTask.count({
+          where: { businessId, projectId, status: { not: "DONE" } },
+        });
+        if (unfinishedTasks > 0) return { kind: "incomplete" as const, unfinishedTasks };
+      }
       if (status === current.status) return { kind: "unchanged" as const, project: current };
       const data: Record<string, unknown> = { status, updatedById: session.userId };
       if (status === "ACTIVE" && !current.actualStartAt) data.actualStartAt = new Date();
@@ -73,6 +79,7 @@ export async function PATCH(req: Request, context: Context) {
     if (result.kind === "missing") return reply({ error: "Project not found." }, 404);
     if (result.kind === "stale") return reply({ error: "Project changed in another session. Refresh before updating." }, 409);
     if (result.kind === "transition") return reply({ error: `Project cannot move from ${result.currentStatus} to ${status}.` }, 409);
+    if (result.kind === "incomplete") return reply({ error: `Complete or cancel the ${result.unfinishedTasks} remaining task(s) before completing this project.` }, 409);
     return reply({ project: result.project, unchanged: result.kind === "unchanged" });
   } catch {
     return reply({ error: "Project status could not be updated." }, 503);
