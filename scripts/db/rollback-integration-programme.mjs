@@ -63,7 +63,17 @@ const DROPS_IN_ORDER = [
 /** Tables whose contents constitute the evidence that must survive a Level 3 rollback. */
 const EVIDENCE_TABLES = ["IntegrationAuditEvent", "AutomationWorkflowRun", "AutomationWorkflowStep", "IntegrationEventRecord"];
 
-const MIGRATION_NAME = "20261207000000_integration_programme";
+/** Both additive integration-programme migrations whose tables are dropped by Level 3 rollback. */
+const MIGRATION_NAMES = ["20261207000000_integration_programme", "20261207120000_event_lease"];
+
+const SAFE_SCHEMA_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+// Fail closed at module load if evidence tables drift outside the managed drop set.
+for (const evidenceTable of EVIDENCE_TABLES) {
+  if (!DROPS_IN_ORDER.includes(evidenceTable)) {
+    throw new Error(`EVIDENCE_TABLES entry "${evidenceTable}" is not present in DROPS_IN_ORDER`);
+  }
+}
 
 function arg(name, fallback = undefined) {
   const i = process.argv.indexOf(`--${name}`);
@@ -122,12 +132,19 @@ async function main() {
   await client.connect();
 
   // ── Schema guard ────────────────────────────────────────────────────────────────────────────
-  // The drops are unqualified (`DROP TABLE "X"`), so they hit whatever `search_path` resolves to.
-  // A mis-set URL option would therefore drop the wrong schema. Resolve the schema explicitly and
-  // print it, so the operator sees exactly what is about to be destroyed; and refuse outright if
-  // `--schema` was given and does not match.
+  // Every read and drop is explicitly schema-qualified (`"${activeSchema}"."${table}"`), never
+  // relying on implicit search_path resolution. Resolve the active schema from the connection,
+  // validate it as a strict SQL identifier, print it so the operator sees exactly what will be
+  // targeted, and refuse outright if `--schema` was given and does not match.
   const { rows: spRows } = await client.query("SHOW search_path");
   const activeSchema = String(spRows[0].search_path).split(",")[0].trim().replace(/"/g, "");
+  if (!SAFE_SCHEMA_RE.test(activeSchema)) {
+    await client.end().catch(() => {});
+    refuse(
+      "the target schema identifier is invalid or ambiguous",
+      `Resolved active schema "${activeSchema}" does not match ${SAFE_SCHEMA_RE}.`,
+    );
+  }
   const expectedSchema = arg("schema", null);
   console.log(`[rollback] target schema: ${activeSchema}`);
   if (expectedSchema && expectedSchema !== true && expectedSchema !== activeSchema) {
@@ -157,7 +174,7 @@ async function main() {
           rows[table] = [];
           continue;
         }
-        const res = await client.query(`SELECT * FROM "${table}" WHERE "businessId" = $1 ORDER BY 1`, [tenant]);
+        const res = await client.query(`SELECT * FROM "${activeSchema}"."${table}" WHERE "businessId" = $1 ORDER BY 1`, [tenant]);
         rows[table] = res.rows;
       }
     } catch (error) {
@@ -243,20 +260,26 @@ async function main() {
     await client.query("BEGIN");
     try {
       for (const table of DROPS_IN_ORDER) {
-        await client.query(`DROP TABLE IF EXISTS "${table}"`);
-        console.log(`[rollback]   dropped ${table}`);
+        await client.query(`DROP TABLE IF EXISTS "${activeSchema}"."${table}"`);
+        console.log(`[rollback]   dropped "${activeSchema}"."${table}"`);
       }
       // The migrations table may legitimately be absent (a database built by `db push`, or a
       // harness schema). Its absence must not abort a rollback whose drops have already
       // succeeded — the drops are the destructive intent, the row deletion is bookkeeping.
+      // Check in the validated active schema (not hardcoded 'public') and unregister BOTH
+      // integration-programme migrations (20261207000000_integration_programme & 20261207120000_event_lease).
       const hasMigrationsTable = await client.query(
-        `SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = '_prisma_migrations'`,
+        `SELECT 1 FROM information_schema.tables WHERE table_schema = $1 AND table_name = '_prisma_migrations'`,
+        [activeSchema],
       );
       if (hasMigrationsTable.rowCount > 0) {
-        const removed = await client.query(`DELETE FROM "_prisma_migrations" WHERE migration_name = $1`, [MIGRATION_NAME]);
+        const removed = await client.query(
+          `DELETE FROM "${activeSchema}"."_prisma_migrations" WHERE migration_name = ANY($1::text[])`,
+          [MIGRATION_NAMES],
+        );
         console.log(`[rollback]   removed ${removed.rowCount} _prisma_migrations row(s)`);
       } else {
-        console.log("[rollback]   no _prisma_migrations table in this database — nothing to unregister");
+        console.log("[rollback]   no _prisma_migrations table in this schema — nothing to unregister");
       }
       await client.query("COMMIT");
     } catch (error) {

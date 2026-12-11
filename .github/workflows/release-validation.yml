@@ -897,10 +897,161 @@ jobs:
           retention-days: 14
 
   # ───────────────────────────────────────────────────────────────────────────
+  automation-gates-d1-d5:
+    name: D1 (trigger CAS) + D5 (rollback gate) + staging acceptance on PostgreSQL 18
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: jata_ci
+          POSTGRES_PASSWORD: jata_ci_pw
+          POSTGRES_DB: jata_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://jata_ci:jata_ci_pw@localhost:5432/jata_ci?schema=public
+      PRISMA_TEST_DATABASE_URL: postgresql://jata_ci:jata_ci_pw@localhost:5432/jata_ci?schema=public
+      POSTGRES_URL: postgresql://jata_ci:jata_ci_pw@localhost:5432/postgres
+      NATIVE_POSTGRES_URL: postgresql://jata_ci:jata_ci_pw@localhost:5432/postgres
+      DISPOSABLE_POSTGRES_URL: postgresql://jata_ci:jata_ci_pw@localhost:5432/jata_ci
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate native Prisma Client
+        run: |
+          bash scripts/lib/prisma-cli.sh validate
+          bash scripts/lib/prisma-generate.sh
+          if [ ! -f node_modules/.prisma/client/index.js ]; then
+            echo "::error::BLOCKED: native Prisma Client missing after generate"
+            exit 1
+          fi
+
+      - name: Assert PostgreSQL 18 is the actual server
+        run: |
+          set -o pipefail
+          node - <<'JS' | tee /tmp/step-d1d5-pg-version.log
+          const { PrismaClient } = require('@prisma/client');
+          (async () => {
+            const prisma = new PrismaClient();
+            const rows = await prisma.$queryRawUnsafe("SELECT current_setting('server_version') AS v");
+            await prisma.$disconnect();
+            const version = String(rows[0].v);
+            console.log(`server_version=${version}`);
+            if (!version.startsWith('18.')) {
+              console.error(`::error::BLOCKED: expected PostgreSQL 18, got ${version}`);
+              process.exit(1);
+            }
+            console.log('PASS: PostgreSQL 18 (native, no PGlite)');
+          })().catch((error) => { console.error(error.message); process.exit(1); });
+          JS
+
+      - name: D1 — Native PostgreSQL concurrency proof (SQL layer)
+        run: |
+          set -o pipefail
+          node scripts/verification/native-concurrency-proof.mjs 2>&1 | tee /tmp/step-d1-sql-proof.log
+          echo "::notice::D1 SQL concurrency proof PASSED on PostgreSQL 18"
+
+      - name: D1 — Real-module trigger projection version-CAS gate (native PostgreSQL 18)
+        run: |
+          set -o pipefail
+          set +e
+          npm run test:db:trigger-cas 2>&1 | tee /tmp/step-d1-trigger-cas.log
+          vitest_status=${PIPESTATUS[0]}
+          node scripts/ci/check-test-output.mjs /tmp/step-d1-trigger-cas.log > /tmp/step-d1-trigger-cas-check.log 2>&1
+          check_status=$?
+          set -e
+          cat /tmp/step-d1-trigger-cas-check.log
+          if [ "$vitest_status" -ne 0 ] || [ "$check_status" -ne 0 ]; then
+            node scripts/ci/report-vitest-failure.mjs /tmp/step-d1-trigger-cas.log || true
+            echo "::error::FAIL: D1 real-module trigger-cas gate failed (vitest=${vitest_status}, check=${check_status})"
+            exit 1
+          fi
+          summary_line="$(grep '^\[test-output\] tests:' /tmp/step-d1-trigger-cas-check.log || true)"
+          echo "::notice::D1 trigger-cas PASSED — ${summary_line//'%'/'%25'}"
+
+      - name: D5 — Disposable Level-3 rollback command gate (real CLI on PostgreSQL 18)
+        run: |
+          set -o pipefail
+          set +e
+          npm run test:db:rollback-gate 2>&1 | tee /tmp/step-d5-rollback-gate.log
+          vitest_status=${PIPESTATUS[0]}
+          node scripts/ci/check-test-output.mjs /tmp/step-d5-rollback-gate.log > /tmp/step-d5-rollback-gate-check.log 2>&1
+          check_status=$?
+          set -e
+          cat /tmp/step-d5-rollback-gate-check.log
+          if [ "$vitest_status" -ne 0 ] || [ "$check_status" -ne 0 ]; then
+            node scripts/ci/report-vitest-failure.mjs /tmp/step-d5-rollback-gate.log || true
+            echo "::error::FAIL: D5 rollback command gate failed (vitest=${vitest_status}, check=${check_status})"
+            exit 1
+          fi
+          summary_line="$(grep '^\[test-output\] tests:' /tmp/step-d5-rollback-gate-check.log || true)"
+          echo "::notice::D5 rollback-gate PASSED — ${summary_line//'%'/'%25'}"
+
+      - name: Staging acceptance — apply migrations, seed synthetic data, and run Integration Programme Postgres suites
+        env:
+          JATA_ALLOW_FIXTURE_SEED: "true"
+        run: |
+          set -o pipefail
+          bash scripts/lib/prisma-cli.sh migrate deploy 2>&1 | tee /tmp/step-d1d5-migrate.log
+          DEMO_FIXTURE_PASSWORD="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))')" npm run seed 2>&1 | tail -n 25
+          set +e
+          npx vitest run \
+            tests/integration/automation-engine-postgres.test.ts \
+            tests/integration/automation-api-routes.test.ts \
+            tests/integration/automation-trigger-projection-postgres.test.ts \
+            tests/integration/automation-worker-postgres.test.ts \
+            tests/integration/cross-platform-journeys.test.ts \
+            tests/integration/workflow-authoring-journey.test.ts \
+            tests/integration/studio-publication-state-machine-postgres.test.ts \
+            tests/integration/order-route-emits-event.test.ts \
+            tests/integration/booking-route-emits-event.test.ts \
+            tests/integration/enquiry-emits-automation-event.test.ts \
+            tests/integration/producer-order-booking-payment.test.ts \
+            2>&1 | tee /tmp/step-staging-integration.log
+          vitest_status=${PIPESTATUS[0]}
+          node scripts/ci/check-test-output.mjs /tmp/step-staging-integration.log > /tmp/step-staging-integration-check.log 2>&1
+          check_status=$?
+          set -e
+          cat /tmp/step-staging-integration-check.log
+          if [ "$vitest_status" -ne 0 ] || [ "$check_status" -ne 0 ]; then
+            node scripts/ci/report-vitest-failure.mjs /tmp/step-staging-integration.log || true
+            echo "::error::FAIL: Integration Programme Postgres staging acceptance failed (vitest=${vitest_status}, check=${check_status})"
+            exit 1
+          fi
+          summary_line="$(grep '^\[test-output\] tests:' /tmp/step-staging-integration-check.log || true) | $(grep '^\[test-output\] files:' /tmp/step-staging-integration-check.log || true)"
+          echo "::notice::Staging Integration Programme PG18 acceptance PASSED — ${summary_line//'%'/'%25'}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: automation-gates-d1-d5-logs
+          path: /tmp/step-*.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  # ───────────────────────────────────────────────────────────────────────────
   release-gate:
     name: Release gate (aggregate)
     if: always()
-    needs: [static-checks, migrations-pg18, production-build, failure-path-controls, schema-reconciliation-proposal]
+    needs: [static-checks, migrations-pg18, production-build, failure-path-controls, schema-reconciliation-proposal, automation-gates-d1-d5]
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -912,6 +1063,7 @@ jobs:
           BUILD: ${{ needs.production-build.result }}
           NEGATIVE: ${{ needs.failure-path-controls.result }}
           RECON: ${{ needs.schema-reconciliation-proposal.result }}
+          AUTOMATION_GATES: ${{ needs.automation-gates-d1-d5.result }}
         run: |
           set -u
           failed=0
@@ -934,6 +1086,7 @@ jobs:
           check "production-build" "$BUILD"
           check "failure-path-controls" "$NEGATIVE"
           check "schema-reconciliation-proposal" "$RECON"
+          check "automation-gates-d1-d5" "$AUTOMATION_GATES"
 
           if [ "$failed" -ne 0 ]; then
             echo "RELEASE GATE: BLOCKED"

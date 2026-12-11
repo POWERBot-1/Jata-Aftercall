@@ -52,11 +52,11 @@ export type OrchestratedTurnResult = AIFrontDeskTurnResult & {
   };
 };
 
-let cachedGraph = buildFrontDeskGraph();
+let testGraphOverride: ReturnType<typeof buildFrontDeskGraph> | undefined;
 
 /** Test seam: replace the graph (or reset it) without touching module state globally. */
 export function __setGraphForTests(graph?: ReturnType<typeof buildFrontDeskGraph>) {
-  cachedGraph = graph ?? buildFrontDeskGraph();
+  testGraphOverride = graph;
 }
 
 export async function handleAIFrontDeskTurnWithGraph(
@@ -124,8 +124,18 @@ export async function handleAIFrontDeskTurnWithGraph(
       ...(existing && existing.status !== "COMPLETED" ? { messages: [{ role: "customer" as const, text: params.message }] } : {}),
     };
 
+    // Reuse the single authoritative turn result inside the graph's ground node instead of
+    // invoking `handleAIFrontDeskTurn` a second time (which would duplicate messages, orders,
+    // enquiries, and escalations on every orchestrated turn).
+    const graph =
+      testGraphOverride ??
+      buildFrontDeskGraph({
+        turn: async () => authoritative,
+        detectInjection: deps.detectInjection,
+      });
+
     const graphResult = await runGraph({
-      graph: cachedGraph,
+      graph,
       scope,
       threadId,
       correlationId,
@@ -206,7 +216,7 @@ export async function handleAIFrontDeskTurnWithGraph(
 /** Exposed so the readiness endpoint and the tests can assert the graph is well-formed. */
 export function assertGraphIsValid(): { ok: boolean; error?: string } {
   try {
-    validateGraph(cachedGraph);
+    validateGraph(testGraphOverride ?? buildFrontDeskGraph());
     return { ok: true };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "invalid graph" };

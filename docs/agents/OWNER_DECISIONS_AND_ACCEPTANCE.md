@@ -121,3 +121,18 @@ matching schema.
 readiness records. D1/D5 were never records in that register, and this decision does not alter any of
 them. Release scope only — no production change, no deploy, no rollback, no migration, no payment or
 provider activation, and no waiver of future Automation Engine security gates.
+
+## 2026-12-11 — Owner restoration of mandatory D1 and D5 gates for PR #157 Integration Programme
+
+**Authority:** GITANYA KARIUKI (Platform Owner). **Scope:** PR #157 (`Integration Programme: Website Studio, Automation Engine, AI Front Desk`) reconciled onto `main` (`71aa736ca41473f14447fcd3a8f9316a06018cf9`). **Walkthrough:** `docs/agents/PR157-OWNER-ACCEPTANCE-WALKTHROUGH.md`.
+
+Because PR #157 re-introduces the Automation Engine schema (`20261207000000_integration_programme`, `20261207120000_event_lease`), `lib/automation/triggerProjection.ts`, and `scripts/db/rollback-integration-programme.mjs`, the binding constraint recorded in `docs/agents/DESCOPED_AUTOMATION_GATES_2026-12-11.md` is now active and **D1 and D5 are restored as mandatory release gates** (superseding the non-automation PR #170 descope for this Integration Programme release):
+
+| Gate | Mandatory Executable Proof | CI Gate Wiring |
+| --- | --- | --- |
+| D1 — Trigger projection concurrency & monotonic version-CAS | `node scripts/verification/native-concurrency-proof.mjs` + `npm run test:db:trigger-cas` against native PostgreSQL 18 (no PGlite substitution) | Mandatory job `automation-gates-d1-d5` inside `.github/workflows/release-validation.yml` (`release-gate` aggregate dependency) |
+| D5 — Level-3 rollback audit-export gate & schema-qualified destructive drops | `npm run test:db:rollback-gate` against disposable PostgreSQL 18 schemas (explicit schema identifier validation, schema-qualified reads/drops, unregistration of both `20261207000000_integration_programme` and `20261207120000_event_lease`) | Mandatory job `automation-gates-d1-d5` inside `.github/workflows/release-validation.yml` (`release-gate` aggregate dependency) |
+| AI Front Desk single-invocation orchestration | `lib/frontdesk-graph/orchestratedTurn.ts` invokes `handleAIFrontDeskTurn` once per orchestrated turn and injects that authoritative result into `buildFrontDeskGraph` inside the fail-soft boundary (`tests/unit/frontdesk-graph-runtime.test.ts`) | Verified in `migrations-pg18`, `schema-reconciliation-proposal`, and unit suites |
+
+**Release boundary unchanged:** Live payment, WhatsApp, and Telnyx integrations remain unactivated; `AUTOMATION_WORKER_ENABLED` and `AI_FRONTDESK_GRAPH` stay disabled until post-merge runtime acceptance; no production migration or deployment may occur until every mandatory gate passes on the exact reconciled candidate SHA.
+

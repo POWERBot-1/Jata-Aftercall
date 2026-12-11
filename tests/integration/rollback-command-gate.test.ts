@@ -341,4 +341,40 @@ suite("rollback command — the gate is wired into the real path", () => {
     const envelope = JSON.parse(await readFile(path.join(evidenceDir, candidate), "utf8"));
     expect(envelope.rows.IntegrationAuditEvent.some((r: { id: string }) => r.id === "ev-run")).toBe(true);
   });
+
+  it("UNREGISTERS both integration-programme migrations in the active schema while preserving other ledger rows", async () => {
+    const schema = await freshSchema("ledger");
+    await seedEvidence(schema, "ev-ledger");
+    const c = await connectScoped(schema);
+    try {
+      await c.query(`CREATE TABLE "_prisma_migrations" (id TEXT PRIMARY KEY, migration_name TEXT NOT NULL)`);
+      await c.query(
+        `INSERT INTO "_prisma_migrations" (id, migration_name) VALUES
+         ('m1', '20250915000000_init'),
+         ('m2', '20261207000000_integration_programme'),
+         ('m3', '20261207120000_event_lease'),
+         ('m4', '20261211000000_agent_verified_subscription_sales')`,
+      );
+    } finally {
+      await c.end();
+    }
+
+    const result = await runScript(
+      ["--tenant", tenant, "--schema", schema, "--execute", "--evidence-dir", evidenceDir],
+      { ROLLBACK_DATABASE_URL: urlFor(schema) },
+    );
+    expect(result.code).toBe(0);
+    expect(result.output).toMatch(/removed 2 _prisma_migrations row\(s\)/);
+
+    const verify = await connectScoped(schema);
+    try {
+      const remaining = await verify.query(`SELECT migration_name FROM "_prisma_migrations" ORDER BY migration_name`);
+      expect(remaining.rows.map((r: { migration_name: string }) => r.migration_name)).toEqual([
+        "20250915000000_init",
+        "20261211000000_agent_verified_subscription_sales",
+      ]);
+    } finally {
+      await verify.end();
+    }
+  });
 });

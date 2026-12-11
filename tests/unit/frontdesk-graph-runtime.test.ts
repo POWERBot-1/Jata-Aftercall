@@ -18,6 +18,7 @@ import {
   type GraphState,
 } from "@/lib/frontdesk-graph/stateGraph";
 import { buildFrontDeskGraph, graphToTurnResult } from "@/lib/frontdesk-graph/frontDeskGraph";
+import { handleAIFrontDeskTurnWithGraph } from "@/lib/frontdesk-graph/orchestratedTurn";
 import { requireTenantScope, type TenantScope } from "@/lib/integration/contracts";
 import { platformAudit } from "@/lib/integration/audit";
 import type { AIFrontDeskTurnResult } from "@/lib/ai-front-desk";
@@ -411,5 +412,67 @@ describe("front desk conversation graph", () => {
 
   it("builds a valid production graph", () => {
     expect(() => validateGraph(buildFrontDeskGraph())).not.toThrow();
+  });
+
+  it("orchestrates a turn by invoking the authoritative engine exactly once (never double-executes)", async () => {
+    const store = memoryStore();
+    const turn = vi.fn(async () =>
+      baseTurn({
+        orderCreated: { id: "order_single_1" },
+        reply: "Order confirmed for KES 120.",
+      }),
+    );
+
+    const result = await handleAIFrontDeskTurnWithGraph(
+      {
+        businessId: TENANT,
+        message: "order one ugali",
+        conversationId: "conv_single_1",
+      },
+      {
+        turn: turn as never,
+        store,
+        detectInjection: vi.fn(() => ({ isInjection: false })) as never,
+        graphEnabled: true,
+      },
+    );
+
+    expect(turn).toHaveBeenCalledTimes(1);
+    expect(result.reply).toBe("Order confirmed for KES 120.");
+    expect(result.graphDiagnostics.enabled).toBe(true);
+    expect(result.graphDiagnostics.degraded).toBe(false);
+    expect(result.graphDiagnostics.steps).toEqual(["guard", "ground", "finalize"]);
+    expect(result.graphDiagnostics.effects).toEqual(["Order:order_single_1"]);
+  });
+
+  it("fails soft to the single authoritative turn result when checkpoint persistence throws", async () => {
+    const turn = vi.fn(async () => baseTurn({ reply: "Authoritative fallback reply." }));
+    const failingStore: GraphCheckpointStore = {
+      async load() {
+        return null;
+      },
+      async save() {
+        throw new Error("checkpoint store unavailable");
+      },
+    };
+
+    const result = await handleAIFrontDeskTurnWithGraph(
+      {
+        businessId: TENANT,
+        message: "are you open?",
+        conversationId: "conv_failsoft_1",
+      },
+      {
+        turn: turn as never,
+        store: failingStore,
+        detectInjection: vi.fn(() => ({ isInjection: false })) as never,
+        graphEnabled: true,
+      },
+    );
+
+    expect(turn).toHaveBeenCalledTimes(1);
+    expect(result.reply).toBe("Authoritative fallback reply.");
+    expect(result.graphDiagnostics.enabled).toBe(true);
+    expect(result.graphDiagnostics.degraded).toBe(true);
   });
 });

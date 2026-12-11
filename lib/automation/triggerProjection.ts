@@ -323,30 +323,48 @@ export async function projectTriggers(params: {
       // must still be at the version this caller read. Omitted => the caller is creating the row
       // and there is nothing to be stale against.
       //
-      // The IN-list is built as placeholders rather than with `Prisma.join`. `$executeRaw` tags
-      // its SQL with the `Prisma` namespace imported by THIS module, and a driver-adapter client
-      // (the WASM harness) creates that fragment from its own namespace instance. The two do not
-      // match, the fragment fails to interpolate, and the statement silently affects zero rows —
-      // a claim that always "conflicts" looks like correct behaviour and is not. Placeholders are
-      // namespace-free and behave identically on both engines.
-      const claimable = [...CLAIMABLE_STATUSES];
-      // $1 status, $2 workflow id, $3 business id, $4.. the claimable statuses, then optionally
-      // the expected version.
-      const inList = claimable.map((_, i) => `$${4 + i}`).join(", ");
-      const params_: unknown[] = [PROJECTING_STATUS, params.workflowId, params.businessId, ...claimable];
-      let versionClause = "";
-      if (params.expectedVersion !== undefined) {
-        params_.push(params.expectedVersion);
-        versionClause = ` AND "version" = $${4 + claimable.length}`;
-      }
-      const claim = await tx.$executeRawUnsafe(
-        `UPDATE "AutomationWorkflow"
+      // The claim SQL uses two static SQL constants with positional placeholders ($1..$7) rather
+      // than `Prisma.join` or string interpolation. `$executeRaw` tags its SQL with the `Prisma`
+      // namespace imported by THIS module, and a driver-adapter client (the WASM harness) creates
+      // that fragment from its own namespace instance; static positional SQL behaves identically
+      // on native `@prisma/client` and driver adapters while keeping SQL construction strictly
+      // non-interpolated.
+      const CLAIM_SQL_STATUS_ONLY = `UPDATE "AutomationWorkflow"
             SET status = $1
           WHERE id = $2
             AND "businessId" = $3
-            AND status IN (${inList})${versionClause}`,
-        ...params_,
-      );
+            AND status IN ($4, $5, $6)`;
+      const CLAIM_SQL_WITH_VERSION = `UPDATE "AutomationWorkflow"
+            SET status = $1
+          WHERE id = $2
+            AND "businessId" = $3
+            AND status IN ($4, $5, $6)
+            AND "version" = $7`;
+      const [s1, s2, s3] = CLAIMABLE_STATUSES;
+      if (CLAIMABLE_STATUSES.length !== 3) {
+        throw new Error("CLAIMABLE_STATUSES length mismatch with static claim SQL placeholders");
+      }
+      const claim =
+        params.expectedVersion !== undefined
+          ? await tx.$executeRawUnsafe(
+              CLAIM_SQL_WITH_VERSION,
+              PROJECTING_STATUS,
+              params.workflowId,
+              params.businessId,
+              s1,
+              s2,
+              s3,
+              params.expectedVersion,
+            )
+          : await tx.$executeRawUnsafe(
+              CLAIM_SQL_STATUS_ONLY,
+              PROJECTING_STATUS,
+              params.workflowId,
+              params.businessId,
+              s1,
+              s2,
+              s3,
+            );
 
       if (claim === 0) {
         // Distinguish "gone", "archived", "superseded" and "someone else holds it" so the caller
