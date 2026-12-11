@@ -225,7 +225,7 @@ export default function MjengoProjectsWorkspace({
                       <label className="grid gap-1 text-xs">Due date<input type="date" name="dueAt" className="rounded-sm border p-2 text-sm" /></label>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <label className="grid gap-1 text-xs">Assigned to<input name="assignedToName" maxLength={120} className="rounded-sm border p-2 text-sm" /></label>
+                      <label className="grid gap-1 text-xs">Assigned name (snapshot)<input name="assignedToName" maxLength={120} className="rounded-sm border p-2 text-sm" /></label>
                       <label className="grid gap-1 text-xs">Estimated cost (KES)<input type="number" min="0" max="2000000000" step="1" defaultValue="0" name="estimatedCostKES" className="rounded-sm border p-2 text-sm" /></label>
                     </div>
                     <button disabled={busy || ["COMPLETED","CANCELLED"].includes(project.status)} className="justify-self-start rounded-sm border px-3 py-2 text-xs disabled:opacity-50">Add task</button>
