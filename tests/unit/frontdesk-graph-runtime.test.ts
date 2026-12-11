@@ -18,6 +18,7 @@ import {
   type GraphState,
 } from "@/lib/frontdesk-graph/stateGraph";
 import { buildFrontDeskGraph, graphToTurnResult } from "@/lib/frontdesk-graph/frontDeskGraph";
+import { handleAIFrontDeskTurnWithGraph } from "@/lib/frontdesk-graph/orchestratedTurn";
 import { requireTenantScope, type TenantScope } from "@/lib/integration/contracts";
 import { platformAudit } from "@/lib/integration/audit";
 import type { AIFrontDeskTurnResult } from "@/lib/ai-front-desk";
@@ -407,6 +408,30 @@ describe("front desk conversation graph", () => {
     };
     const merged = graphToTurnResult({ state, conversationId: "conv_1", fallback });
     expect(merged.conversationStatus).toBe("WAITING_FOR_HUMAN");
+  });
+
+  it("executes the authoritative engine exactly once when graph orchestration is enabled", async () => {
+    const d = deps(baseTurn());
+    const store = memoryStore();
+    const result = await handleAIFrontDeskTurnWithGraph(
+      {
+        businessId: TENANT,
+        message: "how much is ugali?",
+        conversationId: "conv_single_engine",
+        channel: "web_chat",
+      },
+      {
+        turn: d.turn,
+        detectInjection: d.detectInjection,
+        store,
+        graphEnabled: true,
+      },
+    );
+
+    expect(d.turn).toHaveBeenCalledTimes(1);
+    expect(result.reply).toBe("Our ugali is KES 120.");
+    expect(result.graphDiagnostics.degraded).toBe(false);
+    expect(result.graphDiagnostics.steps).toEqual(["guard", "ground", "finalize"]);
   });
 
   it("builds a valid production graph", () => {
