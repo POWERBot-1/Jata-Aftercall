@@ -11,6 +11,7 @@
 export const MJENGO_MODULES = [
   { key: "overview", label: "Business dashboard", path: "", glyph: "◈", permission: "WORKSPACE_READ", group: "ops", description: "Today's sales, stock alerts, and tasks." },
   { key: "sales", label: "Sales & orders", path: "/sales", glyph: "☰", permission: "MANAGE_STORE", group: "ops", description: "POS-linked orders and walk-in sales." },
+  { key: "projects", label: "Projects", path: "/projects", glyph: "▣", permission: "MANAGE_STORE", group: "ops", description: "Project setup, work plans, delivery progress and cost records." },
   { key: "inventory", label: "Inventory", path: "/inventory", glyph: "▤", permission: "VIEW_INVENTORY", group: "ops", description: "Products, stock, movements." },
   { key: "procurement", label: "Procurement", path: "/procurement", glyph: "⇄", permission: "VIEW_INVENTORY", group: "ops", description: "Suppliers, POs, goods received." },
   { key: "customers", label: "Customers", path: "/customers", glyph: "☺", permission: "VIEW_CUSTOMERS", group: "reach", description: "CRM, debt, credit." },
@@ -28,6 +29,7 @@ export const MJENGO_MODULES = [
 export const MJENGO_SUB_ROUTES = [
   "",
   "/sales",
+  "/projects",
   "/inventory",
   "/procurement",
   "/customers",

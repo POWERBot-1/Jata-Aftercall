@@ -23,6 +23,11 @@ export const dynamic = "force-dynamic";
 
 const capabilities = [
   {
+    title: "Projects & delivery",
+    description: "Set up construction projects, plan tasks, assign work, track progress and record material, labour, equipment and transport costs.",
+    value: "Compare owner-entered budgets with append-only recorded project costs.",
+  },
+  {
     title: "Sales & orders",
     description: "Review POS-linked orders and walk-in sales in one business workspace.",
     value: "Keep sales activity and order records visible.",
@@ -91,7 +96,7 @@ export default async function MjengoOsProductPage() {
     <MarketingLayout
       eyebrow="JATA AFTERCALL · BUSINESS OPERATING SYSTEM"
       title="Take Control of Every Project, Material and Shilling."
-      intro="MJENGO OS brings sales, inventory, procurement, customers, accounting and business reports into one connected workspace. Built for contractors, construction businesses, suppliers and growing operators who need a clearer view of daily operations."
+      intro="MJENGO OS brings project delivery, sales, inventory, procurement, customers, accounting, workforce and business reports into one connected workspace. Built for contractors, construction businesses, suppliers and growing operators who need a clearer view of daily operations."
     >
       <MarketingSection title="One workspace for the work behind your business" id="mjengo-hero">
         <div className="mk-prose">
