@@ -185,7 +185,7 @@ export default function MjengoProjectsWorkspace({
               </div>
               {canManage ? (
                 <label className="grid gap-1 text-xs">Project status
-                  <select value={project.status} disabled={busy || ["COMPLETED", "CANCELLED"].includes(project.status)} onChange={(event) => send(
+                  <select value={project.status} disabled={busy || ["COMPLETED", "CANCELLED"].includes(project.status) || task.status === "DONE"} onChange={(event) => send(
                     `/api/mjengo/${encodeURIComponent(businessId)}/projects/${encodeURIComponent(project.id)}`,
                     "PATCH",
                     { status: event.target.value, expectedUpdatedAt: new Date(project.updatedAt).toISOString() },
