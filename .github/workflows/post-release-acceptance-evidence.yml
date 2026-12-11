@@ -1,0 +1,114 @@
+name: Post-Release Owner Acceptance Evidence (PR #157)
+
+# Runs two read-only / isolated verification jobs:
+#   1. live-production-readonly-probe: strictly non-mutating live HTTPS & public-page Chromium
+#      verification against https://jataaftercall.co.ke (exact status codes, redirect headers,
+#      verbatim fail-closed JSON bodies, and public storefront screenshots; zero production writes).
+#   2. owner-acceptance-harness: ephemeral PostgreSQL 16 + production Next.js build + real
+#      Chromium execution of scripts/browser/post-release-owner-acceptance.check.mjs covering
+#      Workstreams 2A (Website Studio), 2B (Automation Engine), 2C (AI Front Desk), 2D (Owner-A
+#      vs Owner-B Tenant Isolation), and 2E (Unauthenticated & Fail-Closed HTTP Verification).
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  live-production-readonly-probe:
+    name: Live production read-only HTTP & public Chromium probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.3"
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Run strictly read-only probe against https://jataaftercall.co.ke
+        env:
+          LIVE_BASE_URL: https://jataaftercall.co.ke
+          LIVE_PROBE_OUT_DIR: .cache/live-production-readonly
+        run: node scripts/ci/live-production-readonly-probe.mjs
+
+      - name: Upload live production read-only evidence artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-production-readonly-evidence-${{ github.sha }}
+          path: .cache/live-production-readonly/
+          if-no-files-found: error
+          retention-days: 30
+
+  owner-acceptance-harness:
+    name: Authenticated owner acceptance & Owner-A/Owner-B isolation (PG16 + Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: jata
+          POSTGRES_PASSWORD: jata
+          POSTGRES_DB: jata_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://jata:jata@127.0.0.1:5432/jata_e2e
+      AUTH_SECRET: post-release-acceptance-ci-secret-32chars
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.3"
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Apply committed migrations and generate Prisma Client
+        run: |
+          node scripts/ci/retry-prisma-engine.mjs -- bash scripts/lib/prisma-cli.sh migrate deploy
+          node scripts/ci/retry-prisma-engine.mjs -- bash scripts/lib/prisma-generate.sh
+
+      - name: Seed canonical plans and demo storefronts
+        run: |
+          export DEMO_FIXTURE_PASSWORD="SyntheticAcceptanceSeedPassword!2026#CI"
+          npx tsx prisma/seed.ts
+
+      - name: Production Next.js build
+        run: NODE_ENV=production npx next build --webpack
+
+      - name: Run Post-Release Owner Acceptance & Isolation Harness (109 checks)
+        env:
+          ACCEPTANCE_EVIDENCE_DIR: .cache/post-release-acceptance
+        run: node scripts/browser/post-release-owner-acceptance.check.mjs
+
+      - name: Upload authenticated owner acceptance screenshots & JSON report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: post-release-owner-acceptance-evidence-${{ github.sha }}
+          path: .cache/post-release-acceptance/
+          if-no-files-found: error
+          retention-days: 30

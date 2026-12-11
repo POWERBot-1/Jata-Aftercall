@@ -27,7 +27,14 @@ import { resolve } from "node:path";
 const PORT = Number(process.env.ACCEPTANCE_PORT || "3199");
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const EVIDENCE_DIR = resolve(process.env.ACCEPTANCE_EVIDENCE_DIR || ".cache/post-release-acceptance");
-const CHROME_PATH = process.env.CHROME_PATH || "/tmp/chromium";
+const CHROME_PATH = [
+  process.env.CHROME_PATH,
+  "/tmp/chromium",
+  "/usr/bin/google-chrome",
+  "/usr/bin/google-chrome-stable",
+  "/usr/bin/chromium-browser",
+  "/usr/bin/chromium",
+].find((p) => p && existsSync(p)) || "/tmp/chromium";
 
 function assertSafeLocalEnv() {
   const dbUrl = process.env.DATABASE_URL || "";
