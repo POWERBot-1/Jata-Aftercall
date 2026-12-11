@@ -24,10 +24,20 @@ export const AUDIT_ACTIONS = {
   TEAM_PHONE_VERIFIED: "JATA_TEAM_PHONE_VERIFIED",
   TEAM_ACCESS_GRANTED: "JATA_TEAM_FREE_ACCESS_GRANTED",
   TEAM_ACCESS_REVOKED: "JATA_TEAM_FREE_ACCESS_REVOKED",
+  // Telnyx Front Desk Voice — security, caller-ID, inbound/outbound control & handoff audit events.
+  VOICE_WEBHOOK_REJECTED: "VOICE_WEBHOOK_REJECTED",
+  VOICE_INBOUND_CALL_ANSWERED: "VOICE_INBOUND_CALL_ANSWERED",
+  VOICE_INBOUND_CALL_REJECTED: "VOICE_INBOUND_CALL_REJECTED",
+  VOICE_OUTBOUND_CALL_INITIATED: "VOICE_OUTBOUND_CALL_INITIATED",
+  VOICE_OUTBOUND_CALL_DENIED: "VOICE_OUTBOUND_CALL_DENIED",
+  VOICE_CALLER_ID_REJECTED: "VOICE_CALLER_ID_REJECTED",
+  VOICE_HANDOFF_INITIATED: "VOICE_HANDOFF_INITIATED",
+  VOICE_HANDOFF_FAILED: "VOICE_HANDOFF_FAILED",
+  VOICE_CALL_ENDED: "VOICE_CALL_ENDED",
 } as const;
 
 const FORBIDDEN_AUDIT_KEY_PATTERN =
-  /password|secret|apikey|api_key|token|credential|privatekey|private_key|cardnumber|cvv|database_url|jwt/i;
+  /password|secret|apikey|api_key|token|credential|privatekey|private_key|cardnumber|cvv|database_url|jwt|authorization/i;
 
 export function redactAuditMetadata(input: Record<string, unknown>): Record<string, unknown> {
   const output: Record<string, unknown> = {};
@@ -38,7 +48,10 @@ export function redactAuditMetadata(input: Record<string, unknown>): Record<stri
     }
     if (value && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date)) {
       output[key] = redactAuditMetadata(value as Record<string, unknown>);
-    } else if (typeof value === "string" && /(?:sk_live_|sk_test_|postgres:\/\/|postgresql:\/\/)/i.test(value)) {
+    } else if (
+      typeof value === "string" &&
+      /(?:sk_live_|sk_test_|postgres:\/\/|postgresql:\/\/|KEY[0-9A-Za-z_]{16,}|Bearer\s+\S+)/i.test(value)
+    ) {
       output[key] = "[REDACTED]";
     } else {
       output[key] = value;

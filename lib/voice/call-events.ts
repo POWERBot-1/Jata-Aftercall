@@ -32,6 +32,7 @@ export type VoiceBusinessPolicyRow = {
   hardDisabled: boolean;
   concurrencyLimit: number | null;
   dailySpendLimitMinor: number | null;
+  maxCallSeconds?: number | null;
 };
 
 export type VoiceEventStore = {
@@ -48,6 +49,7 @@ export type VoiceEventStore = {
     callControlId: string;
     callSessionId: string | null;
     businessId: string;
+    direction?: "INBOUND" | "OUTBOUND";
     callerNumber: string;
     calledNumber: string;
     state: string;
@@ -174,6 +176,7 @@ export function createPrismaVoiceEventStore(): VoiceEventStore {
         hardDisabled: Boolean(row.hardDisabled),
         concurrencyLimit: row.concurrencyLimit ?? null,
         dailySpendLimitMinor: row.dailySpendLimitMinor ?? null,
+        maxCallSeconds: row.maxCallSeconds ?? null,
       };
     },
     async countActiveCalls(businessId) {
@@ -327,10 +330,15 @@ export async function processVoiceEvent(store: VoiceEventStore, event: VoiceCall
 
   if (!event.callControlId) return reject("UNROUTABLE");
 
-  const routed = await resolveTenantForCalledNumber(store, event.calledNumber);
+  const existingCall = await store.findCallByControlId(event.callControlId);
+  const webhookDirection = extractWebhookDirection(event.payload);
+  const isOutboundEvent = existingCall?.direction === "OUTBOUND" || (!existingCall && webhookDirection === "OUTBOUND");
+
+  const routingNumber = isOutboundEvent ? event.callingNumber : event.calledNumber;
+  const routed = await resolveTenantForCalledNumber(store, routingNumber);
   if (!routed) return reject("UNKNOWN_NUMBER");
 
-  let call = await store.findCallByControlId(event.callControlId);
+  let call = existingCall;
   if (call && call.businessId !== routed.businessId) return reject("CROSS_TENANT");
 
   if (!call) {
@@ -342,8 +350,9 @@ export async function processVoiceEvent(store: VoiceEventStore, event: VoiceCall
       callControlId: event.callControlId,
       callSessionId: event.callSessionId,
       businessId: routed.businessId,
-      callerNumber: event.callingNumber ?? "unknown",
-      calledNumber: event.calledNumber ?? routed.e164,
+      direction: isOutboundEvent ? "OUTBOUND" : "INBOUND",
+      callerNumber: event.callingNumber ?? (isOutboundEvent ? routed.e164 : "unknown"),
+      calledNumber: event.calledNumber ?? (isOutboundEvent ? "unknown" : routed.e164),
       state: "INITIATED",
     });
   }
@@ -386,6 +395,21 @@ export async function processVoiceEvent(store: VoiceEventStore, event: VoiceCall
   });
 
   return { status: "PROCESSED", rejectReason: null, call, transition, error: null };
+}
+
+/** Extract Telnyx call direction ("incoming" | "outgoing") from the persisted raw payload. */
+function extractWebhookDirection(rawPayload: string): "INBOUND" | "OUTBOUND" | null {
+  try {
+    const parsed = JSON.parse(rawPayload);
+    const direction = parsed?.data?.payload?.direction;
+    if (typeof direction !== "string") return null;
+    const lower = direction.trim().toLowerCase();
+    if (lower === "outgoing" || lower === "outbound") return "OUTBOUND";
+    if (lower === "incoming" || lower === "inbound") return "INBOUND";
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 /** State transition write for one applied transition (stamps derived from the state being left). */
