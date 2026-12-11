@@ -23,6 +23,11 @@ import { seedBusiness } from "../helpers/prisma-fixtures";
 import { GET as payrollGet, POST as payrollPost } from "@/app/api/mjengo/payroll/route";
 import { POST as payrollTransitionPost } from "@/app/api/mjengo/[businessId]/payroll/[runId]/transition/route";
 import { POST as refundPost } from "@/app/api/mjengo/[businessId]/payments/[transactionId]/refund/route";
+import { GET as projectsGet, POST as projectsPost } from "@/app/api/mjengo/[businessId]/projects/route";
+import { PATCH as projectPatch } from "@/app/api/mjengo/[businessId]/projects/[projectId]/route";
+import { POST as projectTaskPost } from "@/app/api/mjengo/[businessId]/projects/[projectId]/tasks/route";
+import { PATCH as projectTaskPatch } from "@/app/api/mjengo/[businessId]/projects/[projectId]/tasks/[taskId]/route";
+import { POST as projectCostPost } from "@/app/api/mjengo/[businessId]/projects/[projectId]/costs/route";
 import MjengoLayout from "@/app/dashboard/mjengo/[businessId]/layout";
 import MjengoOverview from "@/app/dashboard/mjengo/[businessId]/page";
 
@@ -135,7 +140,7 @@ describe.skipIf(!enabled)("MJENGO owner-only payroll and refund boundary", () =>
     expect(shellText).toContain("MJENGO OS");
     expect(shellText).toContain("ACTIVE");
     expect(shellText).toContain("MJENGO_OVERVIEW_CHILD");
-    for (const module of ["sales", "inventory", "procurement", "customers", "accounting", "workforce", "reports", "settings"]) {
+    for (const module of ["sales", "projects", "inventory", "procurement", "customers", "accounting", "workforce", "reports", "settings"]) {
       expect(hrefs).toContain(`/dashboard/mjengo/${ctx.businessId}/${module}`);
     }
 
@@ -161,6 +166,91 @@ describe.skipIf(!enabled)("MJENGO owner-only payroll and refund boundary", () =>
     // The payroll/refund API tests below independently prove that workspace membership
     // never grants owner-only financial authority.
   });
+
+  it("creates a tenant-scoped project, plans tasks, records costs and enforces append-only history", async () => {
+    h.session.current = { userId: ctx.owner.id, role: "OWNER", name: ctx.owner.name };
+    const suffix = Date.now().toString(36);
+    const created = await call(
+      projectsPost,
+      `https://jataaftercall.co.ke/api/mjengo/${ctx.businessId}/projects`,
+      {
+        method: "POST",
+        body: {
+          name: "Riverside Build " + suffix,
+          code: "RB-" + suffix,
+          clientName: "E2E Client",
+          siteAddress: "Nairobi",
+          description: "Project lifecycle acceptance",
+          budgetKES: 500000,
+          plannedStartAt: "2026-12-12",
+          plannedEndAt: "2027-03-31",
+        },
+      },
+      { businessId: ctx.businessId },
+    );
+    expect(created.status).toBe(201);
+    const projectId = created.body.project.id as string;
+
+    const task = await call(
+      projectTaskPost,
+      `https://jataaftercall.co.ke/api/mjengo/${ctx.businessId}/projects/${projectId}/tasks`,
+      { method: "POST", body: { title: "Foundation excavation", priority: "HIGH", assignedToName: "Site team", dueAt: "2026-12-20", estimatedCostKES: 120000 } },
+      { businessId: ctx.businessId, projectId },
+    );
+    expect(task.status).toBe(201);
+    const taskId = task.body.task.id as string;
+
+    const progressed = await call(
+      projectTaskPatch,
+      `https://jataaftercall.co.ke/api/mjengo/${ctx.businessId}/projects/${projectId}/tasks/${taskId}`,
+      { method: "PATCH", body: { status: "IN_PROGRESS", expectedUpdatedAt: new Date(task.body.task.updatedAt).toISOString() } },
+      { businessId: ctx.businessId, projectId, taskId },
+    );
+    expect(progressed.status).toBe(200);
+    expect(progressed.body.task.status).toBe("IN_PROGRESS");
+
+    const cost = await call(
+      projectCostPost,
+      `https://jataaftercall.co.ke/api/mjengo/${ctx.businessId}/projects/${projectId}/costs`,
+      { method: "POST", body: { category: "MATERIALS", description: "Cement and aggregate", amountKES: 85000, occurredAt: "2026-12-13", reference: "SUP-INV-001" } },
+      { businessId: ctx.businessId, projectId },
+    );
+    expect(cost.status).toBe(201);
+
+    const activated = await call(
+      projectPatch,
+      `https://jataaftercall.co.ke/api/mjengo/${ctx.businessId}/projects/${projectId}`,
+      { method: "PATCH", body: { status: "ACTIVE", expectedUpdatedAt: new Date(created.body.project.updatedAt).toISOString() } },
+      { businessId: ctx.businessId, projectId },
+    );
+    expect(activated.status).toBe(200);
+    expect(activated.body.project.status).toBe("ACTIVE");
+
+    const listed = await call(
+      projectsGet,
+      `https://jataaftercall.co.ke/api/mjengo/${ctx.businessId}/projects`,
+      {},
+      { businessId: ctx.businessId },
+    );
+    expect(listed.status).toBe(200);
+    const project = listed.body.projects.find((row: any) => row.id === projectId);
+    expect(project).toMatchObject({ name: "Riverside Build " + suffix, budgetKES: 500000, actualCostKES: 85000, taskCount: 1 });
+    expect(project.tasks[0]).toMatchObject({ title: "Foundation excavation", status: "IN_PROGRESS" });
+    expect(project.costs[0]).toMatchObject({ category: "MATERIALS", amountKES: 85000 });
+
+    await expect(prisma.mjengoProjectCost.update({
+      where: { id: cost.body.cost.id },
+      data: { amountKES: 1 },
+    })).rejects.toThrow(/append-only/i);
+
+    const foreign = await call(
+      projectsGet,
+      "https://jataaftercall.co.ke/api/mjengo/not-owned-business/projects",
+      {},
+      { businessId: "not-owned-business" },
+    );
+    expect(foreign.status).toBe(403);
+  }, 120_000);
 
   it("returns a sign-in gate, not a missing route, for anonymous direct workspace navigation", async () => {
     h.session.current = null;
