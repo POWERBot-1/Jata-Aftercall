@@ -56,6 +56,7 @@ CREATE TABLE "MjengoProjectCost" (
   "amountKES" INTEGER NOT NULL,
   "occurredAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "reference" TEXT,
+  "idempotencyKey" TEXT NOT NULL,
   "recordedById" TEXT NOT NULL,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "MjengoProjectCost_pkey" PRIMARY KEY ("id"),
@@ -82,6 +83,7 @@ CREATE INDEX "MjengoProject_businessId_updatedAt_idx" ON "MjengoProject"("busine
 CREATE INDEX "MjengoProjectTask_businessId_projectId_status_idx" ON "MjengoProjectTask"("businessId", "projectId", "status");
 CREATE INDEX "MjengoProjectTask_businessId_dueAt_idx" ON "MjengoProjectTask"("businessId", "dueAt");
 
+CREATE UNIQUE INDEX "MjengoProjectCost_businessId_idempotencyKey_key" ON "MjengoProjectCost"("businessId", "idempotencyKey");
 CREATE INDEX "MjengoProjectCost_businessId_projectId_occurredAt_idx" ON "MjengoProjectCost"("businessId", "projectId", "occurredAt");
 CREATE INDEX "MjengoProjectCost_businessId_category_occurredAt_idx" ON "MjengoProjectCost"("businessId", "category", "occurredAt");
 CREATE INDEX "MjengoProjectEvent_businessId_projectId_createdAt_idx" ON "MjengoProjectEvent"("businessId", "projectId", "createdAt");
