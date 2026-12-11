@@ -32,7 +32,7 @@ Forensic inspection of live production, Vercel deployments, GitHub PRs, Neon/Pri
 1. **OpenPage clone was never merged to `main` or deployed to Vercel Production:** The entire vendored OpenPage clone (`vendor/openpage/src/**` pinned from `buildingopen/openpage@9818eb43`, 19 blocks + full drag-and-drop editor, `OpenPageEditor`, `OpenPagePublicSite`, `/api/studio/openpage/{document,native-generate,publish,rollback}`, `/b/[slug]/[...sitePath]`) existed only on unmerged draft **PR #111** (`30ca653b`). All 3 latest production Vercel deployments (`dpl_5Cx45zfZwFqaNvfsoJTPCpiJv9XZ`, `dpl_ANhAkfDfECY7EjC5as97CXWHJT5Q`, `dpl_HhA2bsY4DvBhYgr8k8gHiT2EBJQV`) were built from `main@1ecd5676`.
 2. **Production `neondb` lacks OpenPage tables:** `neondb` currently has `74/74` migrations applied through `20261211000000_agent_verified_subscription_sales`; additive migration `20261130000000_openpage_native_document` (`OpenPageSiteDocument`, `OpenPageSiteRevision`, `OpenPageSitePublication`) has not yet been applied to production.
 
-### Seven Customer-Facing Defects Inside PR #111 (All Fixed in This Branch)
+### Nine Customer-Facing & Compatibility Defects Inside PR #111 (All Fixed in This Branch)
 1. **Critical Tailwind v4 CSS Compilation Defect (Found via Real Chromium Screenshot Inspection):** PR #111 put `@theme { --color-bg-0..5; --color-green; ... }` in standalone `app/openpage-editor.css` imported from `app/layout.tsx`, separate from `app/globals.css`'s `@import "tailwindcss"`. Tailwind CSS v4 compiles entry stylesheets independently, so **zero** `.bg-green`, `.bg-bg-2`, `.border-green`, or `.text-green` utilities were generated in the production CSS bundle — rendering primary CTA buttons, featured pricing badges, inputs, and cards invisible/unstyled on every public OpenPage site and editor canvas.
 2. **Missing `@container` Context on Public OpenPage Root:** OpenPage blocks rely on Tailwind container-query breakpoints (`@sm:`, `@md:`, `@2xl:`), but `.openpage-public-root` lacked `container-type: inline-size` / `@container`, collapsing desktop navbars and multi-column grids into mobile 1-column layouts.
 3. **No Clickable Multi-Page Navigation on Public Sites:** `OpenPagePublicSite` rendered only a single page's blocks without clickable links between pages in `config.pages`, leaving multi-page sites undiscoverable to visitors.
@@ -42,6 +42,8 @@ Forensic inspection of live production, Vercel deployments, GitHub PRs, Neon/Pri
 5. **Missing Public URL, Live Save State & Re-Publish Flow in Editor Toolbar:** `CanvasToolbar` did not display or link to the business's `/b/<slug>` live/draft URL, lacked a live save-status readout, offered no `"Publish vN"` update action when editing an already-published site, routed `"Projects"` to `/dashboard` instead of `/dashboard/studio`, and `EditorEmptyState.startFromTemplate` overwrote `activeProjectId` with a random client ID (disconnecting server autosave).
 6. **Dashboard & Legacy Navigation Friction:** `components/DashboardClient.tsx` routed `"Website Studio"` and `"Open studio"` to the overview page instead of directly to `/dashboard/businesses/[id]/studio`; `HeroImagePanel.tsx` and `StudioCopilot.tsx` still contained links to retired `/create`, `/sections`, `/theme`, `/design` routes; the unentitled studio lock card had no direct upgrade or live showcase CTA.
 7. **Zero Unauthenticated Public Discovery / Live OpenPage Showcase:** Prospective customers visiting `/products` and `/products/website-studio` could not see or click through a live OpenPage website anywhere on the domain before registering and paying KES 999.
+8. **Critical Legacy-Published Storefront 404 Regression (Caught by Real PG16 Owner Acceptance CI):** Both `generateMetadata` and `PublicBusinessPage` in `app/b/[slug]/page.tsx` previously returned `404` whenever `nativeSite?.status === "PUBLISHED"` even when no native OpenPage document existed (`publishedJson === null && publishedVersion === 0`), breaking existing merchants with published legacy Experience websites. Narrowed both guards to require an actual published OpenPage document (`publishedJson !== null || publishedVersion > 0`).
+9. **Native OpenPage Unpublish Legacy-Fallback Regression (Caught by Real PG16/PG18 Studio Browser CI):** Unpublishing a native OpenPage overlay (`/api/studio/openpage/publish` with `action: "unpublish"`) intentionally kept any still-published legacy `BusinessExperience` marked `PUBLISHED` and `business.isPublished = true`, but `lib/experience/storefront.ts` passed the `UNPUBLISHED` `StudioWebsite` straight to `resolvePublicDocument`, blocking fallback to the still-published legacy Experience. Added an explicit scoped compatibility guard (`unpublishedOpenPageOverlay`) in `lib/experience/storefront.ts` while preserving 100% of `publication-state.ts` rules for non-OpenPage unpublish/suspension flows.
 
 ---
 
@@ -106,6 +108,21 @@ Verified with **0 local console errors**, **0 uncaught page errors**, **0 failed
 - `docs/verification/openpage-reconciliation-2026-12-11/04-openpage-showcase-contact-desktop.png`
 - `docs/verification/openpage-reconciliation-2026-12-11/05-openpage-showcase-home-mobile.png`
 
+### E. Full GitHub Actions CI & Vercel Preview Verification (Draft PR #176, Commit `a9869ff`)
+All **24 / 24 executed GitHub Actions CI and Vercel Preview checks PASSED** on **Draft PR #176** (`https://github.com/POWERBot-1/Jata-Aftercall/pull/176`, commit `a9869ff22b15cafcafd887405bbcf014448a4199`, `Read-only smoke` skipped by workflow trigger):
+
+| CI Check / Gate | Result | Verified Evidence |
+|---|---|---|
+| `Journey against a real database` | **PASS** (12m32s) | **474 / 474** test files (**5,423 / 5,423** tests), **17 / 17** E2E, **578 / 578** authenticated Studio browser checks, **15 / 15** M418 hydration samples (`M418 GATE PASS`), `0` npm audit findings, **75 / 75** migrations on real PostgreSQL |
+| `Prisma, tenant tests, typecheck and production build` (`website-studio-2-0.yml`) | **PASS** (7m29s) | Real `prisma generate` (214 models, Prisma 5.22.0), strict `tsc`, tenant tests, production `next build`, full `studio-authenticated.check.mjs` |
+| `Authenticated owner acceptance & Owner-A/Owner-B isolation (PG16 + Chromium)` | **PASS** (3m13s) | **109 / 109 PASS** (0 failed), 10 authenticated screenshots captured |
+| `Live production read-only HTTP & public Chromium probe` | **PASS** (1m38s) | **42 / 42 HTTP PASS** against untouched `https://jataaftercall.co.ke` |
+| `Static (install, generate, lint, typecheck, audit)` + `Release gate (aggregate)` | **PASS** | **69 / 69** `docs/release/EVIDENCE-MANIFEST.sha256` verified, lint + typecheck + audit clean |
+| `Migrations + schema on PostgreSQL 18`, `Production build path on PG18`, `Exact candidate applies on disposable PG18`, `Schema reconciliation proposal closes the drift`, `D1 + D5 + staging`, `D2`, `Failure paths actually fail`, `Migrations and PostgreSQL suite` | **PASS** | All PostgreSQL 18 rehearsal, drift, CAS, rollback, and migration-target gates green |
+| `Voice readiness, webhook, pipeline and media worker tests` (`telnyx-voice-verify.yml`) | **PASS** (1m12s) | All Telnyx Voice hardening & fail-closed checks green |
+| `Real-Chrome six-viewport capture on a disposable database` & `capture` | **PASS** | Real Chromium viewport captures passed end-to-end |
+| `Vercel` Preview Deployment | **PASS (READY)** | Preview URL: `https://jata-aftercall-git-arena-6d09dfb0-jata-aftercall-powerbot-1.vercel.app` |
+
 ---
 
 ## 5. Exact Production Commit, Deployment & Branch State
@@ -114,17 +131,16 @@ Verified with **0 local console errors**, **0 uncaught page errors**, **0 failed
 |---|---|---|
 | **Live Production (`https://jataaftercall.co.ke`)** | `main@1ecd567600d329eef9c893c362d144f06fc42545` -> Vercel **`dpl_5Cx45zfZwFqaNvfsoJTPCpiJv9XZ`** | `READY` / `PROMOTED` (untouched; **does NOT yet contain OpenPage or Telnyx hardening**) |
 | **Telnyx Hardening Commit (on working branch)** | `dbf1fc5770e1999964ef49f0bea1f8b14fa386e4` | Preserved intact on `arena/6d09dfb0-jata-aftercall` |
-| **Superseded Draft OpenPage PR** | PR #111 (`origin/arena/openpage-sole-studio-replacement` @ `30ca653b`) | Superseded by reconciled integration on `arena/6d09dfb0-jata-aftercall` (includes all 7 customer-facing fixes + `main@1ecd5676` + `dbf1fc5`) |
-| **Reconciled Release Candidate Branch** | `arena/6d09dfb0-jata-aftercall` | Ready for PR, CI verification (`website-studio-2-0.yml` + `telnyx-voice-verify.yml`), and Owner release approval |
+| **Superseded Draft OpenPage PR** | PR #111 (`origin/arena/openpage-sole-studio-replacement` @ `30ca653b`) | Superseded by reconciled integration on **Draft PR #176** (`arena/6d09dfb0-jata-aftercall`, includes all 9 fixes + `main@1ecd5676` + `dbf1fc5`) |
+| **Reconciled Release Candidate Draft PR** | **Draft PR #176** (`https://github.com/POWERBot-1/Jata-Aftercall/pull/176`) on `arena/6d09dfb0-jata-aftercall` (verified green at `a9869ff`) | **DRAFT (unmerged)** — **24 / 24** executed CI checks + Vercel Preview **PASS**, awaiting explicit Platform Owner release approval |
 
 ---
 
 ## 6. Remaining Blockers Before Customer Visibility on `https://jataaftercall.co.ke`
 
 ### OpenPage Website Studio Production Go-Live Blockers
-1. **Platform Owner Explicit Release Approval Required:** Per standing directive, production deployment is gated on explicit Owner sign-off. Until merged to `main` and deployed to Vercel Production (`prj_mXn1031amrZQo4gyaVumKS4FltjW`), live `https://jataaftercall.co.ke` continues serving `main@1ecd5676`.
-2. **Production Migration Application (`20261130000000_openpage_native_document`):** Must run `prisma migrate deploy` against production `neondb` as part of the approved release (strictly additive — 3 new tables linked to `StudioWebsite`, zero changes to existing merchant records).
-3. **Full Authenticated CI Gate Run (GitHub Actions):** Because `binaries.prisma.sh` is outside this sandbox's egress allowlist, full `prisma generate` + live PostgreSQL `studio-authenticated.check.mjs` runs automatically on GitHub Actions once this branch is pushed / opened as a PR.
+1. **Platform Owner Explicit Release Approval Required:** Per standing directive, production deployment is strictly gated on explicit Owner sign-off. **Draft PR #176** remains in `DRAFT` status and has **not** been merged; live `https://jataaftercall.co.ke` continues serving `main@1ecd5676` (`dpl_5Cx45zfZwFqaNvfsoJTPCpiJv9XZ`).
+2. **Production Migration Application (`20261130000000_openpage_native_document`):** Upon Owner approval to merge Draft PR #176 to `main`, `scripts/build.sh` / `prisma migrate deploy` applies additive migration `20261130000000_openpage_native_document` (`3` new OpenPage tables linked to `StudioWebsite`, zero changes to existing merchant records) against production `neondb` and promotes the Vercel Production build.
 
 ### Telnyx Voice Production Activation Blockers (Separate Track — Unchanged)
 1. **Owner Mission Control Portal Verification (TAPNET account `gitanyakariuki@gmail.com`):** Confirm existing credit balance / payment method on file (within USD 30.00 ceiling; no duplicate accounts, no additional funding).
