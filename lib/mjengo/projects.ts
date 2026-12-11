@@ -68,6 +68,7 @@ export async function loadMjengoProjects(businessId: string) {
             completedAt: true,
             estimatedCostKES: true,
             actualCostKES: true,
+            updatedAt: true,
           },
         },
         costs: {
