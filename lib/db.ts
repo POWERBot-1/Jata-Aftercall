@@ -313,6 +313,11 @@ function createFallbackPrisma(): any {
     automationCredential: emptyModel(),
     frontDeskAgent: emptyModel(),
     frontDeskGraphCheckpoint: emptyModel(),
+    frontDeskConversation: emptyModel(),
+    frontDeskMessage: emptyModel(),
+    frontDeskCustomerMemory: emptyModel(),
+    frontDeskFollowUpTask: emptyModel(),
+    frontDeskKnowledgeProposal: emptyModel(),
     integrationEventRecord: emptyModel(),
     integrationAuditEvent: emptyModel(),
     experienceVersion: {

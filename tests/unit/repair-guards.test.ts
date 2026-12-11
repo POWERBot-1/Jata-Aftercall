@@ -224,6 +224,11 @@ describe("runtime and schema guards", () => {
       // Agent merchant attribution: additive consent evidence only; no payment or commission entitlement.
       "20261210000000_agent_merchant_sale_attribution",
       "20261211000000_agent_verified_subscription_sales",
+      // AI Front Desk employee runtime: five purely additive tenant-scoped tables
+      // (FrontDeskConversation, FrontDeskMessage, FrontDeskCustomerMemory, FrontDeskFollowUpTask,
+      // FrontDeskKnowledgeProposal) with indexes and guarded CASCADE foreign keys to Business.
+      // No existing table, column, plan or row is altered or rewritten.
+      "20261211120000_ai_front_desk_employee",
     ]);
     for (const migration of migrations) {
       const sql = readFileSync(path.join(root, "prisma/migrations", migration, "migration.sql"), "utf8");
@@ -310,6 +315,7 @@ describe("runtime and schema guards", () => {
       "20261209000000_agent_payment_verified_at",
       // Agent merchant attribution: additive consent evidence only; no payment or commission entitlement.
       "20261210000000_agent_merchant_sale_attribution",
+      "20261211120000_ai_front_desk_employee",
     ]) {
       let sql = readFileSync(path.join(root, "prisma/migrations", migration, "migration.sql"), "utf8");
       if (migration === "20260930000000_commerce_baseline") {
