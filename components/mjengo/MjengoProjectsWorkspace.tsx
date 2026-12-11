@@ -185,7 +185,7 @@ export default function MjengoProjectsWorkspace({
               </div>
               {canManage ? (
                 <label className="grid gap-1 text-xs">Project status
-                  <select value={project.status} disabled={busy || ["COMPLETED", "CANCELLED"].includes(project.status) || task.status === "DONE"} onChange={(event) => send(
+                  <select value={project.status} disabled={busy || ["COMPLETED", "CANCELLED"].includes(project.status)} onChange={(event) => send(
                     `/api/mjengo/${encodeURIComponent(businessId)}/projects/${encodeURIComponent(project.id)}`,
                     "PATCH",
                     { status: event.target.value, expectedUpdatedAt: new Date(project.updatedAt).toISOString() },
@@ -212,7 +212,7 @@ export default function MjengoProjectsWorkspace({
                     <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
                       <span><strong>{task.title}</strong><span className="block text-xs text-muted-foreground">{task.assignedToName || "Unassigned"} · due {dateValue(task.dueAt)} · estimate {money(task.estimatedCostKES)}</span></span>
                       {canManage ? (
-                        <select value={task.status} disabled={busy || ["COMPLETED", "CANCELLED"].includes(project.status)} onChange={(event) => send(
+                        <select value={task.status} disabled={busy || ["COMPLETED", "CANCELLED"].includes(project.status) || task.status === "DONE"} onChange={(event) => send(
                           `/api/mjengo/${encodeURIComponent(businessId)}/projects/${encodeURIComponent(project.id)}/tasks/${encodeURIComponent(task.id)}`,
                           "PATCH",
                           { status: event.target.value, expectedUpdatedAt: new Date(task.updatedAt).toISOString() },
