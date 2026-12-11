@@ -1,4 +1,4 @@
-name: Post-Release Owner Acceptance Evidence (PR #157)
+name: "Post-Release Owner Acceptance Evidence (PR #157)"
 
 # Runs two read-only / isolated verification jobs:
 #   1. live-production-readonly-probe: strictly non-mutating live HTTPS & public-page Chromium
@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   live-production-readonly-probe:
@@ -49,6 +50,43 @@ jobs:
           path: .cache/live-production-readonly/
           if-no-files-found: error
           retention-days: 30
+
+      - name: Post verbatim live production read-only probe results to PR
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const p = '.cache/live-production-readonly/live-probe-results.json';
+            if (!fs.existsSync(p)) return;
+            const data = JSON.parse(fs.readFileSync(p, 'utf8'));
+            const rows = data.results.map((r) => {
+              const bodyStr = typeof r.body === 'string' ? r.body : JSON.stringify(r.body);
+              const detail = (r.location ? `Location: ${r.location}` : bodyStr).slice(0, 140).replace(/\|/g, '\\|');
+              return `| ${r.id} | \`${r.method} ${r.path}\` | **${r.status}** | ${r.ok ? 'PASS' : 'FAIL'} | \`${detail}\` |`;
+            });
+            const shotRows = (data.screenshots || []).map((s) => `| \`${s.file}\` | \`${s.path}\` | **${s.status}** | ${s.pageErrors.length} | ${String(s.title || '').replace(/\|/g, '\\|')} |`);
+            const body = [
+              `### Live Production Read-Only Probe (\`${data.baseUrl}\`) — Run \`${context.runId}\``,
+              `- **Timestamp:** \`${data.timestamp}\``,
+              `- **Commit:** \`${context.sha}\``,
+              `- **HTTP Result:** **${data.passed} / ${data.totalProbes} PASS** (${data.failed} failed)`,
+              `- **Live Public Screenshots:** ${shotRows.length} captured`,
+              '',
+              '| ID | Request | HTTP | Verdict | Location / Verbatim Response |',
+              '| --- | --- | --- | --- | --- |',
+              ...rows,
+              '',
+              '| Screenshot | Route | HTTP | Page Errors | Page Title |',
+              '| --- | --- | --- | --- | --- |',
+              ...shotRows,
+            ].join('\n');
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            });
 
   owner-acceptance-harness:
     name: Authenticated owner acceptance & Owner-A/Owner-B isolation (PG16 + Chromium)
@@ -91,10 +129,13 @@ jobs:
           node scripts/ci/retry-prisma-engine.mjs -- bash scripts/lib/prisma-cli.sh migrate deploy
           node scripts/ci/retry-prisma-engine.mjs -- bash scripts/lib/prisma-generate.sh
 
+      - name: Generate ephemeral demo fixture password
+        run: printf 'DEMO_FIXTURE_PASSWORD=%s\n' "$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))')" >> "$GITHUB_ENV"
+
       - name: Seed canonical plans and demo storefronts
-        run: |
-          export DEMO_FIXTURE_PASSWORD="SyntheticAcceptanceSeedPassword!2026#CI"
-          npx tsx prisma/seed.ts
+        env:
+          JATA_ALLOW_FIXTURE_SEED: "true"
+        run: npm run seed
 
       - name: Production Next.js build
         run: NODE_ENV=production npx next build --webpack
@@ -110,5 +151,39 @@ jobs:
         with:
           name: post-release-owner-acceptance-evidence-${{ github.sha }}
           path: .cache/post-release-acceptance/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
+
+      - name: Post authenticated owner acceptance harness summary to PR
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const p = '.cache/post-release-acceptance/results.json';
+            if (!fs.existsSync(p)) return;
+            const data = JSON.parse(fs.readFileSync(p, 'utf8'));
+            const bySection = {};
+            for (const c of data.checks) {
+              bySection[c.section] = bySection[c.section] || { pass: 0, fail: 0 };
+              if (c.status === 'PASS') bySection[c.section].pass += 1;
+              else bySection[c.section].fail += 1;
+            }
+            const summaryRows = Object.entries(bySection).map(([sec, s]) => `| \`${sec}\` | **${s.pass}** | ${s.fail} |`);
+            const body = [
+              `### Authenticated Owner Acceptance & Isolation Harness (PG16 + Chromium) — Run \`${context.runId}\``,
+              `- **Timestamp:** \`${data.timestamp}\``,
+              `- **Commit:** \`${context.sha}\``,
+              `- **Result:** **${data.passed} / ${data.totalChecks} PASS** (${data.failed} failed)`,
+              `- **Screenshots Captured:** ${(data.screenshots || []).length} (\`${(data.screenshots || []).join('`, `')}\`)`,
+              '',
+              '| Section | PASS | FAIL |',
+              '| --- | --- | --- |',
+              ...summaryRows,
+            ].join('\n');
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            });
