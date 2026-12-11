@@ -5,6 +5,7 @@ import { requireMjengoAccess, requireMjengoOwner } from "@/lib/mjengo/access";
 import { verifyMjengoOrigin } from "@/lib/mjengo/csrf";
 import { rateLimit } from "@/lib/rate-limit";
 import { loadMjengoProjects, parsePositiveInteger, parseProjectDate, safeProjectText } from "@/lib/mjengo/projects";
+import { assertBusinessRole } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 const noStore = { "cache-control": "private, no-store" } as const;
@@ -21,9 +22,10 @@ export async function GET(_req: Request, context: Context) {
   if (!session) return reply({ error: "Sign in to continue." }, 401);
   const gate = await requireMjengoAccess(businessId, session);
   if (!gate.ok) return reply({ error: gate.error }, gate.status);
-  const result = await loadMjengoProjects(businessId);
+  const financeGate = await assertBusinessRole({ userId: session.userId, businessId, userRole: session.role, action: "manage_billing" });
+  const result = await loadMjengoProjects(businessId, { includeFinancials: financeGate.allowed });
   if (!result.available) return reply({ error: "Project records are temporarily unavailable." }, 503);
-  return reply({ businessId, projects: result.projects });
+  return reply({ businessId, canViewFinancials: financeGate.allowed, projects: result.projects });
 }
 
 export async function POST(req: Request, context: Context) {
