@@ -31,72 +31,83 @@ export function safeProjectText(value: unknown, max: number, required = false): 
   return normalized;
 }
 
-/** The page loader is called only after the parent MJENGO layout has verified tenant access. */
-export async function loadMjengoProjects(businessId: string) {
+/** Financial columns are not selected at all unless the caller has finance-read permission. */
+export async function loadMjengoProjects(
+  businessId: string,
+  options: { includeFinancials?: boolean } = {},
+) {
+  const includeFinancials = options.includeFinancials === true;
   try {
+    const projectSelect: Record<string, any> = {
+      id: true,
+      code: true,
+      name: true,
+      description: true,
+      clientName: true,
+      siteAddress: true,
+      status: true,
+      plannedStartAt: true,
+      plannedEndAt: true,
+      actualStartAt: true,
+      actualEndAt: true,
+      createdAt: true,
+      updatedAt: true,
+      tasks: {
+        orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
+        take: 100,
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          status: true,
+          priority: true,
+          assignedToName: true,
+          plannedStartAt: true,
+          dueAt: true,
+          completedAt: true,
+          updatedAt: true,
+        },
+      },
+    };
+    if (includeFinancials) {
+      projectSelect.budgetKES = true;
+      projectSelect.tasks.select.estimatedCostKES = true;
+      projectSelect.tasks.select.actualCostKES = true;
+      projectSelect.costs = {
+        orderBy: [{ occurredAt: "desc" }, { createdAt: "desc" }],
+        take: 100,
+        select: {
+          id: true,
+          category: true,
+          description: true,
+          amountKES: true,
+          occurredAt: true,
+          reference: true,
+        },
+      };
+    }
+
     const [rows, costTotals, taskTotals] = await Promise.all([
       (prisma as any).mjengoProject.findMany({
         where: { businessId },
         orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
         take: 100,
-        select: {
-          id: true,
-          code: true,
-          name: true,
-          description: true,
-          clientName: true,
-          siteAddress: true,
-          status: true,
-          plannedStartAt: true,
-          plannedEndAt: true,
-          actualStartAt: true,
-          actualEndAt: true,
-          budgetKES: true,
-          createdAt: true,
-          updatedAt: true,
-          tasks: {
-            orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
-            take: 100,
-            select: {
-              id: true,
-              title: true,
-              description: true,
-              status: true,
-              priority: true,
-              assignedToName: true,
-              plannedStartAt: true,
-              dueAt: true,
-              completedAt: true,
-              estimatedCostKES: true,
-              actualCostKES: true,
-              updatedAt: true,
-            },
-          },
-          costs: {
-            orderBy: [{ occurredAt: "desc" }, { createdAt: "desc" }],
-            take: 100,
-            select: {
-              id: true,
-              category: true,
-              description: true,
-              amountKES: true,
-              occurredAt: true,
-              reference: true,
-            },
-          },
-        },
+        select: projectSelect,
       }),
-      (prisma as any).mjengoProjectCost.groupBy({
-        by: ["projectId"],
-        where: { businessId },
-        _sum: { amountKES: true },
-      }),
+      includeFinancials
+        ? (prisma as any).mjengoProjectCost.groupBy({
+            by: ["projectId"],
+            where: { businessId },
+            _sum: { amountKES: true },
+          })
+        : Promise.resolve([]),
       (prisma as any).mjengoProjectTask.groupBy({
         by: ["projectId", "status"],
         where: { businessId },
         _count: { _all: true },
       }),
     ]);
+
     const costsByProject = new Map<string, number>(
       costTotals.map((row: any) => [row.projectId, Number(row._sum.amountKES ?? 0)]),
     );
@@ -108,13 +119,19 @@ export async function loadMjengoProjects(businessId: string) {
       if (row.status === "DONE") counts.completed += count;
       tasksByProject.set(row.projectId, counts);
     }
+
     const projects = rows.map((project: any) => {
-      const actualCostKES = costsByProject.get(project.id) ?? 0;
+      const actualCostKES = includeFinancials ? costsByProject.get(project.id) ?? 0 : null;
+      const budgetKES = includeFinancials ? Number(project.budgetKES) : null;
       const taskCounts = tasksByProject.get(project.id) ?? { total: 0, completed: 0 };
       return {
         ...project,
+        budgetKES,
+        costs: includeFinancials ? project.costs : [],
         actualCostKES,
-        remainingBudgetKES: Number(project.budgetKES) - actualCostKES,
+        remainingBudgetKES: includeFinancials && actualCostKES !== null && budgetKES !== null
+          ? budgetKES - actualCostKES
+          : null,
         completedTasks: taskCounts.completed,
         taskCount: taskCounts.total,
       };
@@ -125,21 +142,26 @@ export async function loadMjengoProjects(businessId: string) {
   }
 }
 
-
-export async function loadMjengoProjectSummary(businessId: string) {
+export async function loadMjengoProjectSummary(
+  businessId: string,
+  options: { includeFinancials?: boolean } = {},
+) {
+  const includeFinancials = options.includeFinancials === true;
   try {
     const [total, active, planned, costs] = await Promise.all([
       (prisma as any).mjengoProject.count({ where: { businessId } }),
       (prisma as any).mjengoProject.count({ where: { businessId, status: "ACTIVE" } }),
       (prisma as any).mjengoProject.count({ where: { businessId, status: "PLANNED" } }),
-      (prisma as any).mjengoProjectCost.aggregate({ where: { businessId }, _sum: { amountKES: true } }),
+      includeFinancials
+        ? (prisma as any).mjengoProjectCost.aggregate({ where: { businessId }, _sum: { amountKES: true } })
+        : Promise.resolve(null),
     ]);
     return {
       available: true as const,
       total,
       active,
       planned,
-      actualCostKES: Number(costs?._sum?.amountKES ?? 0),
+      actualCostKES: includeFinancials ? Number(costs?._sum?.amountKES ?? 0) : null,
     };
   } catch {
     return { available: false as const, total: null, active: null, planned: null, actualCostKES: null };
