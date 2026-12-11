@@ -323,7 +323,7 @@ export async function projectTriggers(params: {
       // must still be at the version this caller read. Omitted => the caller is creating the row
       // and there is nothing to be stale against.
       //
-      // The claim SQL uses two static SQL constants with positional placeholders ($1..$7) rather
+      // The claim SQL uses two static SQL constants with positional placeholders ($1..$8) rather
       // than `Prisma.join` or string interpolation. `$executeRaw` tags its SQL with the `Prisma`
       // namespace imported by THIS module, and a driver-adapter client (the WASM harness) creates
       // that fragment from its own namespace instance; static positional SQL behaves identically
@@ -333,17 +333,14 @@ export async function projectTriggers(params: {
             SET status = $1
           WHERE id = $2
             AND "businessId" = $3
-            AND status IN ($4, $5, $6)`;
+            AND status IN ($4, $5, $6, $7)`;
       const CLAIM_SQL_WITH_VERSION = `UPDATE "AutomationWorkflow"
             SET status = $1
           WHERE id = $2
             AND "businessId" = $3
-            AND status IN ($4, $5, $6)
-            AND "version" = $7`;
-      const [s1, s2, s3] = CLAIMABLE_STATUSES;
-      if (CLAIMABLE_STATUSES.length !== 3) {
-        throw new Error("CLAIMABLE_STATUSES length mismatch with static claim SQL placeholders");
-      }
+            AND status IN ($4, $5, $6, $7)
+            AND "version" = $8`;
+      const [s1, s2, s3, s4] = CLAIMABLE_STATUSES;
       const claim =
         params.expectedVersion !== undefined
           ? await tx.$executeRawUnsafe(
@@ -354,6 +351,7 @@ export async function projectTriggers(params: {
               s1,
               s2,
               s3,
+              s4,
               params.expectedVersion,
             )
           : await tx.$executeRawUnsafe(
@@ -364,6 +362,7 @@ export async function projectTriggers(params: {
               s1,
               s2,
               s3,
+              s4,
             );
 
       if (claim === 0) {

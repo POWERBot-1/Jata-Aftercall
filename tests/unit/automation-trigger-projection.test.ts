@@ -19,6 +19,7 @@ import {
   describeWorkflowReadiness,
   WORKFLOW_STATUS,
   PROJECTABLE_TRIGGER_KINDS,
+  CLAIMABLE_STATUSES,
 } from "@/lib/automation/triggerProjection";
 import type { WorkflowDefinition } from "@/lib/automation/workflow";
 
@@ -196,8 +197,11 @@ describe("describeWorkflowReadiness — status cannot claim to run when it canno
 
   it("constructs the CAS claim SQL strictly from static constants with positional bindings (no template interpolation)", () => {
     const source = readFileSync(path.resolve(process.cwd(), "lib/automation/triggerProjection.ts"), "utf8");
+    expect(CLAIMABLE_STATUSES).toHaveLength(4);
     expect(source).toContain("const CLAIM_SQL_STATUS_ONLY =");
     expect(source).toContain("const CLAIM_SQL_WITH_VERSION =");
+    expect(source).toContain("AND status IN ($4, $5, $6, $7)");
+    expect(source).toContain('AND "version" = $8');
     expect(source).not.toMatch(/\$executeRawUnsafe\(\s*`[^`]*\$\{/);
   });
 });
