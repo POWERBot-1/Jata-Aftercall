@@ -30,6 +30,7 @@ import { PATCH as projectTaskPatch } from "@/app/api/mjengo/[businessId]/project
 import { POST as projectCostPost } from "@/app/api/mjengo/[businessId]/projects/[projectId]/costs/route";
 import MjengoLayout from "@/app/dashboard/mjengo/[businessId]/layout";
 import MjengoOverview from "@/app/dashboard/mjengo/[businessId]/page";
+import MjengoProjects from "@/app/dashboard/mjengo/[businessId]/projects/page";
 
 const ctx: Record<string, any> = { owner: null, member: null, businessId: "", staffId: "", runId: "" };
 
@@ -82,7 +83,7 @@ const payrollDraft = () => ({
   lines: [{ staffId: ctx.staffId, grossKES: 100000, deductionsKES: 10000, deductionNote: "Owner-entered test deduction" }],
 });
 
-describe.skipIf(!enabled)("MJENGO owner-only payroll and refund boundary", () => {
+describe.skipIf(!enabled)("MJENGO operating workspace, projects, payroll and refund boundaries", () => {
   beforeAll(async () => {
     const seeded = await seedBusiness(prisma);
     ctx.owner = seeded.owner;
@@ -144,6 +145,12 @@ describe.skipIf(!enabled)("MJENGO owner-only payroll and refund boundary", () =>
       expect(hrefs).toContain(`/dashboard/mjengo/${ctx.businessId}/${module}`);
     }
 
+    const projectsPage = await MjengoProjects({ params: Promise.resolve({ businessId: ctx.businessId }) });
+    const projectsWorkspace = flattenTree(projectsPage).find((node) =>
+      node && typeof node === "object" && node.props?.businessId === ctx.businessId && Array.isArray(node.props?.projects),
+    );
+    expect(projectsWorkspace?.props?.canManage).toBe(true);
+
     const overview = await MjengoOverview({ params: Promise.resolve({ businessId: ctx.businessId }) });
     const overviewText = renderedText(overview);
     expect(overviewText).toContain("Today, at a glance");
@@ -163,6 +170,11 @@ describe.skipIf(!enabled)("MJENGO owner-only payroll and refund boundary", () =>
     expect(text).toContain("MJENGO OS");
     expect(text).toContain("MJENGO_MEMBER_OVERVIEW");
     expect(renderedHrefs(shell).some((href) => href.includes("/dashboard/mjengo/"))).toBe(true);
+    const projectsPage = await MjengoProjects({ params: Promise.resolve({ businessId: ctx.businessId }) });
+    const projectsWorkspace = flattenTree(projectsPage).find((node) =>
+      node && typeof node === "object" && node.props?.businessId === ctx.businessId && Array.isArray(node.props?.projects),
+    );
+    expect(projectsWorkspace?.props?.canManage).toBe(false);
     // The payroll/refund API tests below independently prove that workspace membership
     // never grants owner-only financial authority.
   });
