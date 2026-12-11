@@ -16,6 +16,7 @@ import {
 } from "@/lib/mjengo/workspace";
 
 import { formatKES } from "@/lib/format";
+import { loadMjengoProjectSummary } from "@/lib/mjengo/projects";
 
 export const dynamic = "force-dynamic";
 
@@ -25,12 +26,13 @@ export default async function MjengoOverview({ params }: { params: Promise<{ bus
   const businessId = String(raw ?? "").trim();
   if (!businessId) notFound();
 
-  const [sales, inventory, procurement, credit, accounting] = await Promise.all([
+  const [sales, inventory, procurement, credit, accounting, projects] = await Promise.all([
     loadSalesOverview(businessId),
     loadInventoryOverview(businessId),
     loadProcurementOverview(businessId),
     loadCustomerCreditOverview(businessId),
     loadAccountingOverview(businessId),
+    loadMjengoProjectSummary(businessId),
   ]);
 
   const cards = [
@@ -41,6 +43,7 @@ export default async function MjengoOverview({ params }: { params: Promise<{ bus
     { label: "Open purchase orders", value: String(procurement.purchaseOrders.length), note: `${procurement.requisitions.length} requisition(s) awaiting a decision`, href: mjengoPath(businessId, "/procurement") },
     { label: "Customer credit", value: formatKES(credit.receivableKES), note: `${credit.overdueInvoices.length} overdue invoice(s)`, href: mjengoPath(businessId, "/customers") },
     { label: "Journals on record", value: String(accounting.journals.length), note: accounting.integrity.available ? `${accounting.integrity.anomalies} integrity anomaly/anomalies` : "Integrity view not available (database not migrated)", href: mjengoPath(businessId, "/accounting") },
+    { label: "Active projects", value: projects.available ? `${projects.active} active / ${projects.total} total` : "Unavailable", note: projects.available ? `${projects.planned} planned · ${formatKES(projects.actualCostKES)} recorded costs` : "Project data not available", href: mjengoPath(businessId, "/projects") },
     { label: "Reports", value: "Open", note: "Operational + financial summaries", href: mjengoPath(businessId, "/reports") },
   ];
 
