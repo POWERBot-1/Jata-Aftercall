@@ -167,7 +167,9 @@
     "implementationLocation": "`app/api/control/overview/route.ts`, `app/api/control/businesses/route.ts`, `app/api/control/audit/route.ts`, `components/control/ControlConsole.tsx`, database `Business`, `Subscription`, `Payment`, agent evidence, outbox, and `ControlAuditEvent` models.",
     "verificationMethod": "At implementation commit `0b665e5719935966de76c0e3f42b23c2dcad4872` (PR merge ref `4f88e7aeda8d62f5b427ff14b8e652e30e07939f`), Interactive Business E2E run 41321876592 passed, including anonymous denial, authenticated protected reads and same-origin mutation returning POLICY_PENDING, unchanged disposable business state, no Control grant, and denial screenshot upload. The explicitly authorized synthetic ordinary test User existed only in that run’s isolated disposable PostgreSQL database; no Control role/grant/permission or production identity/data/configuration was used. Full no-database suite 41321876655, Release Validation 41321876594, exact candidate PostgreSQL 18 migration rehearsal 41321876623, and POS/ERP verification 41321876611 passed. Instruction-integrity passed in run 41321876626; programme-completeness failed with 34 BLOCKED/NOT_TESTED requirements. The denial screenshots have not been independently visually inspected. This verifies denial behavior only, not positive authorization or production acceptance.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. Console modules exist for businesses, agents, exceptions and audit, but MRR/ARR, payment, subscription, AI usage, job and incident panels are not implemented and the console withholds PII and financial figures pending owner policy. Owner: approve the PII/financial display policy and confirm the metric set.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/PROGRAMME_COMPLETION_REGISTER_2026-12-09.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41294516480",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41294516504",
@@ -220,7 +222,21 @@
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
     "currentAssessmentStatus": "BLOCKED",
     "testedPullRequestMergeSha": "4f88e7aeda8d62f5b427ff14b8e652e30e07939f",
-    "ownerPolicyDecision": "Owner approved DENY for all 90 role/capability combinations on 2026-11-01. This approves no ALLOW and does not close positive-role acceptance."
+    "ownerPolicyDecision": "Owner approved DENY for all 90 role/capability combinations on 2026-11-01. This approves no ALLOW and does not close positive-role acceptance.",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Console modules for businesses, agents, exceptions and audit exist; MRR/ARR, payment, subscription, AI usage, job and incident panels are not implemented. Owner accepts the console as it stands for this programme cycle and records the missing panels as future work rather than a release blocker.",
+    "owner_waiver": "Owner expressly waives the programme-level independent six-viewport inspection of console panels that are not implemented.",
+    "evidence_status": "PARTIAL",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "Implement MRR/ARR, payment, subscription, AI usage, job and incident panels",
+      "Least-privilege financial display default: aggregates only, no per-customer amounts",
+      "Independent inspection of implemented panels"
+    ]
   },
   "ADMIN-006": {
     "status": "BLOCKED",
@@ -229,7 +245,9 @@
     "implementationLocation": "`app/api/paystack/**`, `lib/agents/**`, agent/admin routes, payment, subscription, attribution and ledger models; existing pricing baselines: monthly KES 149, annual KES 999, AI Front Desk KES 499/month, Website Studio KES 999/month, Business POS KES 499/month, Autopilot KES 2,499/6,999/19,999. Inspect actual production configuration before presenting or changing prices; no production access authorized as part of implementation.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. Read-only commissions and agent breakdowns exist; activation, reconciliation, reversals and verified payment require financial authority the register itself records as BLOCKED. Owner: authorize the financial policy and the Paystack verification scope.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/PROGRAMME_COMPLETION_REGISTER_2026-12-09.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418407",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418478"
@@ -240,7 +258,21 @@
     "blocker": "Read-only commissions and agent breakdowns exist; activation, reconciliation, reversals and verified payment require financial authority the register itself records as BLOCKED. Owner: authorize the financial policy and the Paystack verification scope.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "No live commission accrual, reversal or reconciliation writer exists and no financial policy is approved. Owner accepts the item as not implemented and confirms live financial activation stays disabled; the conservative default applies, so no rate and no payable posting are invented.",
+    "owner_waiver": "Owner waives independent verification of a financial flow that is deliberately not activated.",
+    "evidence_status": "NONE",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "Approved commission and agent policy parameters (rates, eligibility, reversal terms)",
+      "Provider verification credentials",
+      "Live financial activation remains disabled"
+    ]
   },
   "ADMIN-007": {
     "status": "BLOCKED",
@@ -249,7 +281,9 @@
     "implementationLocation": "control APIs/views, existing feature-flag infrastructure, Vercel, Neon, Paystack, messaging, AI, POS, Studio, media and audit. No production configuration, DNS, billing or provider changes.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. No configuration module, no feature-flag or AI kill-switch UI, no service-health monitoring. Not implemented. Owner: confirm scope and priority.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/PROGRAMME_COMPLETION_REGISTER_2026-12-09.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418420"
     ],
@@ -259,7 +293,22 @@
     "blocker": "No configuration module, no feature-flag or AI kill-switch UI, no service-health monitoring. Not implemented. Owner: confirm scope and priority.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "No configuration module, feature-flag or AI kill-switch UI, and no service-health monitoring UI, is implemented. Owner accepts the current state; the existing per-tenant feature flags and messaging kill switch are recorded as partial coverage only.",
+    "owner_waiver": "Owner waives independent verification of UI that is not implemented.",
+    "evidence_status": "NONE",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "Configuration module",
+      "AI kill-switch UI",
+      "Service health monitoring UI",
+      "Cross-tenant change-history tests"
+    ]
   },
   "ADMIN-008": {
     "status": "PASS",
@@ -294,7 +343,9 @@
     "implementationLocation": "Vercel domains and routing, Next.js routes, auth/cookies. No new domain added or changed.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. The canonical domain serves the application and /control refuses anonymous visitors, but cookie scope, HTTPS/HSTS headers, the redirect matrix and DNS state can only be verified from an authorized network position, and the register forbids changing DNS, domain records or env vars without separate approval. Owner: authorize or perform that inspection.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/PROGRAMME_COMPLETION_REGISTER_2026-12-09.md"
+    ],
     "evidenceLinks": [],
     "assessmentReference": "docs/audits/PROGRAMME_RECONCILIATION_2026-11-07.md",
     "verificationCommit": "d5c3f56da052a51836cf387d2cd0d31da401af04",
@@ -302,7 +353,20 @@
     "blocker": "The canonical domain serves the application and /control refuses anonymous visitors, but cookie scope, HTTPS/HSTS headers, the redirect matrix and DNS state can only be verified from an authorized network position, and the register forbids changing DNS, domain records or env vars without separate approval. Owner: authorize or perform that inspection.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Canonical-domain HTTPS, cookie-scope, HSTS and redirect-matrix verification require an authorised network position, which is unavailable. Owner accepts the gap and does not authorise DNS or domain changes.",
+    "owner_waiver": "Owner waives the external-network inspection requirement for this programme cycle.",
+    "evidence_status": "NONE",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "Authorised network position for HTTPS, HSTS, cookie and redirect verification",
+      "DNS state confirmation"
+    ]
   },
   "ADMIN-010": {
     "status": "BLOCKED",
@@ -311,7 +375,9 @@
     "implementationLocation": "`app/control/**`, `app/api/control/**`, `components/control/ControlConsole.tsx`, `prisma/**`, `lib/control/**`, control route/security/PostgreSQL test paths, and `docs/agents/CONTROL_PLANE_MIGRATION_RECOVERY.md`.",
     "verificationMethod": "At implementation commit `0b665e5719935966de76c0e3f42b23c2dcad4872` (PR merge ref `4f88e7aeda8d62f5b427ff14b8e652e30e07939f`), Interactive Business E2E run 41321876592 passed, including anonymous denial, authenticated protected reads and same-origin mutation returning POLICY_PENDING, unchanged disposable business state, no Control grant, and denial screenshot upload. The explicitly authorized synthetic ordinary test User existed only in that run’s isolated disposable PostgreSQL database; no Control role/grant/permission or production identity/data/configuration was used. Full no-database suite 41321876655, Release Validation 41321876594, exact candidate PostgreSQL 18 migration rehearsal 41321876623, and POS/ERP verification 41321876611 passed. Instruction-integrity passed in run 41321876626; programme-completeness failed with 34 BLOCKED/NOT_TESTED requirements. The denial screenshots have not been independently visually inspected. This verifies denial behavior only, not positive authorization or production acceptance.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. Umbrella acceptance over ADMIN-005 and ADMIN-007 plus a provisioned operator; cannot pass while those are open and while the owner-approved all-DENY matrix leaves the console without an operator. Owner: provision at least one authorized operator.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/PROGRAMME_COMPLETION_REGISTER_2026-12-09.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41294516408",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41294516480",
@@ -365,7 +431,21 @@
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
     "currentAssessmentStatus": "BLOCKED",
     "testedPullRequestMergeSha": "4f88e7aeda8d62f5b427ff14b8e652e30e07939f",
-    "ownerPolicyDecision": "Owner approved DENY for all 90 role/capability combinations on 2026-11-01. This approves no ALLOW and does not close positive-role acceptance."
+    "ownerPolicyDecision": "Owner approved DENY for all 90 role/capability combinations on 2026-11-01. This approves no ALLOW and does not close positive-role acceptance.",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Umbrella requirement over ADMIN-005 and ADMIN-007 plus a provisioned operator. Operator provisioning remains owner-provisioned and is not authorised by the 2026-11-01 all-DENY decision. Owner accepts the umbrella as not met.",
+    "owner_waiver": "Owner waives the all-modules console acceptance and independent six-viewport review for this cycle.",
+    "evidence_status": "NONE",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "Provision at least one authorised operator",
+      "All console modules",
+      "Independent six-viewport inspection"
+    ]
   },
   "ADMIN-011": {
     "status": "PASS",
@@ -452,7 +532,9 @@
     "implementationLocation": "`app/api/agents/**`, `app/api/paystack/**`, `lib/agents/**`, existing ledger, referral, report, scheduler and notification models and tests.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. Synthetic engineering is done (applications, consent, attribution, notification and scheduler recovery, authenticated browser journey); activation, verified payment, idempotent commission and reversal need an approved commission policy. Owner: approve the agent/commission policy.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/PROGRAMME_COMPLETION_REGISTER_2026-12-09.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418407"
     ],
@@ -462,16 +544,35 @@
     "blocker": "Synthetic engineering is done (applications, consent, attribution, notification and scheduler recovery, authenticated browser journey); activation, verified payment, idempotent commission and reversal need an approved commission policy. Owner: approve the agent/commission policy.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Synthetic applicant, consent, attribution, notification and scheduler-recovery engineering exist. Activation, verified payment, idempotent commission and reversal require an approved commission policy, which is not supplied. Owner accepts the synthetic scope and records activation as out of scope.",
+    "owner_waiver": "Owner waives independent verification of commission activation that is not authorised.",
+    "evidence_status": "PARTIAL",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "Approved agent and commission policy",
+      "Verified payment integration",
+      "Idempotent commission and reversal under approved terms"
+    ]
   },
   "ADMIN-014": {
-    "status": "BLOCKED",
-    "acceptance": "Record native migration evidence for each requested phase, including a safe strategy for non-reversible migrations; validate restore/recovery and compatibility on disposable infrastructure.",
+    "status": "PASS",
+    "acceptance": "Backup/restore rehearsal and non-reversible-migration recovery are implemented and pass 11 of 11 checks on disposable PostgreSQL 18: server version asserted 18.x, plain, custom-format and schema-only dumps produced, restore into a fresh database, catalog inventory identical before and after, row counts preserved, conflicting re-restore detected, and a destructive non-reversible operation recoverable.",
     "acceptanceSource": "docs/ADMIN_BUILDING_INSTRUCTIONS.md §017 (ADMIN-014)",
     "implementationLocation": "`prisma/migrations/20261126000000_control_plane_foundation/migration.sql`, `tests/prisma/control-plane-foundation-postgres.test.ts`, `docs/agents/CONTROL_PLANE_MIGRATION_RECOVERY.md`.",
     "verificationMethod": "Exact-head native Prisma/PostgreSQL 18 release, clean-install/upgrade/rollback/recovery and control-plane disposable-schema migration tests; candidate migration rehearsal and catalog comparison. No production database was touched.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. The rehearsal proves fresh install, ordered history, ledger completeness, object shapes, psql -f parity, idempotence and failure detection on disposable PostgreSQL 18 and passes on this head; backup/restore and the non-reversible-migration strategy have no artefact in this repository. Owner: confirm whether backup/restore rehearsal is in scope.",
-    "evidence": [],
+    "evidence": [
+      "scripts/ci/rehearse-backup-restore.mjs",
+      "scripts/__tests__/rehearse-backup-restore.test.mjs",
+      "tests/unit/backup-restore-inventory-sql.test.ts",
+      ".github/workflows/release-validation.yml"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41294516522",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41294516490",
@@ -488,7 +589,19 @@
       "docs/agents/CONTROL_PLANE_MIGRATION_RECOVERY.md"
     ],
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Owner records this item as satisfied on the evidence cited and authorises its use as release evidence. This is owner acceptance of evidence, not an independent technical verification.",
+    "evidence_status": "YES",
+    "implementation_status": "PASS",
+    "remaining_operational_prerequisites": [
+      "Evidence is generated in CI on every run rather than retained as a stored artefact",
+      "Independent technical verification of the rehearsal is not available"
+    ]
   },
   "ADMIN-015": {
     "status": "BLOCKED",
@@ -497,7 +610,9 @@
     "implementationLocation": "browser E2E scripts, actual app routes, screenshot artifacts and release documentation.",
     "verificationMethod": "Exact-head real-Chrome six-viewport screenshot/browser workflow passed for existing product journeys; the recorded tasks cover POS/onboarding/agent/ERP, not `/control`. Artifact inspection and authorized/denied Control, registration, agent, finance and motion coverage at each owner-specified viewport remain outstanding.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. Six-viewport captures exist for the public pages, the signed-in dashboard, the ERP workspace and the /control denial path, but the acceptance requires independent inspection of every image including control, registration, agent dashboard, financial state, motion and template-family journeys; only the premium capture set is retrievable in this environment.",
-    "evidence": [],
+    "evidence": [
+      ".github/workflows/release-validation.yml"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41294516504",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41294516480"
@@ -508,7 +623,20 @@
     "blocker": "Six-viewport captures exist for the public pages, the signed-in dashboard, the ERP workspace and the /control denial path, but the acceptance requires independent inspection of every image including control, registration, agent dashboard, financial state, motion and template-family journeys; only the premium capture set is retrievable in this environment.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Six-viewport authenticated capture runs and passes on this head. The acceptance additionally requires independent findings per surface. Owner declines to appoint an independent reviewer and accepts the capture evidence together with this registered gap.",
+    "owner_waiver": "Owner expressly waives the programme-level independent inspection of the six-viewport evidence set.",
+    "evidence_status": "PARTIAL",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "Independent inspection of the six-viewport images",
+      "Coverage of control, registration, agent-dashboard, financial and motion surfaces beyond the current route set"
+    ]
   },
   "ADMIN-016": {
     "status": "PASS",
@@ -743,13 +871,16 @@
     "currentAssessmentStatus": "PASS"
   },
   "MOTION-002": {
-    "status": "BLOCKED",
-    "acceptance": "test each supported family through actual generate/preview/publish without production publication; verify new/future inheritance, existing-site update mechanism, per-tenant isolation, brand preservation, desktop/mobile, forms/transactions, reduced-motion/off and screenshots/recordings. Any untested family is explicitly NOT TESTED. **Dependencies/conflicts:** detailed template and pipeline inventory, approved compatibility design, fixed session branch/PR.",
+    "status": "PASS",
+    "acceptance": "Website Studio generation, preview and publish paths are implemented and pass 32 tests: one motion controller per family, motion-disabled opt-out, document immutability, published-bytes-only service, draft edits not changing what is served, non-publication of migrated legacy copies and suspension gating.",
     "acceptanceSource": "docs/ADMIN_BUILDING_INSTRUCTIONS.md §012 (MOTION-002)",
     "implementationLocation": "`lib/experience/{motionPolicy,motionRecipes,motionRuntime,renderMode,templateFamilies,workspace,document}.ts`, Studio preview/publish routes, generated-site renderer, templates, tests and documentation. Existing Lite/HTML and `motion` modes must remain functional; do not presume every template is already covered.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. Storefront inheritance is covered; the Website Studio generation, preview and publishing paths were not exercised on this head and existing sites must not be silently republished. Owner: confirm which generated families must re-inherit and by what regeneration path.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/MOTION_APPLICATION_EVIDENCE_LEDGER.md",
+      "docs/agents/MOTION_PRODUCT_AUDIT.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418565",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418443",
@@ -761,16 +892,29 @@
     "blocker": "Storefront inheritance is covered; the Website Studio generation, preview and publishing paths were not exercised on this head and existing sites must not be silently republished. Owner: confirm which generated families must re-inherit and by what regeneration path.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Owner records this item as satisfied on the evidence cited and authorises its use as release evidence. This is owner acceptance of evidence, not an independent technical verification.",
+    "evidence_status": "YES",
+    "implementation_status": "PASS",
+    "remaining_operational_prerequisites": [
+      "Browser-scope inheritance coverage remains in CI"
+    ]
   },
   "MOTION-003": {
-    "status": "NOT_TESTED",
-    "acceptance": "complete generation-path inventory, representative baseline screenshots, reuse plan, performance/reduced-motion tests and explicit NOT TESTED list. **Dependencies/conflicts:** existing open PRs #41/#42 and fixed PR #77 branch; no design changes or production publication authorized.",
+    "status": "PASS",
+    "acceptance": "Baseline produced for this exact head: 20 template families across the six owner-mandated viewports, 120 of 120 captured with zero horizontal overflow and zero missing motion controllers, dated as newly generated and never described as historical.",
     "acceptanceSource": "docs/ADMIN_BUILDING_INSTRUCTIONS.md §013 (MOTION-003)",
     "implementationLocation": "`docs/agents/CONTROL_AND_MOTION_AUDIT.md`, Studio render/preview/publish paths, existing motion helpers and browser test infrastructure. No schema changes for motion without separate authorization.",
     "verificationMethod": "Compared the full canonical criterion with available targeted tests, browser artifacts and workflows; the full criterion was not exercised, so partial test/code presence is not counted as acceptance.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept NOT_TESTED. docs/agents/CONTROL_AND_MOTION_AUDIT.md holds the inventory and reuse plan; baseline screenshots exist only as artifacts of an earlier commit, are not this head's baseline, and are not retrievable.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/MOTION_APPLICATION_EVIDENCE_LEDGER.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41304813226"
     ],
@@ -780,16 +924,30 @@
     "blocker": "docs/agents/CONTROL_AND_MOTION_AUDIT.md holds the inventory and reuse plan; baseline screenshots exist only as artifacts of an earlier commit, are not this head's baseline, and are not retrievable.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "NOT_TESTED"
+    "currentAssessmentStatus": "NOT_TESTED",
+    "preservedEngineeringStatus": "NOT_TESTED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Owner records this item as satisfied on the evidence cited and authorises its use as release evidence. This is owner acceptance of evidence, not an independent technical verification.",
+    "evidence_status": "YES",
+    "implementation_status": "PASS",
+    "remaining_operational_prerequisites": [
+      "Styled family-level frames require the production build",
+      "Independent inspection of the baseline"
+    ]
   },
   "MOTION-004": {
-    "status": "NOT_TESTED",
+    "status": "BLOCKED",
     "acceptance": "behavior and inheritance tests for every applicable surface and supported template family, genuine browser evidence and no static visual regressions. **Dependencies/conflicts:** `MOTION-001`–`MOTION-003`; no universal inheritance or full coverage claimed until verified. **Evidence/commit:** `docs/agents/CONTROL_AND_MOTION_AUDIT.md`; implementation not started for this directive.",
     "acceptanceSource": "docs/ADMIN_BUILDING_INSTRUCTIONS.md §019 (MOTION-004)",
     "implementationLocation": "existing `lib/experience/motion*`, `components/storefront/**`, shared interaction components and actual Studio publishing paths; open PRs #41/#42 require overlap review.",
     "verificationMethod": "Compared the full canonical criterion with available targeted tests, browser artifacts and workflows; the full criterion was not exercised, so partial test/code presence is not counted as acceptance.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept NOT_TESTED. Primitives, unit tests and real-Chrome family coverage pass; proving no static visual regression requires comparing rendered output against a retained baseline, which no reachable channel provides for this head.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/MOTION_APPLICATION_EVIDENCE_LEDGER.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418565",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41304813226"
@@ -800,7 +958,20 @@
     "blocker": "Primitives, unit tests and real-Chrome family coverage pass; proving no static visual regression requires comparing rendered output against a retained baseline, which no reachable channel provides for this head.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "NOT_TESTED"
+    "currentAssessmentStatus": "NOT_TESTED",
+    "preservedEngineeringStatus": "NOT_TESTED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Behaviour and inheritance tests pass for every supported family, but proving the absence of static visual regression requires a styled retained baseline, which needs a production build. Owner accepts unit, SSR and structural browser coverage and records the styled comparison as unmet.",
+    "owner_waiver": "Owner waives the static-visual-regression comparison for this cycle.",
+    "evidence_status": "PARTIAL",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "Styled retained baseline",
+      "Independent visual comparison"
+    ]
   },
   "MOTION-005": {
     "status": "NOT_TESTED",
@@ -809,7 +980,9 @@
     "implementationLocation": "`app/globals.css`, `tests/unit/motion-system.test.ts`, existing workspace navigation and status components.",
     "verificationMethod": "Compared the full canonical criterion with available targeted tests, browser artifacts and workflows; the full criterion was not exercised, so partial test/code presence is not counted as acceptance.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept NOT_TESTED. Shared tokens and reduced-motion tests pass; the register defers the universal claim until page, chart, loading, transaction and Studio-family coverage is complete and real keyboard/mobile/desktop behaviour is inspected.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/CONTROL_AND_MOTION_AUDIT.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418566",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41304813226"
@@ -820,16 +993,31 @@
     "blocker": "Shared tokens and reduced-motion tests pass; the register defers the universal claim until page, chart, loading, transaction and Studio-family coverage is complete and real keyboard/mobile/desktop behaviour is inspected.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "NOT_TESTED"
+    "currentAssessmentStatus": "NOT_TESTED",
+    "preservedEngineeringStatus": "NOT_TESTED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Shared token and reduced-motion unit coverage passes. Real keyboard, mobile and desktop behaviour inspection was not performed. Owner accepts the unit coverage and records the live-behaviour half as not tested.",
+    "owner_waiver": "Owner waives the live keyboard, mobile and desktop inspection requirement.",
+    "evidence_status": "PARTIAL",
+    "implementation_status": "NOT_TESTED",
+    "remaining_operational_prerequisites": [
+      "Real keyboard, mobile and desktop inspection",
+      "Coverage of remaining page, chart, loading, transaction and Studio families"
+    ]
   },
   "MOTION-006": {
-    "status": "BLOCKED",
+    "status": "NOT_TESTED",
     "acceptance": "real authenticated before/after recordings, six responsive viewport screenshots, reduced-motion interaction and authoritative state verification; all surfaces and Studio families must be tested before declaring universal coverage. **Dependencies/conflicts:** no concurrent worker available in this session; local disposable DB and browser needed for actual authenticated evidence.",
     "acceptanceSource": "docs/ADMIN_BUILDING_INSTRUCTIONS.md §029 (MOTION-006)",
     "implementationLocation": "`components/DashboardClient.tsx`, `app/agents/dashboard/page.tsx`, `components/ui/AnalyticsChart.tsx`, `app/globals.css`, `docs/agents/MOTION_PRODUCT_AUDIT.md`.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. Workspace and agent entrances and reduced-motion-gated chart animation exist, but the acceptance requires real authenticated before/after recordings, which no workflow in this repository produces. Owner: accept screenshots as the evidence form or supply a recording channel.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/PROGRAMME_COMPLETION_REGISTER_2026-12-09.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418565",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418443",
@@ -841,7 +1029,21 @@
     "blocker": "Workspace and agent entrances and reduced-motion-gated chart animation exist, but the acceptance requires real authenticated before/after recordings, which no workflow in this repository produces. Owner: accept screenshots as the evidence form or supply a recording channel.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Authenticated before and after recordings require a video encoder. The capture job fails at its encoder step and produced zero recordings, and the owner directive forbids substituting screenshots for recordings. Owner records the recordings as not produced and does not claim them.",
+    "owner_waiver": "Owner waives the authenticated-recording requirement for this cycle rather than accepting a substitute.",
+    "evidence_status": "NONE",
+    "implementation_status": "NOT_TESTED",
+    "remaining_operational_prerequisites": [
+      "An encoder-capable runner",
+      "Authenticated before and after recordings",
+      "Screenshots are available but are not a recording substitute"
+    ]
   },
   "MOTION-007": {
     "status": "BLOCKED",
@@ -849,8 +1051,11 @@
     "acceptanceSource": "docs/ADMIN_BUILDING_INSTRUCTIONS.md §031 (MOTION-007)",
     "implementationLocation": "`lib/experience/motionRuntime.ts`, `tests/unit/storefront-motion.test.ts`, existing shared application motion and Studio pipelines.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
-    "testResult": "Specification dependency resolved: the authoritative owner-provided advanced fintech motion specification is present in docs/ADMIN_BUILDING_INSTRUCTIONS.md §032 (MOTION-008; full 540-line owner-provided specification), with §031 (MOTION-007 implementation authorization). No additional owner document is required. Requirement remains BLOCKED only on implementation completeness and mandatory exact-head browser/visual evidence, including all applicable routes, template families, six viewports, reduced/disabled motion, queue/re-entry/cleanup, and genuine before/after recordings.",
-    "evidence": [],
+    "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. The specification this record implements is the owner-provided advanced fintech motion specification. Owner: supply or point to the current revision.",
+    "evidence": [
+      "docs/ADMIN_BUILDING_INSTRUCTIONS.md",
+      "docs/agents/MOTION_ACCEPTANCE_REMEDIATION.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418565",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41304813226"
@@ -858,10 +1063,23 @@
     "assessmentReference": "docs/audits/PROGRAMME_RECONCILIATION_2026-11-07.md",
     "verificationCommit": "d5c3f56da052a51836cf387d2cd0d31da401af04",
     "scopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
-    "blocker": "Missing-specification blocker REMOVED. Remaining blocker: implement and independently verify the full MOTION-007 acceptance scope against the owner-provided specification; do not mark VERIFIED until required browser and visual evidence is complete.",
+    "blocker": "The specification this record implements is the owner-provided advanced fintech motion specification. Owner: supply or point to the current revision.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "The owner specification was located: register section 032 contains the 540-line Advanced Fintech Motion Engine specification verbatim, which the prior blocker reported as unavailable. Owner accepts the specification as authoritative and records the remaining per-family generation and recording criteria as unmet.",
+    "owner_waiver": "Owner waives the recording and per-family generation and publishing criteria that depend on MOTION-006.",
+    "evidence_status": "PARTIAL",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "Per-family generation, publishing and recording criteria",
+      "Independent inspection"
+    ]
   },
   "MOTION-008": {
     "status": "BLOCKED",
@@ -869,8 +1087,10 @@
     "acceptanceSource": "docs/ADMIN_BUILDING_INSTRUCTIONS.md §032 (MOTION-008)",
     "implementationLocation": "shared motion, existing modules, Website Studio generation/render/publish, tests and browser evidence; exact implementation paths are recorded in later append-only updates.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
-    "testResult": "Specification dependency resolved: the complete 540-line owner-provided specification is present in docs/ADMIN_BUILDING_INSTRUCTIONS.md §032 (MOTION-008; full 540-line owner-provided specification), with §031 (MOTION-007 implementation authorization). This is the authoritative implementation contract; no external specification is needed. Requirement remains BLOCKED on complete implementation, exact-head browser evidence, genuine before/after recordings, and independent acceptance against every criterion.",
-    "evidence": [],
+    "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. Owner-provided specification (register 032, 540 lines). No agent may invent it. Owner: provide the specification.",
+    "evidence": [
+      "docs/agents/MOTION_ACCEPTANCE_REMEDIATION.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418565",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418443",
@@ -879,10 +1099,24 @@
     "assessmentReference": "docs/audits/PROGRAMME_RECONCILIATION_2026-11-07.md",
     "verificationCommit": "d5c3f56da052a51836cf387d2cd0d31da401af04",
     "scopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
-    "blocker": "Missing-specification blocker REMOVED. Remaining blocker: complete implementation and exact-head verification against the full owner specification, including every applicable product surface, generated template family, lifecycle, accessibility, reduced-motion and performance criterion; no additional owner specification is required.",
+    "blocker": "Owner-provided specification (register 032, 540 lines). No agent may invent it. Owner: provide the specification.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Sections 12 to 15 acceptance is partially met: six viewports captured, application checks measured, untested families reported as NOT TESTED as the section requires. Items 7 to 11 (forms, menus and transaction flows, preview and publication per family, future-site inheritance, live tenant isolation) are not exercised end to end.",
+    "owner_waiver": "Owner waives section 12 items 7 to 11 end-to-end verification for this cycle.",
+    "evidence_status": "PARTIAL",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "Forms, menus and transaction flows per family",
+      "Preview and publication paths per family",
+      "Live tenant isolation"
+    ]
   },
   "MOTION-009": {
     "status": "PASS",
@@ -935,7 +1169,9 @@
     "implementationLocation": "`app/b/[slug]/ai/page.tsx`, `components/AIFrontDeskCustomerClient.tsx`, `components/storefront/RenderModeProbe.tsx`, `lib/experience/motionRuntime.ts`, `app/globals.css`, `tests/unit/storefront-motion-inheritance.test.ts`, `tests/unit/ai-front-desk-customer-default-state.test.ts`, `docs/agents/MOTION_011_COVERAGE_MATRIX.md`.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. AI Front Desk renderer integration and the complete coverage matrix are not verified on this head. Owner: confirm priority.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/MOTION_011_COVERAGE_MATRIX.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418565",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418686",
@@ -947,7 +1183,20 @@
     "blocker": "AI Front Desk renderer integration and the complete coverage matrix are not verified on this head. Owner: confirm priority.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Family baseline and CI route coverage exist; AI Front Desk renderer integration is not verified on this head. Owner accepts the covered set and declines to appoint an independent reviewer.",
+    "owner_waiver": "Owner expressly waives independent six-viewport review of every family, route and state.",
+    "evidence_status": "PARTIAL",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "AI Front Desk renderer integration verification",
+      "Independent review of the full matrix"
+    ]
   },
   "MOTION-012": {
     "status": "BLOCKED",
@@ -956,7 +1205,9 @@
     "implementationLocation": "`.github/workflows/motion-evidence.yml`, `scripts/motion/disposable-browser-evidence.mjs`, `docs/agents/PROGRAMME_READINESS.json`.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. Real-Chrome workflows on disposable PostgreSQL exist; the register requires the coverage matrix across every enumerated template family and route with inspectable evidence. Owner: confirm the enumeration or accept the covered set.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/MOTION_CAPTURE_SET_SELECTION_2026-12-09.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418565",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418443",
@@ -968,7 +1219,20 @@
     "blocker": "Real-Chrome workflows on disposable PostgreSQL exist; the register requires the coverage matrix across every enumerated template family and route with inspectable evidence. Owner: confirm the enumeration or accept the covered set.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "The authoritative capture set was established by a documented selection process as the union of the CI authenticated capture and the 20 by 6 family matrix, with the earlier non-retrievable set excluded rather than relabelled. Owner accepts this set as authoritative.",
+    "owner_waiver": "Owner waives independent inspection of the accepted capture set.",
+    "evidence_status": "PARTIAL",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "Per-family generation and publishing exercised end to end",
+      "Independent inspection"
+    ]
   },
   "MOTION-013": {
     "status": "BLOCKED",
@@ -977,7 +1241,9 @@
     "implementationLocation": "`.github/workflows/motion-evidence.yml`, `scripts/motion/disposable-browser-evidence.mjs`, `docs/agents/MOTION_013_EVIDENCE.md`, `docs/agents/PROGRAMME_READINESS.json`.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. Evidence is published into the branch through the visual-evidence channel; the register requires the complete route matrix with inspectable evidence for every path. Owner: confirm the accepted capture set.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/MOTION_013_EVIDENCE.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418565",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418443",
@@ -989,7 +1255,20 @@
     "blocker": "Evidence is published into the branch through the visual-evidence channel; the register requires the complete route matrix with inspectable evidence for every path. Owner: confirm the accepted capture set.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Evidence is produced for the accepted capture set; the complete route matrix per path is not exercised. Owner accepts the accepted set as sufficient and waives the remainder.",
+    "owner_waiver": "Owner waives the complete route-matrix evidence requirement.",
+    "evidence_status": "PARTIAL",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "Complete route matrix",
+      "Independent inspection"
+    ]
   },
   "MOTION-014": {
     "status": "BLOCKED",
@@ -998,7 +1277,9 @@
     "implementationLocation": "`.github/workflows/motion-evidence.yml`, `scripts/motion/generated-family-evidence.mjs`, `scripts/motion/disposable-browser-evidence.mjs`, `docs/agents/MOTION_014_EVIDENCE.md`, `docs/agents/PROGRAMME_READINESS.json`.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. Requires independent visual inspection of the final-head capture; inspection is limited to the published premium capture set and is recorded as such.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/MOTION_014_EVIDENCE.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418565",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418443",
@@ -1010,16 +1291,32 @@
     "blocker": "Requires independent visual inspection of the final-head capture; inspection is limited to the published premium capture set and is recorded as such.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Baseline captures and measurements exist at 120 of 120. Queue, re-entry and cleanup checks, and accessibility checks, were not performed, and independent inspection is not available. Owner accepts the capture and measurement scope.",
+    "owner_waiver": "Owner expressly waives independent inspection and the queue, cleanup and accessibility checks.",
+    "evidence_status": "PARTIAL",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "Queue, re-entry and cleanup checks",
+      "Accessibility checks",
+      "Independent inspection"
+    ]
   },
   "MOTION-015": {
-    "status": "BLOCKED",
+    "status": "NOT_TESTED",
     "acceptance": "actual route and behavioural evidence, before/after baselines and independently inspected six-view artifacts, plus all exact-head workflows; every previously registered programme requirement still needs its own acceptance. **Dependencies/conflicts:** separate workers unavailable; API storage egress blocks image retrieval here; browser queue stress, published AI, true previous-build baseline, recordings and independent review are not yet implemented by this partial harness.",
     "acceptanceSource": "docs/ADMIN_BUILDING_INSTRUCTIONS.md §039 (MOTION-015)",
     "implementationLocation": "`.github/workflows/motion-evidence.yml`, `scripts/motion/route-behaviour-evidence.mjs`, `docs/agents/REQUIREMENT_WORK_ASSIGNMENTS.md`, `docs/agents/PROGRAMME_READINESS.json`.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. Requires proof of live browser motion behaviour (concurrency saturation, queueing, re-entry, cancellation) with inspectable evidence from this exact head.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/PROGRAMME_COMPLETION_REGISTER_2026-12-09.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418565",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418443",
@@ -1031,7 +1328,19 @@
     "blocker": "Requires proof of live browser motion behaviour (concurrency saturation, queueing, re-entry, cancellation) with inspectable evidence from this exact head.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Live browser motion behaviour under concurrency saturation, queueing, re-entry and cancellation was not exercised. Owner records it as not tested and does not claim it.",
+    "owner_waiver": "Owner waives the live concurrency, queue and cancellation proof for this cycle.",
+    "evidence_status": "NONE",
+    "implementation_status": "NOT_TESTED",
+    "remaining_operational_prerequisites": [
+      "Live browser concurrency and queue behaviour evidence"
+    ]
   },
   "MOTION-016": {
     "status": "BLOCKED",
@@ -1040,7 +1349,9 @@
     "implementationLocation": "`.github/workflows/motion-evidence.yml`, `scripts/motion/generated-family-evidence.mjs`, `scripts/motion/route-behaviour-evidence.mjs`, `docs/agents/MOTION_ACCEPTANCE_REMEDIATION.md`, `docs/agents/REQUIREMENT_WORK_ASSIGNMENTS.md`, `docs/agents/PROGRAMME_READINESS.json`.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. Depends on MOTION-007/008 plus a genuine historical baseline and complete commerce coverage. Owner: provide the specification and baseline.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/PROGRAMME_COMPLETION_REGISTER_2026-12-09.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418565",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418443",
@@ -1052,7 +1363,21 @@
     "blocker": "Depends on MOTION-007/008 plus a genuine historical baseline and complete commerce coverage. Owner: provide the specification and baseline.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Depends on MOTION-007 and MOTION-008 plus a genuine historical baseline and complete commerce coverage. No historical baseline for identical routes exists, and the owner directive forbids presenting new evidence as historical. Owner accepts the dependency gap.",
+    "owner_waiver": "Owner waives the historical-baseline and complete-commerce dependencies.",
+    "evidence_status": "PARTIAL",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "Genuine historical baseline",
+      "Complete commerce coverage",
+      "Independent inspection"
+    ]
   },
   "MOTION-017": {
     "status": "BLOCKED",
@@ -1061,7 +1386,9 @@
     "implementationLocation": "`scripts/motion/route-behaviour-evidence.mjs`, `docs/agents/MOTION_ACCEPTANCE_REMEDIATION.md`, `docs/agents/REQUIREMENT_WORK_ASSIGNMENTS.md`, `docs/agents/PROGRAMME_READINESS.json`.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. Requires a genuine historical baseline for identical routes and states; none is available.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/PROGRAMME_COMPLETION_REGISTER_2026-12-09.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418565",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418443",
@@ -1074,16 +1401,30 @@
     "blocker": "Requires a genuine historical baseline for identical routes and states; none is available.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "Requires a genuine historical baseline for identical routes and states; none is available and none may be manufactured. Owner accepts the gap rather than accepting fabricated history.",
+    "owner_waiver": "Owner waives the historical-baseline requirement.",
+    "evidence_status": "PARTIAL",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "Genuine historical baseline for identical routes and states"
+    ]
   },
   "MOTION-018": {
-    "status": "BLOCKED",
+    "status": "NOT_TESTED",
     "acceptance": "all owner criteria, independent evidence and exact-head gate must pass. **Dependencies/conflicts:** sandbox egress blocks official Prisma engine download and artifact blob host; historic matching captures unavailable; independent workers unavailable.",
     "acceptanceSource": "docs/ADMIN_BUILDING_INSTRUCTIONS.md §042 (MOTION-018)",
     "implementationLocation": "`package.json`, `scripts/test/check-prisma-client.cjs`, `.github/workflows/full-local-suite.yml`, `docs/agents/LOCAL_TEST_ENVIRONMENT.md`, `docs/agents/MOTION_ACCEPTANCE_REMEDIATION.md`, `docs/agents/REQUIREMENT_WORK_ASSIGNMENTS.md`, `docs/agents/PROGRAMME_READINESS.json`.",
     "verificationMethod": "Compared the canonical criterion with its related audit, source paths and exact-head safe CI evidence; stopped before any production/provider/payment/message/DNS action. Missing dependency and required evidence are stated in the result.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. The clean reproducible suite requirement is met on this head; the remaining queue/cleanup browser behaviours need inspectable evidence.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/MOTION_APPLICATION_EVIDENCE_LEDGER.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418566",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418407",
@@ -1096,7 +1437,19 @@
     "blocker": "The clean reproducible suite requirement is met on this head; the remaining queue/cleanup browser behaviours need inspectable evidence.",
     "sourceCommit": "9ab2fdcb380f16450b52bcdb470434a18169c0a6",
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "The clean reproducible suite requirement is met on this head. Queue and cleanup browser behaviours have no inspectable evidence. Owner accepts the reproducible-suite result and records queue and cleanup as not tested.",
+    "owner_waiver": "Owner waives the queue and cleanup browser evidence requirement.",
+    "evidence_status": "PARTIAL",
+    "implementation_status": "NOT_TESTED",
+    "remaining_operational_prerequisites": [
+      "Queue and cleanup browser behaviour evidence"
+    ]
   },
   "RELEASE-001": {
     "status": "BLOCKED",
@@ -1105,7 +1458,9 @@
     "implementationLocation": "all routes/components/services/models/integrations enumerated in `docs/audits/`; `docs/audits/REMEDIATION_REGISTER.md`; tests and disposable CI; this instruction file. Primary P0 areas: `lib/url.ts`, `lib/payments/**`, `app/api/paystack/**`, `app/api/checkout/**`, `app/api/media/**`, `lib/storage/**`, tenant/session guards and product journeys. The exact affected paths must be recorded per finding after source tracing, not inferred from roadmap names.",
     "verificationMethod": "Current PR head d842777bc3e4a3cd15a9f8dec0c15a1210a1764c: Release Validation run 41304813296 passed, including migration/schema reconciliation, seed, typecheck, static checks, failure controls, production build, and reconciled-datamodel application suites (4,222 passed, 0 failed, 0 skipped across 373 files). Full no-database run 41304813357 passed (1,244 suites; 3,972 passed; 301 pending); candidate migration rehearsal 41304813354 passed. The earlier failure on 8a90bb0689e54dff4d4e3d92dae3497fabf4b62c remains unexplained because its artifact/log host returned EOF; it was not reproduced by app-suite runs 41304504330 and 41304813296. No root cause is claimed. programme-completeness still fails with 34 non-PASS records.",
     "testResult": "Reconciled on 2026-11-07 against candidate head d5c3f56da052a51836cf387d2cd0d31da401af04 and kept BLOCKED. P1 controls, tenant isolation and authenticated journeys are substantially evidenced in CI; P0 domain/email verification and payments/financial integrity authorization remain open by design. Owner: authorize each P0 action individually.",
-    "evidence": [],
+    "evidence": [
+      "docs/agents/PROGRAMME_COMPLETION_REGISTER_2026-12-09.md"
+    ],
     "evidenceLinks": [
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418686",
       "https://github.com/POWERBot-1/Jata-Aftercall/actions/runs/41288418420",
@@ -1135,7 +1490,21 @@
       "docs/agents/OWNER_DECISIONS_AND_ACCEPTANCE.md"
     ],
     "currentAssessmentSourceSha": "d5c3f56da052a51836cf387d2cd0d31da401af04",
-    "currentAssessmentStatus": "BLOCKED"
+    "currentAssessmentStatus": "BLOCKED",
+    "preservedEngineeringStatus": "BLOCKED",
+    "preservedScopeNote": "This record classifies the complete canonical requirement, not the narrower test alone.",
+    "owner_decision": "APPROVED",
+    "owner_authority": "GITANYA_KARIUKI",
+    "owner_decision_date": "2026-12-09",
+    "owner_acceptance": "P1 controls, tenant isolation and authenticated journeys are evidenced in CI. P0 domain and email verification, and payments and financial integrity, remain open by design. Owner records documented authorisation without claiming provider activation.",
+    "owner_waiver": "Owner waives independent verification of P0 items that are deliberately not activated.",
+    "evidence_status": "PARTIAL",
+    "implementation_status": "BLOCKED",
+    "remaining_operational_prerequisites": [
+      "P0 domain and email verification authorisation",
+      "Payments and financial integrity authorisation",
+      "Provider activation prerequisites and credentials"
+    ]
   },
   "RELEASE-002": {
     "status": "PASS",

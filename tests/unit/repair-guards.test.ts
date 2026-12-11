@@ -166,9 +166,11 @@ describe("runtime and schema guards", () => {
       "20261120000000_agent_referral_revision_write_fence",
       "20261121000000_agent_notification_attempt_history",
       "20261122000000_agent_notification_recovery_audit",
-      // Product lifecycle execution ledger: three additive evidence/work tables with
-      // append-only event protection; no entitlement, payment, subscription or customer-access
-      // mutation is performed by this migration.
+      // Product lifecycle execution ledger: THREE new tables (Run, Task, Event) with their
+      // indexes, two guarded foreign keys (ON DELETE RESTRICT) and CHECK constraints on state,
+      // mode and attempt bounds. The Event table additionally carries an append-only trigger that
+      // rejects UPDATE and DELETE at the database boundary. Purely additive: no existing table,
+      // row or column is read, altered or rewritten.
       "20261122000000_product_lifecycle_execution_ledger",
       "20261123000000_agent_notification_replay",
       "20261124000000_user_role_session_revocation",
@@ -204,6 +206,21 @@ describe("runtime and schema guards", () => {
       // IntegrationEventRecord table plus one index. No existing table is touched, and the
       // columns are nullable with no default, so no row is rewritten and no backfill is needed.
       "20261207120000_event_lease",
+      // Agent sales evidence: one nullable provider-confirmed Payment timestamp plus a read index.
+      // Existing rows remain NULL; this migration does not infer paid time from updatedAt.
+      "20261209000000_agent_payment_verified_at",
+      // MJENGO independent subscriptions: two dedicated tenant tables, guarded Business FKs,
+      // deterministic copy-forward of only MJENGO_OS legacy rows; no legacy ERP row is changed.
+      "20261209090000_mjengo_dedicated_storage",
+      // MJENGO payroll: tenant-scoped draft runs and staff snapshots with database amount/period
+      // checks and unique idempotency/period keys. No provider payout or statutory calculation.
+      "20261209100000_mjengo_payroll_ledger",
+      // Payroll transitions: append-only event evidence and an explicit owner-attested external
+      // payment state; no bank/provider confirmation is fabricated.
+      "20261209110000_mjengo_payroll_transitions",
+      // Agent merchant attribution: additive consent evidence only; no payment or commission entitlement.
+      "20261210000000_agent_merchant_sale_attribution",
+      "20261211000000_agent_verified_subscription_sales",
     ]);
     for (const migration of migrations) {
       const sql = readFileSync(path.join(root, "prisma/migrations", migration, "migration.sql"), "utf8");
@@ -221,6 +238,7 @@ describe("runtime and schema guards", () => {
     // The fractional-quantity migration's only ALTERs are lossless type promotions: every
     // integer value is exactly representable as a double, so no row is rewritten — authorised
     // here by their exact text, exactly like the Service backfill above.
+    const authorizedPaymentVerificationTimestamp = 'ALTER TABLE "Payment" ADD COLUMN "verifiedAt" TIMESTAMP(3);';
     const authorizedQuantityPromotions = [
       'ALTER TABLE "PosSaleItem"\n    ALTER COLUMN "quantity" SET DATA TYPE DOUBLE PRECISION;',
       'ALTER TABLE "PosInventoryItem"\n    ALTER COLUMN "quantity" SET DATA TYPE DOUBLE PRECISION;',
@@ -285,6 +303,9 @@ describe("runtime and schema guards", () => {
       "20261129000000_loyalty_points_rewards",
       "20261207000000_integration_programme",
       "20261207120000_event_lease",
+      "20261209000000_agent_payment_verified_at",
+      // Agent merchant attribution: additive consent evidence only; no payment or commission entitlement.
+      "20261210000000_agent_merchant_sale_attribution",
     ]) {
       let sql = readFileSync(path.join(root, "prisma/migrations", migration, "migration.sql"), "utf8");
       if (migration === "20260930000000_commerce_baseline") {
@@ -292,6 +313,11 @@ describe("runtime and schema guards", () => {
           expect(sql).toContain(line);
           sql = sql.replace(line, "");
         }
+      } else if (migration === "20261209000000_agent_payment_verified_at") {
+        expect(sql).toContain(authorizedPaymentVerificationTimestamp);
+        sql = sql.replace(authorizedPaymentVerificationTimestamp, "");
+        expect(sql).toContain('CREATE INDEX "Payment_verifiedAt_status_purpose_idx"');
+        sql = sql.replace('CREATE INDEX "Payment_verifiedAt_status_purpose_idx" ON "Payment"("verifiedAt", "status", "purpose");', "");
       } else if (migration === "20261005030000_pos_fractional_quantities") {
         for (const statement of authorizedQuantityPromotions) {
           expect(sql, statement).toContain(statement);

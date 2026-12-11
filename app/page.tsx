@@ -34,9 +34,8 @@ export const dynamic = "force-dynamic";
  *     JATA Autopilot plans never become payable choices. Marketing order comes from
  *     `homepagePlanCards()`.
  *   • A database failure falls back to every advertised plan, not just the original two.
- *   • Under the 2026-10-29 mobile-first owner order the grid runs Monthly, Annual, AI Business
- *     Front Desk, Website Studio, Business POS, JATA BOS PRO, JATA Autopilot — the exact mobile
- *     reading order, since the grid is a single column on phones. The three owner-only products
+ *   • The homepage product grid preserves the seven established cards in their existing order,
+ *     followed by MJENGO OS as card eight. The grid is a single column on phones. The three owner-only products
  *     keep their own CTAs: Business POS links to the authenticated `/dashboard/pos` flow, JATA
  *     BOS PRO to its public detail page `/products/erp-pro`, and the standard JATA Autopilot
  *     package to `/dashboard/autopilot` — never to `/register` or the business-page checkout —
@@ -138,7 +137,7 @@ export default async function HomePage() {
               </div>
             </div>
 
-            <div className="lp-plans" data-plan-count={plans.length}>
+            <div className="lp-plans" data-plan-count={plans.length + 1}>
               {/* Tier cards display the approved tier price (displayTierPricing) so this grid
                   and the family block below can never disagree; all other cards keep the
                   stored-price-wins rule. */}
@@ -211,6 +210,26 @@ export default async function HomePage() {
                   </article>
                 );
               })}
+              <article id="mjengo-os" className="lp-plan" data-product="MJENGO_OS" aria-label="MJENGO OS">
+                <span className="lp-plan__icon" aria-hidden="true">
+                  <LandingIcon name="construction" />
+                </span>
+                <p className="lp-plan__name">MJENGO OS</p>
+                <span className="lp-plan__badge">Construction &amp; operations</span>
+                <p className="lp-plan__price">
+                  {mjengoPlanValid && mjengoPlan
+                    ? `KES ${formatNumber(mjengoPlan.priceKES)}`
+                    : "Pricing currently unavailable"}
+                </p>
+                <p className="lp-plan__period">
+                  {mjengoPlanValid && mjengoPlan ? `per ${mjengoPlan.durationDays} days` : "Plan availability"}
+                </p>
+                <p className="lp-plan__blurb">
+                  Projects and jobs, materials, procurement, sales, customers, workforce, accounting and reports.
+                </p>
+                <Link href="/products/mjengo-os" className="lp-plan__cta">View MJENGO OS</Link>
+                <p className="lp-plan__fine"><Link href="/pricing#mjengo-plan">View plans</Link></p>
+              </article>
             </div>
 
             {/* The complete AI Front Desk 2.0 family lives inside the pricing experience so
@@ -249,24 +268,6 @@ export default async function HomePage() {
                   See the complete product catalogue <span aria-hidden="true">→</span>
                 </Link>
               </p>
-            </div>
-
-            <div className="lp-front-desk" id="mjengo-os">
-              <p className="lp-kicker lp-kicker--light">Business management</p>
-              <h3 className="lp-h2 lp-h2--light">MJENGO OS</h3>
-              <p className="lp-lede lp-lede--light">
-                A dedicated workspace for business operations — sales, stock, procurement, customers,
-                accounting and reports. Separate from Business POS and JATA BOS PRO.
-              </p>
-              <div className="mk-grid">
-                <article className="mk-card" data-product="MJENGO_OS">
-                  <h3>MJENGO OS</h3>
-                  <p className="mk-card__price">{mjengoPlanValid && mjengoPlan ? `KES ${formatNumber(mjengoPlan.priceKES)} / ${mjengoPlan.durationDays} days` : "Pricing currently unavailable"}</p>
-                  <p>Explore projects and jobs, materials, procurement, sales, customers, workforce, accounting and reports.</p>
-                  <Link href="/products/mjengo-os">View MJENGO OS details →</Link>
-                  <Link href="/pricing#mjengo-plan">View plans →</Link>
-                </article>
-              </div>
             </div>
 
             <p className="lp-pricing__note">

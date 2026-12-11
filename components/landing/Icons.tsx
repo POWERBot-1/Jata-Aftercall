@@ -105,6 +105,18 @@ const paths: Record<LandingIconKey, React.ReactNode> = {
       <path d="M11 16h3.5" />
     </>
   ),
+  /* MJENGO OS: a tower-crane silhouette over a building frame. */
+  construction: (
+    <>
+      <path d="M3 21h18" />
+      <path d="M6 21V9h7v12" />
+      <path d="M13 9h6v12" />
+      <path d="M3 6h14" />
+      <path d="M7 6V3h2v3" />
+      <path d="M17 6v4l-1.5 1.5" />
+      <path d="M8.5 12h2M8.5 15h2M15 13h2M15 16h2" />
+    </>
+  ),
 };
 
 export function LandingIcon({ name, className = "" }: { name: LandingIconKey; className?: string }) {

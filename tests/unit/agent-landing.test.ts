@@ -11,10 +11,13 @@ describe("agent programme public entry", () => {
     expect(home.indexOf('href="/agents"')).toBeGreaterThan(home.indexOf('id="pricing"'));
   });
 
-  it("does not claim applications or commissions are available", () => {
+  it("distinguishes implemented-but-disabled capabilities from unavailable sales and payouts", () => {
     const html = renderToStaticMarkup(createElement(AgentsPage));
-    expect(html).toContain("Applications can be submitted using an existing account");
-    expect(html).toContain("Registration alone will not guarantee a commission");
+    expect(html).toContain("Existing-account applications are available");
+    expect(html).toContain("Phone ownership verification and administrator activation controls have been implemented");
+    expect(html).toContain("Consent-based referral links and application attribution are also implemented behind disabled controls");
+    expect(html).toContain("not referred business sales, verified payments or commission eligibility");
+    expect(html).toContain("A full sales and earnings dashboard, verified commission accrual and payouts are not available");
     expect(html).toContain('href="/agents/apply"');
     expect(html).toContain('href="/privacy"');
     expect(html).toContain('href="/contact"');

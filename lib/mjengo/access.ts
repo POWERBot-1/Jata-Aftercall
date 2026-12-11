@@ -1,4 +1,5 @@
 import { getSession } from "../auth";
+import prisma from "../db";
 import { assertBusinessOwnership, canAccessBusiness } from "../tenant";
 import { getMjengoEntitlement, mjengoFeatureEnabled } from "./entitlement";
 
@@ -20,4 +21,26 @@ export async function requireMjengoAccess(businessId: string, session?: any) {
     return { ok: false as const, status, error: ent.reason, entitlement: ent };
   }
   return { ok: true as const, session: sess, entitlement: ent };
+}
+
+/**
+ * Sensitive MJENGO payroll and refund records are owner-controlled. Ordinary business
+ * membership (including MANAGER/ADMIN/STAFF/VIEWER) is not sufficient to read or mutate
+ * payroll or execute a refund. This intentionally does not trust the session's global role.
+ */
+export async function requireMjengoOwner(businessId: string, session?: any) {
+  const gate = await requireMjengoAccess(businessId, session);
+  if (!gate.ok) return gate;
+  try {
+    const owner = await prisma.business.findFirst({
+      where: { id: businessId, ownerId: gate.session.userId },
+      select: { id: true },
+    });
+    if (!owner) {
+      return { ok: false as const, status: 403, error: "Only the verified business owner may access MJENGO payroll and refunds." };
+    }
+    return gate;
+  } catch {
+    return { ok: false as const, status: 503, error: "Business ownership could not be verified." };
+  }
 }

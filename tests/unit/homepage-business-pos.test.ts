@@ -79,7 +79,7 @@ describe("the homepage renders the Business POS in the shared pricing grid (2026
     ]);
     // One grid container holds all seven cards.
     expect(html.match(/class="lp-plans"/g)).toHaveLength(1);
-    expect(html).toContain('data-plan-count="7"');
+    expect(html).toContain('data-plan-count="8"');
     expect(gridMarkup(html)).toContain('data-plan="BUSINESS_POS"');
   });
 

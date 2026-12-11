@@ -3,10 +3,12 @@
  * ledgers, send messages, or initiate payouts. Its input must eventually be assembled exclusively
  * from authoritative server-side records; a browser-supplied snapshot is never payment evidence.
  *
- * No policy or rate is shipped with the product. No production integration currently invokes
- * this evaluator. Tests use explicit hypothetical rules, not approved financial terms.
+ * The owner-approved hard ceiling is 30% of each qualifying plan value. This evaluator remains
+ * a pure boundary: no production accrual writer, provider activation or payout is implied.
  */
 import { isProviderTransactionId } from "@/lib/paymentVerification";
+
+export const AGENT_COMMISSION_MAX_BASIS_POINTS = 3_000 as const;
 
 export type CommissionPolicySnapshot = {
   id: string;
@@ -114,8 +116,14 @@ export function evaluateCommission(input: {
     const numerator = BigInt(eligibleMinor) * BigInt(rule.basisPoints);
     commission = (numerator + (rule.rounding === "HALF_UP" ? BigInt(5000) : BigInt(0))) / BigInt(10000);
   } else return { eligible: false, reason: "POLICY_INVALID" };
-  if (commission === BigInt(0)) return { eligible: false, reason: "ZERO_COMMISSION" };
+  // Enforce the cap independently of the configured rule, including fixed-amount policies.
+  // Floor to the smallest currency unit so rounding can never exceed 30% of the eligible base.
   if (commission > BigInt(Number.MAX_SAFE_INTEGER)) return { eligible: false, reason: "AMOUNT_OVERFLOW" };
+  const maximumCommission = (BigInt(eligibleMinor) * BigInt(AGENT_COMMISSION_MAX_BASIS_POINTS)) / BigInt(10_000);
+  if ((rule.kind === "PERCENTAGE" && rule.basisPoints > AGENT_COMMISSION_MAX_BASIS_POINTS) || commission > maximumCommission) {
+    return { eligible: false, reason: "COMMISSION_CAP_EXCEEDED" };
+  }
+  if (commission === BigInt(0)) return { eligible: false, reason: "ZERO_COMMISSION" };
   return {
     eligible: true, paymentId: payment.id, paymentReference: payment.reference, policyId: policy.id,
     policyVersion: policy.version, agentId: attribution.agentId, businessId: payment.businessId,

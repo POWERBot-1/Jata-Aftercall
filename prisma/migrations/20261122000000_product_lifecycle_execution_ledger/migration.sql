@@ -58,7 +58,10 @@ CREATE INDEX "ProductLifecycleExecutionTask_state_availableAt_createdAt_idx"
   ON "ProductLifecycleExecutionTask"("state", "availableAt", "createdAt");
 CREATE INDEX "ProductLifecycleExecutionTask_state_leaseUntil_idx"
   ON "ProductLifecycleExecutionTask"("state", "leaseUntil");
-CREATE INDEX "ProductLifecycleExecutionTask_product_businessId_subscriptionId_idx"
+-- The default Prisma name for this index is 67 bytes, over PostgreSQL's 63-byte identifier
+-- limit, so Postgres would shorten it silently and `migrate diff` would report a mismatch
+-- against the schema. The name is therefore explicit and within the limit.
+CREATE INDEX "ProductLifecycleExecutionTask_product_business_subscription_idx"
   ON "ProductLifecycleExecutionTask"("product", "businessId", "subscriptionId");
 
 CREATE TABLE "ProductLifecycleExecutionEvent" (

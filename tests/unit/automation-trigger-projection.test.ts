@@ -10,6 +10,8 @@
  * engine does not support. A kind that silently projects to nothing is treated here as a bug,
  * because that is exactly how the original defect hid.
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   planTriggerProjection,
@@ -190,5 +192,12 @@ describe("describeWorkflowReadiness — status cannot claim to run when it canno
         expect(describeWorkflowReadiness({ status, isEnabled }).operational).toBe(dispatcherWouldFire);
       }
     }
+  });
+
+  it("constructs the CAS claim SQL strictly from static constants with positional bindings (no template interpolation)", () => {
+    const source = readFileSync(path.resolve(process.cwd(), "lib/automation/triggerProjection.ts"), "utf8");
+    expect(source).toContain("const CLAIM_SQL_STATUS_ONLY =");
+    expect(source).toContain("const CLAIM_SQL_WITH_VERSION =");
+    expect(source).not.toMatch(/\$executeRawUnsafe\(\s*`[^`]*\$\{/);
   });
 });

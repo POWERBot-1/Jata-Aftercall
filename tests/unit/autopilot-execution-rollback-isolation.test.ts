@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = {
   session: null as null | { userId: string; email: string; role: string },
@@ -271,7 +271,19 @@ import { GET as getOverviewRoute } from "@/app/api/autopilot/overview/route";
 import { PATCH as patchProposalsRoute } from "@/app/api/autopilot/proposals/route";
 
 describe("JATA Autopilot closed-loop execution, rollback & strict tenant isolation", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+
   beforeEach(() => {
+    // Deterministic clock. The subscription fixtures below are pinned to fixed calendar dates
+    // (expiresAt 2026-11-10, graceUntil 2026-11-13). Without freezing, the suite rots once those
+    // dates pass and derives entitled:false, which is correct production behaviour but makes
+    // these assertions time-dependent. 2026-11-11 sits inside the recorded grace window, so the
+    // entitlement decision is stable forever while the production expiry logic stays untouched.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-11-11T09:00:00Z"));
     seq = 1;
     state.businesses.clear();
     state.members = [];

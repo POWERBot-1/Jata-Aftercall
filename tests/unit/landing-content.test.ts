@@ -193,6 +193,26 @@ describe("landing copy makes no unverified claim", () => {
     expect(icons).toContain('aria-hidden="true"');
   });
 
+  it("gives MJENGO OS a dedicated construction icon on the homepage", () => {
+    const page = readFileSync(path.join(root, "app/page.tsx"), "utf8");
+    const icons = readFileSync(path.join(root, "components/landing/Icons.tsx"), "utf8");
+    const landing = readFileSync(path.join(root, "lib/landing.ts"), "utf8");
+    expect(landing).toContain('| "construction"');
+    expect(icons).toMatch(/construction:\s*\(/);
+    expect(page).toContain('data-plan-count={plans.length + 1}');
+    expect(page).toContain('data-product="MJENGO_OS"');
+    expect(page).toContain('<LandingIcon name="construction" />');
+    const gridStart = page.indexOf('<div className="lp-plans"');
+    const mjengoCard = page.indexOf('data-product="MJENGO_OS"');
+    const gridEnd = page.indexOf('</div>', mjengoCard);
+    const familySection = page.indexOf('id="ai-front-desk-tiers"');
+    expect(gridStart).toBeGreaterThanOrEqual(0);
+    expect(mjengoCard).toBeGreaterThan(gridStart);
+    expect(mjengoCard).toBeLessThan(familySection);
+    expect(gridEnd).toBeGreaterThan(mjengoCard);
+    expect(page).toContain('<article id="mjengo-os" className="lp-plan" data-product="MJENGO_OS"');
+  });
+
   it("keeps the JATA BOS PRO card truthful: renamed product, separate from POS, exclusions stated, no eTIMS claim", () => {
     // Customer-facing name and subtitle exactly as renamed; the internal key is never marketing copy.
     expect(ERP_PRO_PLAN_CARD.name).toBe("JATA BOS PRO");

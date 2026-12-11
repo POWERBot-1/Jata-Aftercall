@@ -118,6 +118,11 @@ jobs:
           echo "::add-mask::$fixture_password"
           printf 'DEMO_FIXTURE_PASSWORD=%s\n' "$fixture_password" >> "$GITHUB_ENV"
 
+      - name: Verify MJENGO SQL invariants on PGlite
+        run: npm run verify:mjengo:pg
+
+      - name: Verify MJENGO navigation routes
+        run: npm run verify:mjengo:nav
       - name: Seed plans
         env:
           JATA_ALLOW_FIXTURE_SEED: "true"
@@ -183,6 +188,22 @@ jobs:
           fi
           if ! printf '%s' "$plain" | grep -qE "[0-9]+ passed"; then
             echo "The Business POS journey reported no passing steps." >&2
+            exit 1
+          fi
+
+      # MJENGO payroll/refund owner-boundary acceptance uses the same disposable database.
+      # The refund path is exercised only for a denied member; no provider call is made.
+      - name: Run the MJENGO owner-only financial journey
+        run: |
+          set -o pipefail
+          npm run test:e2e:mjengo 2>&1 | tee /tmp/step-mjengo-journey.log
+          plain=$(sed -e 's/\\x1b\\[[0-9;]*m//g' /tmp/step-mjengo-journey.log)
+          if printf '%s' "$plain" | grep -q "skipped"; then
+            echo "MJENGO journey skipped — DATABASE_URL did not reach vitest." >&2
+            exit 1
+          fi
+          if ! printf '%s' "$plain" | grep -qE "[0-9]+ passed"; then
+            echo "MJENGO journey reported no passing steps." >&2
             exit 1
           fi
 

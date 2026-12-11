@@ -10,7 +10,7 @@ Status: **ACCEPTANCE BLOCKED — DO NOT MERGE OR DEPLOY**. No entries below are 
 | Earning and payment | Qualifying verified events, agent eligibility at the event, recurrence and earning versus payable timing | No verified event-to-ledger writer or payouts |
 | Refunds and chargebacks | Full/partial reversal basis, timing, chargeback treatment and dispute resolution | Ledger storage primitives are not an integrated refund lifecycle |
 | Caps, holds and thresholds | Caps, holding periods, thresholds, settlement and payout methods/timing | No approved values and no real payout activation |
-| Attribution | Precedence/conflicts, attribution windows, consent, correction and expiration | Consented registration/application evidence only; no authoritative sale attribution |
+| Attribution | Precedence/conflicts, attribution windows, consent, correction and expiration | Consented merchant attribution and provider-verified subscription-sale evidence implemented; correction/appeal policy and full commission linkage remain incomplete |
 | Hierarchy | Whether recruitment is enabled, permissible relationships, subordinate scope and any compensation | No default multilevel compensation or hierarchy entitlement |
 | Retention and privacy | Evidence, audit, personal-data retention, deletion/legal hold and recovery | Restrictive foreign keys and immutability guards require an approved deletion/recovery design |
 | Privileged operations | Administrative authority, dual review, emergency access, adjustment and audit requirements | Admin audit foundations exist; exceptional financial adjustments are not implemented |
@@ -21,7 +21,7 @@ The owner's approval of policy is distinct from approval to enable a provider, u
 
 | Requirement | Code / existing evidence | Acceptance status and gap |
 |---|---|---|
-| Paystack transaction verification and signature | `app/api/paystack/verify/route.ts`, `app/api/paystack/webhook/route.ts`, `lib/paymentVerification.ts` | **BLOCKED** for programme: verified settlement ingestion/attribution and a connected commission writer are absent; existing payment paths are not full commission E2E |
+| Paystack transaction verification and signature | `app/api/paystack/verify/route.ts`, `app/api/paystack/webhook/route.ts`, `lib/paymentVerification.ts` | **BLOCKED** for programme: verified subscription-sale evidence is now persisted from the authoritative settlement path; the connected commission accrual writer remains absent; existing payment paths are not full commission E2E |
 | Immutable commissions, partial/full reversals and reconciliation | `prisma/migrations/20261111000000_agent_commission_ledger`, `lib/agents/commission-{calculation,reconciliation}.ts`, `tests/prisma/agent-commission-ledger-postgres.test.ts` | **BLOCKED**: storage and hypothetical/read-only evaluators do not establish policy-approved posting, provider reconciliation or audited adjustments |
 | Historical Nairobi reports and late data | `lib/agents/report-periods.ts`, report routes and `tests/prisma/agent-report-versions-postgres.test.ts` | **BLOCKED**: referral evidence only; historical eligibility, late financial events, automatic detection and over-5,000 bounded complete reports absent |
 | Scheduler | `lib/agents/referral-report-scheduler*.ts`, cron route, scheduler PostgreSQL/security tests | **BLOCKED**: disabled hook, bounded pages, concurrency and stale-run fencing exist; retry exhaustion, retention and complete historical reporting are absent |
@@ -58,3 +58,81 @@ A guarded paginated read API, `/api/control/records?kind=subscriptions|payments|
 Unit tests cover matrix dimensions, explicit denial and scope boundaries, data minimization, cursor isolation, live grant recheck, and audit arguments. This is implementation evidence only. It does not establish authenticated six-role browser journeys, disposable-account provisioning, cross-tenant browser inspection, six viewport screenshots/recordings, independent accessibility review, or end-to-end PostgreSQL acceptance. Those criteria remain BLOCKED until an approved non-production provisioning path and owner policy exist; no production account or grant has been created. No merge, deployment, migration, provider action, payment, payout, customer message, or production change occurred.
 
 The owner-approved policy is enforced in the application, not merely displayed: all 90 matrix cells are DENY. In source, `CONTROL_ROLE_POLICY_APPROVED` was used as the operational gate in `getControlIdentity()`, so setting that same value true alone would advance requests into grant evaluation. The implementation now separates the meanings: `CONTROL_ROLE_POLICY_APPROVED=true` records the documented denial decision only, while `CONTROL_ROLE_ACCESS_ENABLED=false` is the independent guard checked by `getControlIdentity()` before any grant lookup or MFA. Associated tests assert both values, all 90 denials and `POLICY_PENDING` behavior. `/control` renders the access-disabled state; `/control/policy` displays the approved denial matrix. No grant, permission or operational identity was provisioned.
+
+## 2026-12-09 — SUPERSESSION NOTICE (owner directive OWNER-DIRECTIVE-2026-12-09-PROGRAMME)
+
+The Platform Owner issued a directive on 2026-12-09 that authorizes the decisions, implementation,
+evidence production and acceptance work needed to complete the 24 outstanding programme-completeness
+items. It is recorded verbatim in `docs/agents/OWNER_DIRECTIVE_2026-12-09_FULL_PROGRAMME_COMPLETION.md`.
+
+**This notice supersedes, for that scope only:**
+
+- the `ACCEPTANCE BLOCKED — DO NOT MERGE OR DEPLOY` banner at the top of this document;
+- each "Owner: …" decision request recorded in the requirement-to-code-to-test matrix and the
+  control-plane decision table, to the extent those requests concern the 24 programme items.
+
+**This notice does not supersede, and the prior text above remains in force for:**
+
+- the recorded 2026-11-01 all-DENY six-role decision, which is an approved policy in its own right and
+  is not reopened by this directive;
+- the prohibition on creating production admin accounts, role grants, provider settings, live
+  payments, outbound customer messages or user-data changes;
+- the requirement that any future ALLOW in the control matrix needs its own exact owner decision.
+
+The text above this notice is preserved unedited. It accurately describes the authority that existed
+before 2026-12-09 and is retained for audit rather than rewritten. Where the two conflict within the
+directive's scope, the directive controls; everywhere else, this document controls.
+
+
+## Owner policy update — 2026-12-09
+
+The Platform Owner subsequently approved the following agent commercial rules, which supersede conflicting unmerged proposals, including the historical 40% commission / ten-sales-per-month proposal:
+
+- Sales eligibility: at least five qualifying subscription-plan sales per configured working day on average over the monthly assessment period.
+- Commission: a hard maximum of 30% of each qualifying plan's eligible value. This is a ceiling, not a selected commission rate.
+- Refund reversals: only after valid unsatisfactory-service grounds are established and evidenced.
+- Reconciliation: after each working day.
+- Complete authenticated agent journey review: after each month.
+- Payout operations: monthly.
+- Reporting: daily.
+
+The detailed policy and its calculation, controls, implementation state and unresolved operational parameters are recorded in `docs/agents/AGENT_COMMERCIAL_POLICY_2026-12-09.md`. This decision does not by itself approve a commission rate, gross/net value basis, working-day calendar, refund reviewer/appeal policy, payout recipient, live provider activation, transfer, or production enablement. Those paths remain fail-closed until their requirements are implemented and separately verified.
+
+## 2026-12-11 — Owner scope decision: D1 and D5 descoped from the current release
+
+**Authority:** GITANYA KARIUKI (Platform Owner). **Decision:** APPROVE OPTION 2 — formal descope of
+D1 and D5 from the current release. Full record: `docs/agents/DESCOPED_AUTOMATION_GATES_2026-12-11.md`.
+
+This section records a **scope** decision. It is not an implementation, not a verification, and not an
+acceptance that D1 or D5 work.
+
+| Gate | Artefact | Status | Basis |
+| --- | --- | --- | --- |
+| D3 — WebSocket remediation | `ws` 8.23.1 pin | **VERIFIED AND SATISFIED** | Shipped by PR #159 (`1721dff`); `main` resolves `ws` 8.23.1, outside GHSA-37g9-w4hg-h9qr (`>=8.0.0 <8.23.0`). No further remediation authorised. |
+| D1 — version-CAS trigger projection | `lib/automation/triggerProjection.ts` | **OWNER-ACCEPTED SCOPE EXCLUSION** | `AutomationWorkflow`, `AutomationWorkflowTrigger`, `lib/automation/workflow.ts` and all automation migrations are absent from `main`. Not implemented, not tested, not extractable in isolation. |
+| D5 — rollback safeguards | `scripts/db/rollback-integration-programme.mjs` | **OWNER-ACCEPTED SCOPE EXCLUSION** | Migration `20261207000000_integration_programme` and tables `IntegrationAuditEvent`, `AutomationWorkflowRun`, `AutomationWorkflowStep`, `IntegrationEventRecord` are absent from `main`. Not implemented, not tested, not extractable in isolation. |
+
+**Binding constraint:** D1 and D5 remain mandatory acceptance requirements for any future Automation
+Engine release. They must not be reported as satisfied — by this programme or any successor — until
+their concurrency, isolation and rollback tests run and pass against a real PostgreSQL carrying the
+matching schema.
+
+**Unchanged by this decision:** the 46 requirements in `docs/ADMIN_BUILDING_INSTRUCTIONS.md` and their
+readiness records. D1/D5 were never records in that register, and this decision does not alter any of
+them. Release scope only — no production change, no deploy, no rollback, no migration, no payment or
+provider activation, and no waiver of future Automation Engine security gates.
+
+## 2026-12-11 — Owner restoration of mandatory D1 and D5 gates for PR #157 Integration Programme
+
+**Authority:** GITANYA KARIUKI (Platform Owner). **Scope:** PR #157 (`Integration Programme: Website Studio, Automation Engine, AI Front Desk`) reconciled onto `main` (`71aa736ca41473f14447fcd3a8f9316a06018cf9`). **Walkthrough:** `docs/agents/PR157-OWNER-ACCEPTANCE-WALKTHROUGH.md`.
+
+Because PR #157 re-introduces the Automation Engine schema (`20261207000000_integration_programme`, `20261207120000_event_lease`), `lib/automation/triggerProjection.ts`, and `scripts/db/rollback-integration-programme.mjs`, the binding constraint recorded in `docs/agents/DESCOPED_AUTOMATION_GATES_2026-12-11.md` is now active and **D1 and D5 are restored as mandatory release gates** (superseding the non-automation PR #170 descope for this Integration Programme release):
+
+| Gate | Mandatory Executable Proof | CI Gate Wiring |
+| --- | --- | --- |
+| D1 — Trigger projection concurrency & monotonic version-CAS | `node scripts/verification/native-concurrency-proof.mjs` + `npm run test:db:trigger-cas` against native PostgreSQL 18 (no PGlite substitution) | Mandatory job `automation-gates-d1-d5` inside `.github/workflows/release-validation.yml` (`release-gate` aggregate dependency) |
+| D5 — Level-3 rollback audit-export gate & schema-qualified destructive drops | `npm run test:db:rollback-gate` against disposable PostgreSQL 18 schemas (explicit schema identifier validation, schema-qualified reads/drops, unregistration of both `20261207000000_integration_programme` and `20261207120000_event_lease`) | Mandatory job `automation-gates-d1-d5` inside `.github/workflows/release-validation.yml` (`release-gate` aggregate dependency) |
+| AI Front Desk single-invocation orchestration | `lib/frontdesk-graph/orchestratedTurn.ts` invokes `handleAIFrontDeskTurn` once per orchestrated turn and injects that authoritative result into `buildFrontDeskGraph` inside the fail-soft boundary (`tests/unit/frontdesk-graph-runtime.test.ts`) | Verified in `migrations-pg18`, `schema-reconciliation-proposal`, and unit suites |
+
+**Release boundary unchanged:** Live payment, WhatsApp, and Telnyx integrations remain unactivated; `AUTOMATION_WORKER_ENABLED` and `AI_FRONTDESK_GRAPH` stay disabled until post-merge runtime acceptance; no production migration or deployment may occur until every mandatory gate passes on the exact reconciled candidate SHA.
+

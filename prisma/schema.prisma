@@ -59,6 +59,7 @@ model AgentApplication {
   phoneVerifiedAt       DateTime?
   referralReports AgentReferralReportSnapshot[]
   commissionEntries AgentCommissionLedgerEntry[]
+  verifiedSubscriptionSales AgentVerifiedSubscriptionSale[]
   adminNotificationEvent AgentAdminNotificationEvent?
   phoneChallenge        AgentPhoneChallenge?
   referralLinks         AgentReferralLink[]
@@ -294,6 +295,8 @@ model AgentReferralLink {
   revokedAt DateTime?
   createdAt DateTime @default(now())
   attributions AgentReferralAttribution[]
+  merchantAttributions AgentMerchantSaleAttribution[]
+  verifiedSubscriptionSales AgentVerifiedSubscriptionSale[]
 
   @@index([referrerApplicationId])
   @@unique([id, referrerApplicationId])
@@ -315,6 +318,50 @@ model AgentReferralAttribution {
 }
 
 // A challenge is not an agent entitlement and never stores the OTP itself.
+// Consented attribution of a merchant business to an active agent. This is not a sale,
+// payment verification, eligibility decision or commission entitlement.
+model AgentMerchantSaleAttribution {
+  id String @id @default(cuid())
+  agentApplicationId String
+  businessId String @unique
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  linkId String
+  link AgentReferralLink @relation(fields: [linkId, agentApplicationId], references: [id, referrerApplicationId], onDelete: Restrict)
+  consentedAt DateTime
+  validFrom DateTime @default(now())
+  validUntil DateTime?
+  source String @default("MERCHANT_SIGNUP")
+  createdAt DateTime @default(now())
+
+  @@index([agentApplicationId, validFrom])
+  @@index([linkId])
+  verifiedSales AgentVerifiedSubscriptionSale[]
+}
+
+
+/// Immutable evidence of a provider-verified subscription payment within a consented merchant attribution.
+/// This record is not commission eligibility, an accrual, or a payable balance.
+model AgentVerifiedSubscriptionSale {
+  id                    String   @id
+  paymentId             String   @unique
+  payment               Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  businessId            String
+  attribution           AgentMerchantSaleAttribution @relation(fields: [businessId], references: [businessId], onDelete: Restrict, map: "AgentVerifiedSubscriptionSale_attribution_fkey")
+  agentApplicationId    String
+  agentApplication      AgentApplication @relation(fields: [agentApplicationId], references: [id], onDelete: Restrict, map: "AgentVerifiedSubscriptionSale_agent_fkey")
+  linkId                String
+  link                  AgentReferralLink @relation(fields: [linkId], references: [id], onDelete: Restrict, map: "AgentVerifiedSubscriptionSale_link_fkey")
+  providerTransactionId String   @unique
+  providerVerifiedAt    DateTime
+  currency              String
+  amountMinor           BigInt
+  planId                String?
+  createdAt             DateTime @default(now())
+
+  @@index([agentApplicationId, providerVerifiedAt], map: "AgentVerifiedSubscriptionSale_agent_verifiedAt_idx")
+  @@index([businessId, providerVerifiedAt], map: "AgentVerifiedSubscriptionSale_business_verifiedAt_idx")
+}
+
 model AgentPhoneChallenge {
   id            String   @id @default(cuid())
   applicationId String   @unique
@@ -482,6 +529,7 @@ model Business {
   events        AnalyticsEvent[]
   subscription  Subscription?
   payments      Payment[]
+  agentMerchantAttribution AgentMerchantSaleAttribution?
   members       BusinessMember[]
   // ── JATA Interactive Business (category-aware experience platform) ──
   experience          BusinessExperience?
@@ -545,6 +593,11 @@ model Business {
   erpConfiguration        ErpConfiguration?
   erpSubscription         ErpSubscription?
   erpEntitlement          ErpEntitlement?
+  mjengoSubscription      MjengoSubscription?
+  mjengoEntitlement       MjengoEntitlement?
+  mjengoPayrollRuns       MjengoPayrollRun[]
+  mjengoPayrollLines      MjengoPayrollLine[]
+  mjengoPayrollEvents     MjengoPayrollEvent[]
   erpAccounts             ErpAccount[]
   erpPeriods              ErpPeriod[]
   erpJournals             ErpJournal[]
@@ -824,6 +877,8 @@ model Payment {
   raw        String?       @db.Text
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
+  // Set only from the provider-confirmed paid_at timestamp; null means no trustworthy event time.
+  verifiedAt DateTime?
   // Interactive Business: one payment stack, many purposes (§25 reuses Paystack).
   // SUBSCRIPTION | ORDER | BOOKING_DEPOSIT
   purpose    String        @default("SUBSCRIPTION")
@@ -833,10 +888,12 @@ model Payment {
   customerEmail String?    // Guest checkout payer — never a secret (§47)
   posPublicationResolution PosPublicationResolution?
   agentCommissionEntries AgentCommissionLedgerEntry[]
+  agentVerifiedSubscriptionSale AgentVerifiedSubscriptionSale?
 
   @@index([userId])
   @@index([businessId])
   @@index([orderId])
+  @@index([verifiedAt, status, purpose])
 }
 
 enum PaymentStatus {
@@ -1693,6 +1750,7 @@ model PosStaff {
   id                String    @id @default(cuid())
   businessId        String
   business          Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  mjengoPayrollLines MjengoPayrollLine[]
   userId            String?
   name              String
   phone             String?
@@ -1704,6 +1762,7 @@ model PosStaff {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
+  @@unique([id, businessId])
   @@index([businessId, roleKey])
   @@index([businessId, userId])
 }
@@ -5112,7 +5171,6 @@ model IntegrationEventRecord {
   @@index([status, leaseExpiresAt])
 }
 
-
 model ProductLifecycleExecutionRun {
   id          String   @id @default(cuid())
   runKey      String   @unique
@@ -5130,7 +5188,6 @@ model ProductLifecycleExecutionRun {
   @@index([status, leaseUntil])
   @@index([startedAt])
 }
-
 
 model ProductLifecycleExecutionTask {
   id             String   @id @default(cuid())
@@ -5155,9 +5212,10 @@ model ProductLifecycleExecutionTask {
   events         ProductLifecycleExecutionEvent[]
   @@index([state, availableAt, createdAt])
   @@index([state, leaseUntil])
-  @@index([product, businessId, subscriptionId])
+  // Named explicitly: the default name for this index is 67 bytes, and PostgreSQL silently
+  // shortens identifiers to 63, so the stored name would no longer match the schema.
+  @@index([product, businessId, subscriptionId], map: "ProductLifecycleExecutionTask_product_business_subscription_idx")
 }
-
 
 model ProductLifecycleExecutionEvent {
   id          String   @id @default(cuid())
@@ -5173,4 +5231,113 @@ model ProductLifecycleExecutionEvent {
   createdAt   DateTime @default(now())
   @@index([taskId, createdAt])
   @@index([eventType, createdAt])
+}
+
+model MjengoSubscription {
+  id               String   @id @default(cuid())
+  businessId       String   @unique
+  business         Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId           String
+  planId           String
+  planKey          String   @default("MJENGO_OS")
+  status           String   @default("PENDING")
+  startAt          DateTime?
+  expiresAt        DateTime?
+  graceUntil       DateTime?
+  paymentId        String?
+  paymentReference String?
+  cancelledAt      DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([businessId, status])
+  @@index([paymentId])
+}
+
+/// MJENGO OS entitlement is isolated from ERP PRO and POS entitlements.
+model MjengoEntitlement {
+  id          String   @id @default(cuid())
+  businessId  String   @unique
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  packageKey  String   @default("MJENGO_OS")
+  status      String   @default("NONE")
+  activatedAt DateTime?
+  expiresAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([businessId, status])
+}
+
+
+/// Active ERP PRO subscription storage, separate from legacy shared ERP rows and MJENGO OS.
+
+
+/// Tenant-scoped payroll batch. Draft totals are calculated only from owner-supplied amounts;
+/// statutory deductions and external disbursement are never inferred or simulated.
+model MjengoPayrollRun {
+  id             String   @id @default(cuid())
+  businessId     String
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  periodStart    DateTime
+  periodEnd      DateTime
+  status         String   @default("DRAFT")
+  grossKES       Int
+  deductionsKES  Int
+  netKES         Int
+  idempotencyKey String
+  createdById    String
+  approvedById   String?
+  approvedAt     DateTime?
+  paidAt         DateTime?
+  paymentAttestedById String?
+  payoutReference String?
+  lines          MjengoPayrollLine[]
+  events         MjengoPayrollEvent[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([businessId, idempotencyKey])
+  @@unique([id, businessId])
+  @@unique([businessId, periodStart, periodEnd])
+  @@index([businessId, status, periodStart])
+}
+
+model MjengoPayrollLine {
+  id                String   @id @default(cuid())
+  businessId        String
+  business          Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  runId             String
+  run               MjengoPayrollRun @relation(fields: [runId, businessId], references: [id, businessId], onDelete: Cascade)
+  staffId           String
+  staff             PosStaff @relation(fields: [staffId, businessId], references: [id, businessId], onDelete: Restrict)
+  staffNameSnapshot String
+  grossKES          Int
+  deductionsKES     Int
+  netKES            Int
+  deductionNote     String?  @db.Text
+  createdAt         DateTime @default(now())
+
+  @@unique([runId, staffId])
+  @@index([businessId, staffId, createdAt])
+}
+
+
+/// Append-only audit trail for payroll approval and owner-attested external payment.
+model MjengoPayrollEvent {
+  id          String   @id @default(cuid())
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  runId       String
+  run         MjengoPayrollRun @relation(fields: [runId, businessId], references: [id, businessId], onDelete: Restrict)
+  eventType   String
+  fromStatus  String
+  toStatus    String
+  actorId     String
+  reason      String?  @db.Text
+  metadataJson String? @db.Text
+  createdAt   DateTime @default(now())
+
+  @@index([businessId, createdAt])
+  @@index([runId, createdAt])
 }
