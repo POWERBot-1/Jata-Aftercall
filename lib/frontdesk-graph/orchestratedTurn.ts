@@ -102,15 +102,14 @@ export async function handleAIFrontDeskTurnWithGraph(
 
   if (!graphEnabled) return base;
 
-  // The authoritative engine has already run once above. Inject that exact result into the
-  // graph's ground node so checkpointing and routing cannot repeat model/tool/payment effects.
-  const graph = graphOverride ?? buildFrontDeskGraph({
-    turn: async () => authoritative,
-    detectInjection: deps.detectInjection ?? detectPromptInjection,
-  });
-
-  // 2. Stateful orchestration, additive.
+  // 2. Stateful orchestration, additive. The authoritative engine has already run once;
+  // inject that exact result into the graph's ground node so graph work cannot repeat
+  // model/tool/payment effects. Graph construction is inside the fail-soft boundary too.
   try {
+    const graph = graphOverride ?? buildFrontDeskGraph({
+      turn: async () => authoritative,
+      detectInjection: deps.detectInjection ?? detectPromptInjection,
+    });
     const scope: TenantScope = requireTenantScope({
       businessId: params.businessId,
       actorRole: params.preview || params.mode === "ask_my_bot" ? "OWNER" : "CUSTOMER",
