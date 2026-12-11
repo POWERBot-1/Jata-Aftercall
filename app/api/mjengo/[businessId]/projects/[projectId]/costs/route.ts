@@ -34,9 +34,11 @@ export async function POST(req: Request, context: Context) {
   const amountKES = parsePositiveInteger(body.amountKES);
   const occurredAt = parseProjectDate(body.occurredAt);
   const reference = safeProjectText(body.reference, 120);
+  const idempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim() : "";
   if (!(MJENGO_PROJECT_COST_CATEGORIES as readonly string[]).includes(category) ||
-      !description || amountKES === null || occurredAt === undefined || reference === undefined) {
-    return reply({ error: "Cost fields are invalid. Use a supported category, description and positive KES amount." }, 400);
+      !description || amountKES === null || occurredAt === undefined || reference === undefined ||
+      !/^[A-Za-z0-9:_-]{12,120}$/.test(idempotencyKey)) {
+    return reply({ error: "Cost fields are invalid. Use a supported category, description, positive KES amount and idempotency key." }, 400);
   }
 
   try {
@@ -45,7 +47,7 @@ export async function POST(req: Request, context: Context) {
       if (!project) return { kind: "missing" as const };
       if (["COMPLETED", "CANCELLED"].includes(project.status)) return { kind: "closed" as const };
       const cost = await tx.mjengoProjectCost.create({
-        data: { businessId, projectId, category, description, amountKES, occurredAt: occurredAt ?? new Date(), reference, recordedById: session.userId },
+        data: { businessId, projectId, category, description, amountKES, occurredAt: occurredAt ?? new Date(), reference, idempotencyKey, recordedById: session.userId },
       });
       await tx.mjengoProjectEvent.create({
         data: {
@@ -58,7 +60,21 @@ export async function POST(req: Request, context: Context) {
     if (result.kind === "missing") return reply({ error: "Project not found." }, 404);
     if (result.kind === "closed") return reply({ error: "Costs cannot be added to a completed or cancelled project." }, 409);
     return reply({ cost: result.cost }, 201);
-  } catch {
+  } catch (error: any) {
+    if (error?.code === "P2002") {
+      const existing = await (prisma as any).mjengoProjectCost.findUnique({
+        where: { businessId_idempotencyKey: { businessId, idempotencyKey } },
+      }).catch(() => null);
+      const sameRequest = existing &&
+        existing.projectId === projectId &&
+        existing.category === category &&
+        existing.description === description &&
+        Number(existing.amountKES) === amountKES &&
+        (existing.reference ?? null) === reference &&
+        (!occurredAt || new Date(existing.occurredAt).getTime() === occurredAt.getTime());
+      if (sameRequest) return reply({ cost: existing, replayed: true }, 200);
+      return reply({ error: "This cost idempotency key was already used for a different record." }, 409);
+    }
     return reply({ error: "Project cost could not be recorded." }, 503);
   }
 }
