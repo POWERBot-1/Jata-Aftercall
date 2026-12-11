@@ -159,8 +159,13 @@ describe("OpenPage customer visibility, multi-page rendering, and fail-closed is
     const globalsCss = readFileSync("app/globals.css", "utf8");
     expect(globalsCss).toContain('@import "./openpage-editor.css";');
     expect(globalsCss).toContain('@source "../vendor/openpage/src/**/*.{js,ts,jsx,tsx,mdx}";');
-    // Legacy published Experience sites without an OpenPage document must fall through instead of 404-ing.
+    // Legacy published Experience sites without an OpenPage document must fall through instead of 404-ing,
+    // and unpublishing a native OpenPage overlay without published legacy StudioWebsiteContent must preserve
+    // any still-published legacy BusinessExperience fallback.
     const publicBusinessPage = readFileSync("app/b/[slug]/page.tsx", "utf8");
     expect(publicBusinessPage).toContain('nativeSite?.status === "PUBLISHED" && (nativeSite.publishedJson !== null || nativeSite.publishedVersion > 0)');
+    const storefrontLoader = readFileSync("lib/experience/storefront.ts", "utf8");
+    expect(storefrontLoader).toContain("unpublishedOpenPageOverlay");
+    expect(storefrontLoader).toContain("openPageDocument: { select: { publishedVersion: true } }");
   });
 });
