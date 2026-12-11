@@ -34,66 +34,89 @@ export function safeProjectText(value: unknown, max: number, required = false): 
 /** The page loader is called only after the parent MJENGO layout has verified tenant access. */
 export async function loadMjengoProjects(businessId: string) {
   try {
-    const rows = await (prisma as any).mjengoProject.findMany({
-      where: { businessId },
-      orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
-      take: 100,
-      select: {
-        id: true,
-        code: true,
-        name: true,
-        description: true,
-        clientName: true,
-        siteAddress: true,
-        status: true,
-        plannedStartAt: true,
-        plannedEndAt: true,
-        actualStartAt: true,
-        actualEndAt: true,
-        budgetKES: true,
-        createdAt: true,
-        updatedAt: true,
-        tasks: {
-          orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
-          take: 100,
-          select: {
-            id: true,
-            title: true,
-            description: true,
-            status: true,
-            priority: true,
-            assignedToName: true,
-            plannedStartAt: true,
-            dueAt: true,
-            completedAt: true,
-            estimatedCostKES: true,
-            actualCostKES: true,
-            updatedAt: true,
+    const [rows, costTotals, taskTotals] = await Promise.all([
+      (prisma as any).mjengoProject.findMany({
+        where: { businessId },
+        orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
+        take: 100,
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          description: true,
+          clientName: true,
+          siteAddress: true,
+          status: true,
+          plannedStartAt: true,
+          plannedEndAt: true,
+          actualStartAt: true,
+          actualEndAt: true,
+          budgetKES: true,
+          createdAt: true,
+          updatedAt: true,
+          tasks: {
+            orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
+            take: 100,
+            select: {
+              id: true,
+              title: true,
+              description: true,
+              status: true,
+              priority: true,
+              assignedToName: true,
+              plannedStartAt: true,
+              dueAt: true,
+              completedAt: true,
+              estimatedCostKES: true,
+              actualCostKES: true,
+              updatedAt: true,
+            },
+          },
+          costs: {
+            orderBy: [{ occurredAt: "desc" }, { createdAt: "desc" }],
+            take: 100,
+            select: {
+              id: true,
+              category: true,
+              description: true,
+              amountKES: true,
+              occurredAt: true,
+              reference: true,
+            },
           },
         },
-        costs: {
-          orderBy: [{ occurredAt: "desc" }, { createdAt: "desc" }],
-          take: 100,
-          select: {
-            id: true,
-            category: true,
-            description: true,
-            amountKES: true,
-            occurredAt: true,
-            reference: true,
-          },
-        },
-      },
-    });
+      }),
+      (prisma as any).mjengoProjectCost.groupBy({
+        by: ["projectId"],
+        where: { businessId },
+        _sum: { amountKES: true },
+      }),
+      (prisma as any).mjengoProjectTask.groupBy({
+        by: ["projectId", "status"],
+        where: { businessId },
+        _count: { _all: true },
+      }),
+    ]);
+    const costsByProject = new Map<string, number>(
+      costTotals.map((row: any) => [row.projectId, Number(row._sum.amountKES ?? 0)]),
+    );
+    const tasksByProject = new Map<string, { total: number; completed: number }>();
+    for (const row of taskTotals) {
+      const counts = tasksByProject.get(row.projectId) ?? { total: 0, completed: 0 };
+      const count = Number(row._count?._all ?? 0);
+      counts.total += count;
+      if (row.status === "DONE") counts.completed += count;
+      tasksByProject.set(row.projectId, counts);
+    }
     const projects = rows.map((project: any) => {
-      const actualCostKES = project.costs.reduce((sum: number, cost: any) => sum + Number(cost.amountKES || 0), 0);
-      const completedTasks = project.tasks.filter((task: any) => task.status === "DONE").length;
+      const actualCostKES = costsByProject.get(project.id) ?? 0;
+      const taskCounts = tasksByProject.get(project.id) ?? { total: 0, completed: 0 };
       return {
         ...project,
         actualCostKES,
         remainingBudgetKES: Number(project.budgetKES) - actualCostKES,
-        completedTasks,
-        taskCount: project.tasks.length,
+        completedTasks: taskCounts.completed,
+        taskCount: taskCounts.total,
       };
     });
     return { available: true as const, projects };
