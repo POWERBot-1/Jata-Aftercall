@@ -1013,14 +1013,16 @@ jobs:
           bash scripts/lib/prisma-cli.sh migrate deploy 2>&1 | tee /tmp/step-d1d5-migrate.log
           DEMO_FIXTURE_PASSWORD="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))')" npm run seed 2>&1 | tail -n 25
           set +e
-          npx vitest run \
+          # Run sequentially against the shared PostgreSQL 18 staging database so global worker
+          # drain tests (automation-worker-postgres.test.ts) never race with event emission tests
+          # in sibling suites sharing the same IntegrationEventRecord table.
+          npx vitest run --no-file-parallelism \
             tests/integration/automation-engine-postgres.test.ts \
             tests/integration/automation-api-routes.test.ts \
             tests/integration/automation-trigger-projection-postgres.test.ts \
             tests/integration/automation-worker-postgres.test.ts \
             tests/integration/cross-platform-journeys.test.ts \
             tests/integration/workflow-authoring-journey.test.ts \
-            tests/integration/studio-publication-state-machine-postgres.test.ts \
             tests/integration/order-route-emits-event.test.ts \
             tests/integration/booking-route-emits-event.test.ts \
             tests/integration/enquiry-emits-automation-event.test.ts \
@@ -1029,15 +1031,28 @@ jobs:
           vitest_status=${PIPESTATUS[0]}
           node scripts/ci/check-test-output.mjs /tmp/step-staging-integration.log > /tmp/step-staging-integration-check.log 2>&1
           check_status=$?
+          WEBSITE_STUDIO_POSTGRES_TESTS=1 npx vitest run \
+            tests/integration/studio-publication-state-machine-postgres.test.ts \
+            2>&1 | tee /tmp/step-staging-studio-sm.log
+          studio_status=${PIPESTATUS[0]}
+          node scripts/ci/check-test-output.mjs /tmp/step-staging-studio-sm.log > /tmp/step-staging-studio-sm-check.log 2>&1
+          studio_check_status=$?
           set -e
           cat /tmp/step-staging-integration-check.log
+          cat /tmp/step-staging-studio-sm-check.log
           if [ "$vitest_status" -ne 0 ] || [ "$check_status" -ne 0 ]; then
             node scripts/ci/report-vitest-failure.mjs /tmp/step-staging-integration.log || true
             echo "::error::FAIL: Integration Programme Postgres staging acceptance failed (vitest=${vitest_status}, check=${check_status})"
             exit 1
           fi
+          if [ "$studio_status" -ne 0 ] || [ "$studio_check_status" -ne 0 ]; then
+            node scripts/ci/report-vitest-failure.mjs /tmp/step-staging-studio-sm.log || true
+            echo "::error::FAIL: Studio publication state machine Postgres acceptance failed (vitest=${studio_status}, check=${studio_check_status})"
+            exit 1
+          fi
           summary_line="$(grep '^\[test-output\] tests:' /tmp/step-staging-integration-check.log || true) | $(grep '^\[test-output\] files:' /tmp/step-staging-integration-check.log || true)"
-          echo "::notice::Staging Integration Programme PG18 acceptance PASSED — ${summary_line//'%'/'%25'}"
+          studio_line="$(grep '^\[test-output\] tests:' /tmp/step-staging-studio-sm-check.log || true)"
+          echo "::notice::Staging Integration Programme PG18 acceptance PASSED — ${summary_line//'%'/'%25'} | Studio state machine: ${studio_line//'%'/'%25'}"
 
       - uses: actions/upload-artifact@v4
         if: always()
