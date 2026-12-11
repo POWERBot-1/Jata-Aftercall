@@ -601,6 +601,7 @@ model Business {
   mjengoProjects          MjengoProject[]
   mjengoProjectTasks      MjengoProjectTask[]
   mjengoProjectCosts      MjengoProjectCost[]
+  mjengoProjectEvents     MjengoProjectEvent[]
   erpAccounts             ErpAccount[]
   erpPeriods              ErpPeriod[]
   erpJournals             ErpJournal[]
@@ -5074,6 +5075,7 @@ model MjengoProject {
   updatedById     String?
   tasks           MjengoProjectTask[]
   costs           MjengoProjectCost[]
+  events          MjengoProjectEvent[]
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -5125,4 +5127,19 @@ model MjengoProjectCost {
 
   @@index([businessId, projectId, occurredAt])
   @@index([businessId, category, occurredAt])
+}
+
+/// Append-only audit events for project lifecycle, task progress and cost entries.
+model MjengoProjectEvent {
+  id          String   @id @default(cuid())
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  projectId   String
+  project     MjengoProject @relation(fields: [projectId, businessId], references: [id, businessId], onDelete: Cascade)
+  eventType   String
+  actorId     String
+  metadataJson String? @db.Text
+  createdAt   DateTime @default(now())
+
+  @@index([businessId, projectId, createdAt])
 }
