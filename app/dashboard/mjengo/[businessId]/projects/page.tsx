@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import MjengoProjectsWorkspace from "@/components/mjengo/MjengoProjectsWorkspace";
+import { getSession } from "@/lib/auth";
+import { requireMjengoOwner } from "@/lib/mjengo/access";
 import { loadMjengoProjects } from "@/lib/mjengo/projects";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +10,9 @@ export default async function MjengoProjects({ params }: { params: Promise<{ bus
   const { businessId: raw } = await params;
   const businessId = String(raw ?? "").trim();
   if (!businessId) notFound();
-  const result = await loadMjengoProjects(businessId);
+  const [result, session] = await Promise.all([loadMjengoProjects(businessId), getSession()]);
+  const ownerGate = await requireMjengoOwner(businessId, session);
+  const canManage = ownerGate.ok;
 
   return (
     <section aria-labelledby="mjengo-projects-heading" className="space-y-4">
@@ -24,6 +28,7 @@ export default async function MjengoProjects({ params }: { params: Promise<{ bus
         businessId={businessId}
         projects={result.projects}
         unavailable={!result.available}
+        canManage={canManage}
       />
     </section>
   );
