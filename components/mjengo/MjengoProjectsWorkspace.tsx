@@ -11,8 +11,8 @@ type Task = {
   priority: string;
   assignedToName: string | null;
   dueAt: string | Date | null;
-  estimatedCostKES: number;
-  actualCostKES: number;
+  estimatedCostKES: number | null;
+  actualCostKES: number | null;
   updatedAt: string | Date;
 };
 type Cost = {
@@ -33,9 +33,9 @@ type Project = {
   status: string;
   plannedStartAt: string | Date | null;
   plannedEndAt: string | Date | null;
-  budgetKES: number;
-  actualCostKES: number;
-  remainingBudgetKES: number;
+  budgetKES: number | null;
+  actualCostKES: number | null;
+  remainingBudgetKES: number | null;
   completedTasks: number;
   taskCount: number;
   updatedAt: string | Date;
@@ -59,11 +59,13 @@ export default function MjengoProjectsWorkspace({
   projects,
   unavailable,
   canManage,
+  canViewFinancials,
 }: {
   businessId: string;
   projects: Project[];
   unavailable: boolean;
   canManage: boolean;
+  canViewFinancials: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -167,7 +169,7 @@ export default function MjengoProjectsWorkspace({
             <label className="grid gap-1 text-sm">Site / location<input name="siteAddress" maxLength={500} className="rounded-sm border p-2" /></label>
             <label className="grid gap-1 text-sm">Planned start<input type="date" name="plannedStartAt" className="rounded-sm border p-2" /></label>
             <label className="grid gap-1 text-sm">Planned finish<input type="date" name="plannedEndAt" className="rounded-sm border p-2" /></label>
-            <label className="grid gap-1 text-sm">Budget (KES)<input type="number" min="0" max="2000000000" step="1" defaultValue="0" name="budgetKES" className="rounded-sm border p-2" /></label>
+            {canViewFinancials ? <label className="grid gap-1 text-sm">Budget (KES)<input type="number" min="0" max="2000000000" step="1" defaultValue="0" name="budgetKES" className="rounded-sm border p-2" /></label> : null}
             <label className="grid gap-1 text-sm sm:col-span-2">Scope / notes<textarea name="description" maxLength={4000} rows={2} className="rounded-sm border p-2" /></label>
             <button disabled={busy || unavailable} className="rounded-sm bg-black px-4 py-2 text-sm font-medium text-white disabled:opacity-50">Create project</button>
           </form>
@@ -202,11 +204,16 @@ export default function MjengoProjectsWorkspace({
             </div>
             {project.description ? <p className="mt-2 text-sm">{project.description}</p> : null}
             <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div><dt className="text-xs text-muted-foreground">Budget</dt><dd className="font-semibold">{money(project.budgetKES)}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Recorded costs</dt><dd className="font-semibold">{money(project.actualCostKES)}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Budget balance</dt><dd className="font-semibold">{money(project.remainingBudgetKES)}</dd></div>
+              {canViewFinancials ? (
+                <>
+                  <div><dt className="text-xs text-muted-foreground">Budget</dt><dd className="font-semibold">{money(project.budgetKES ?? 0)}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Recorded costs</dt><dd className="font-semibold">{money(project.actualCostKES ?? 0)}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Budget balance</dt><dd className="font-semibold">{money(project.remainingBudgetKES ?? 0)}</dd></div>
+                </>
+              ) : null}
               <div><dt className="text-xs text-muted-foreground">Tasks complete</dt><dd className="font-semibold">{project.completedTasks}/{project.taskCount}</dd></div>
             </dl>
+            {!canViewFinancials ? <p className="mt-2 text-xs text-muted-foreground">Project budgets and cost details are restricted to business owner/admin roles.</p> : null}
             <p className="mt-2 text-xs text-muted-foreground">Planned: {dateValue(project.plannedStartAt)} → {dateValue(project.plannedEndAt)}</p>
 
             <div className="mt-5 grid gap-4 lg:grid-cols-2">
@@ -215,7 +222,7 @@ export default function MjengoProjectsWorkspace({
                 <ul className="mt-2 space-y-2 text-sm">
                   {project.tasks.map((task) => (
                     <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-                      <span><strong>{task.title}</strong><span className="block text-xs text-muted-foreground">{task.assignedToName || "Unassigned"} · {task.priority} · due {dateValue(task.dueAt)} · estimate {money(task.estimatedCostKES)}</span></span>
+                      <span><strong>{task.title}</strong><span className="block text-xs text-muted-foreground">{task.assignedToName || "Unassigned"} · {task.priority} · due {dateValue(task.dueAt)}{canViewFinancials ? ` · estimate ${money(task.estimatedCostKES ?? 0)}` : ""}</span></span>
                       {canManage ? (
                         <select value={task.status} disabled={busy || ["COMPLETED", "CANCELLED"].includes(project.status) || task.status === "DONE"} onChange={(event) => send(
                           `/api/mjengo/${encodeURIComponent(businessId)}/projects/${encodeURIComponent(project.id)}/tasks/${encodeURIComponent(task.id)}`,
@@ -247,16 +254,18 @@ export default function MjengoProjectsWorkspace({
 
               <div>
                 <h5 className="font-medium">Resources & cost ledger</h5>
-                <ul className="mt-2 space-y-2 text-sm">
-                  {project.costs.map((cost) => (
+                {canViewFinancials ? (
+                  <ul className="mt-2 space-y-2 text-sm">
+                    {project.costs.map((cost) => (
                     <li key={cost.id} className="flex justify-between gap-3 border-t pt-2">
                       <span>{cost.description}<span className="block text-xs text-muted-foreground">{cost.category} · {dateValue(cost.occurredAt)}{cost.reference ? ` · ${cost.reference}` : ""}</span></span>
                       <strong className="whitespace-nowrap">{money(cost.amountKES)}</strong>
                     </li>
                   ))}
-                  {project.costs.length === 0 ? <li className="text-muted-foreground">No resource costs recorded.</li> : null}
-                </ul>
-                {canManage ? (
+                    {project.costs.length === 0 ? <li className="text-muted-foreground">No resource costs recorded.</li> : null}
+                  </ul>
+                ) : <p className="mt-2 text-sm text-muted-foreground">Financial cost details are restricted to business owner/admin roles.</p>}
+                {canManage && canViewFinancials ? (
                   <form className="mt-3 grid gap-2 rounded-sm bg-muted/30 p-3" onSubmit={(event) => createCost(event, project.id)}>
                     <label className="grid gap-1 text-xs">Cost category<select name="category" defaultValue="MATERIALS" className="rounded-sm border p-2 text-sm">{costCategories.map((v) => <option key={v}>{v}</option>)}</select></label>
                     <label className="grid gap-1 text-xs">Description<input required name="description" maxLength={1000} className="rounded-sm border p-2 text-sm" /></label>
