@@ -47,7 +47,12 @@ const taskStatuses = ["TODO", "IN_PROGRESS", "BLOCKED", "DONE"];
 const projectStatuses = ["PLANNED", "ACTIVE", "ON_HOLD", "COMPLETED", "CANCELLED"];
 const costCategories = ["MATERIALS", "LABOUR", "EQUIPMENT", "TRANSPORT", "OTHER"];
 const money = (value: number) => new Intl.NumberFormat("en-KE", { style: "currency", currency: "KES", maximumFractionDigits: 0 }).format(value);
-const dateValue = (value: string | Date | null) => value ? new Date(value).toISOString().slice(0, 10) : "—";
+const dateValue = (value: string | Date | null) => {
+  if (!value) return "—";
+  const date = value instanceof Date ? value : new Date(value);
+  return date.toISOString().slice(0, 10);
+};
+const isoDate = (value: string | Date) => value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 
 export default function MjengoProjectsWorkspace({
   businessId,
@@ -188,7 +193,7 @@ export default function MjengoProjectsWorkspace({
                   <select value={project.status} disabled={busy || ["COMPLETED", "CANCELLED"].includes(project.status)} onChange={(event) => send(
                     `/api/mjengo/${encodeURIComponent(businessId)}/projects/${encodeURIComponent(project.id)}`,
                     "PATCH",
-                    { status: event.target.value, expectedUpdatedAt: new Date(project.updatedAt).toISOString() },
+                    { status: event.target.value, expectedUpdatedAt: isoDate(project.updatedAt) },
                   )} className="rounded-sm border p-2 text-sm">
                     {projectStatuses.map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}
                   </select>
@@ -215,7 +220,7 @@ export default function MjengoProjectsWorkspace({
                         <select value={task.status} disabled={busy || ["COMPLETED", "CANCELLED"].includes(project.status) || task.status === "DONE"} onChange={(event) => send(
                           `/api/mjengo/${encodeURIComponent(businessId)}/projects/${encodeURIComponent(project.id)}/tasks/${encodeURIComponent(task.id)}`,
                           "PATCH",
-                          { status: event.target.value, expectedUpdatedAt: new Date(task.updatedAt).toISOString() },
+                          { status: event.target.value, expectedUpdatedAt: isoDate(task.updatedAt) },
                         )} className="rounded-sm border p-1 text-xs">
                           {taskStatuses.map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}
                         </select>
