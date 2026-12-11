@@ -598,6 +598,9 @@ model Business {
   mjengoPayrollRuns       MjengoPayrollRun[]
   mjengoPayrollLines      MjengoPayrollLine[]
   mjengoPayrollEvents     MjengoPayrollEvent[]
+  mjengoProjects          MjengoProject[]
+  mjengoProjectTasks      MjengoProjectTask[]
+  mjengoProjectCosts      MjengoProjectCost[]
   erpAccounts             ErpAccount[]
   erpPeriods              ErpPeriod[]
   erpJournals             ErpJournal[]
@@ -5049,4 +5052,77 @@ model MjengoPayrollEvent {
 
   @@index([businessId, createdAt])
   @@index([runId, createdAt])
+}
+
+/// Tenant-scoped construction project. Budgets are owner-entered estimates, not payment authority.
+model MjengoProject {
+  id              String   @id @default(cuid())
+  businessId      String
+  business        Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  code            String?
+  name            String
+  description     String?  @db.Text
+  clientName      String?
+  siteAddress     String?  @db.Text
+  status          String   @default("PLANNED")
+  plannedStartAt  DateTime?
+  plannedEndAt    DateTime?
+  actualStartAt   DateTime?
+  actualEndAt     DateTime?
+  budgetKES       Int      @default(0)
+  createdById     String
+  updatedById     String?
+  tasks           MjengoProjectTask[]
+  costs           MjengoProjectCost[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([id, businessId])
+  @@unique([businessId, code])
+  @@index([businessId, status, plannedStartAt])
+  @@index([businessId, updatedAt])
+}
+
+/// Project work plan. Assigned names are snapshots; payroll/staff records remain separate.
+model MjengoProjectTask {
+  id                 String   @id @default(cuid())
+  businessId         String
+  business           Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  projectId          String
+  project            MjengoProject @relation(fields: [projectId, businessId], references: [id, businessId], onDelete: Cascade)
+  title              String
+  description        String?  @db.Text
+  status             String   @default("TODO")
+  priority           String   @default("NORMAL")
+  assignedToName     String?
+  plannedStartAt     DateTime?
+  dueAt              DateTime?
+  completedAt        DateTime?
+  estimatedCostKES   Int      @default(0)
+  actualCostKES      Int      @default(0)
+  createdById        String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([businessId, projectId, status])
+  @@index([businessId, dueAt])
+}
+
+/// Append-only project cost/resource record; corrections are separate offsetting records.
+model MjengoProjectCost {
+  id          String   @id @default(cuid())
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  projectId   String
+  project     MjengoProject @relation(fields: [projectId, businessId], references: [id, businessId], onDelete: Cascade)
+  category    String
+  description String   @db.Text
+  amountKES   Int
+  occurredAt  DateTime @default(now())
+  reference   String?
+  recordedById String
+  createdAt   DateTime @default(now())
+
+  @@index([businessId, projectId, occurredAt])
+  @@index([businessId, category, occurredAt])
 }
