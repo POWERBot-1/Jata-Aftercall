@@ -126,6 +126,11 @@ export async function loadMjengoProjects(
       const taskCounts = tasksByProject.get(project.id) ?? { total: 0, completed: 0 };
       return {
         ...project,
+        tasks: project.tasks.map((task: any) => ({
+          ...task,
+          estimatedCostKES: includeFinancials ? Number(task.estimatedCostKES ?? 0) : null,
+          actualCostKES: includeFinancials ? Number(task.actualCostKES ?? 0) : null,
+        })),
         budgetKES,
         costs: includeFinancials ? project.costs : [],
         actualCostKES,
