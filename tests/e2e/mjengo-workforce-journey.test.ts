@@ -157,6 +157,7 @@ describe.skipIf(!enabled)("MJENGO operating workspace, projects, payroll and ref
     expect(overviewText).toContain("Sales, last 30 days");
     expect(overviewText).toContain("Stock items");
     expect(overviewText).toContain("Customer credit");
+    expect(overviewText).toContain("Active projects");
     expect(overviewText).toContain("Reports");
   }, 120_000);
 
