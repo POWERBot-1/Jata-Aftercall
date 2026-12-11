@@ -45,8 +45,12 @@ export async function PATCH(req: Request, context: Context) {
 
   try {
     const result = await prisma.$transaction(async (tx: any) => {
-      const current = await tx.mjengoProjectTask.findFirst({ where: { id: taskId, projectId, businessId } });
+      const current = await tx.mjengoProjectTask.findFirst({
+        where: { id: taskId, projectId, businessId },
+        include: { project: { select: { status: true } } },
+      });
       if (!current) return { kind: "missing" as const };
+      if (["COMPLETED", "CANCELLED"].includes(current.project.status)) return { kind: "closed" as const };
       if (new Date(current.updatedAt).getTime() !== expectedUpdatedAt.getTime()) return { kind: "stale" as const };
       if (status !== current.status && !transitions[current.status]?.includes(status)) {
         return { kind: "transition" as const, currentStatus: current.status };
@@ -67,6 +71,7 @@ export async function PATCH(req: Request, context: Context) {
       return { kind: "updated" as const, task };
     });
     if (result.kind === "missing") return reply({ error: "Project task not found." }, 404);
+    if (result.kind === "closed") return reply({ error: "Task progress cannot change after project completion or cancellation." }, 409);
     if (result.kind === "stale") return reply({ error: "Task changed in another session. Refresh before updating." }, 409);
     if (result.kind === "transition") return reply({ error: `Task cannot move from ${result.currentStatus} to ${status}.` }, 409);
     return reply({ task: result.task, unchanged: result.kind === "unchanged" });
