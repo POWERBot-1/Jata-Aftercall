@@ -327,8 +327,8 @@ describe("JATA Autopilot closed-loop execution, rollback & strict tenant isolati
       status: "ACTIVE",
       planKey: "JATA_AUTOPILOT",
       startAt: new Date("2026-10-10T00:00:00Z"),
-      expiresAt: new Date("2026-11-10T00:00:00Z"),
-      graceUntil: new Date("2026-11-13T00:00:00Z"),
+      expiresAt: new Date("2099-11-10T00:00:00Z"),
+      graceUntil: new Date("2099-11-13T00:00:00Z"),
     });
 
     state.unanswered.set("uq_1", {

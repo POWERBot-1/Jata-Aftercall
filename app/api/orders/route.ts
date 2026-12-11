@@ -16,6 +16,7 @@ import {
   type OrderState,
 } from "@/lib/order";
 import { getExtendedAIConfig } from "@/lib/ai-config";
+import { emitOrderCreated } from "@/lib/automation/enquiryEvents";
 
 function sanitizeText(value: unknown, max = 300) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -130,6 +131,15 @@ export async function POST(req: Request) {
         actorId: auth.user.id,
       });
 
+      // The authoritative path is the one the AI Front Desk and the structured storefront use,
+      // so it needs the same announcement as the simple path — without it, the majority of real
+      // orders would never reach a workflow. A preview creates no order (its id is
+      // `preview_<ref>`), so announcing it would tell a workflow about something that does not
+      // exist. Idempotent replays are likewise already announced.
+      if (!preview && !created.idempotent) {
+        await emitOrderCreated({ businessId, orderId: created.id });
+      }
+
       return NextResponse.json(
         {
           order: {
@@ -172,6 +182,11 @@ export async function POST(req: Request) {
       targetId: order.id,
       metadata: { businessId, orderReference, totalKES },
     });
+
+    // Announce the committed order to the automation engine. Deliberately after the order row
+    // exists and outside the response path's failure domain: `emitOrderCreated` never throws, so
+    // a bad minute in the event table cannot cost the customer their order.
+    await emitOrderCreated({ businessId, orderId: order.id });
 
     return NextResponse.json(
       { order: { ...order, stage: deriveOrderStage(order) } },

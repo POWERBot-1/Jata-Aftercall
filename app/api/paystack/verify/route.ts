@@ -10,6 +10,7 @@ import { POS_PLAN_KEY } from "@/lib/pos/entitlement";
 import { MJENGO_PLAN_KEY } from "@/lib/mjengo/entitlement";
 import { isAutopilotPlanKey } from "@/lib/autopilot/entitlement";
 import { verifyOrderPayment } from "@/lib/experience/payments";
+import { emitPaymentVerified } from "@/lib/automation/enquiryEvents";
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -135,6 +136,13 @@ export async function GET(req: Request) {
       paystackId: String(transaction.id), providerConfirmedAt: transaction.paid_at, raw: { status: transaction.status, reference: transaction.reference, amount: transaction.amount, currency: transaction.currency, id: transaction.id },
     });
     await logAudit({ actorId: payment.userId, action: "PAYMENT_VERIFIED", targetType: "PAYMENT", targetId: payment.id });
+    // Announce only a genuinely provider-verified settlement. `activateSubscriptionForPayment`
+    // writes through a compare-and-set, so a replay that settled nothing reports
+    // `alreadySettled` and is deliberately not re-announced here — an idempotent settlement must
+    // not become a duplicate `payment.verified` event.
+    if (!settled.alreadySettled && payment.businessId) {
+      await emitPaymentVerified({ businessId: payment.businessId, paymentId: payment.id });
+    }
     return NextResponse.json({ status: "PAID", subscriptionStatus: (settled.subscription as { status?: string } | null)?.status ?? "ACTIVE", idempotent: settled.alreadySettled, ...posReturn });
   } catch {
     console.error("payment verification failed");

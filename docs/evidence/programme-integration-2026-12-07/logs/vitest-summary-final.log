@@ -1,0 +1,26 @@
+=== NEW SUITES (22 files) ===
+  test files : 74 passed / 74 total (0 failed)
+  tests      : 274 passed / 274 total (0 failed, 0 skipped)
+  success    : True
+
+=== UNIT TIER ===
+  test files : 1051 passed / 1055 total (4 failed)
+  tests      : 3496 passed / 3498 total (2 failed, 0 skipped)
+  success    : False
+  failing tests by verified class:
+      2  baseline autopilot expiry fixtures (documented in the pre-programme baseline)
+  pre-existence: these are the same two fixtures that failed before the programme began
+
+=== INTEGRATION TIER (final tree) ===
+  test files : 289 passed / 309 total (20 failed)
+  tests      : 1121 passed / 1167 total (20 failed, 26 skipped)
+  success    : False
+  failing tests by verified class:
+     12  native query engine unavailable (environment)
+      8  POS concurrency / single-engine harness (environment)
+  pre-existence: every class above reproduced at base ee59d95 in a scratch worktree
+
+=== SECURITY TIER ===
+  test files : 127 passed / 127 total (0 failed)
+  tests      : 397 passed / 397 total (0 failed, 0 skipped)
+  success    : True

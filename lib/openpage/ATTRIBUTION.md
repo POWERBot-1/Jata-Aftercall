@@ -35,3 +35,38 @@ adapted for Next.js 16 / React 18 and for JATA's server/client boundaries:
   invented content and must never be presented as a real business's facts.
 
 The upstream MIT license is retained verbatim at `lib/openpage/LICENSE`.
+
+## Capability audit — 2026-12-07 integration programme
+
+The studio's capability surface was re-audited against the pinned upstream SHA
+(`9818eb4`, `buildingopen/openpage`) rather than against a summary, because the summary
+that circulated ("19 block types") understated the surface by an order of magnitude.
+
+**Counted from upstream source:**
+
+| Surface | Count | Source |
+| --- | --- | --- |
+| Block types | 19 | `src/blocks/registry.tsx` renderer map |
+| Block variants | 42 | `src/lib/block-metadata.ts` `variants` arrays |
+| Theme presets | 10 | `src/lib/theme-presets.ts` |
+| Editing capabilities | 13 | `src/editor/*`, `src/store/*`, `src/lib/useKeyboardShortcuts.ts` |
+| Generation / publishing | 2 | `api/generate.ts`, `api/deploy.ts` |
+
+**JATA's status per surface** is machine-readable at `lib/studio/capabilityInventory.ts` and
+asserted by `tests/unit/studio-editor-capabilities.test.ts` and
+`tests/unit/studio-design-tokens.test.ts`:
+
+- 19/19 block types and 42/42 variants are implemented and renderer-verified.
+- 10/10 theme presets are implemented.
+- 12/15 editor/generation/publishing capabilities are implemented; the three exceptions are
+  recorded with a stated gap and are deliberate product decisions, not omissions:
+  - **Static HTML export** (`src/lib/export-html.ts`) — not carried over. JATA renders sites
+    itself; a second export path would create a second source of truth for the customer's
+    site. Publish is the supported route.
+  - **Pexels stock-photo search** (`api/pexels.ts`) — replaced by the JATA media library.
+    Upstream's proxy needed a third-party key in the deploy environment.
+  - **Auto-deploy function** (`api/deploy.ts`) — replaced by JATA's own publish pipeline,
+    which owns draft/published separation and entitlement checks.
+
+Nothing from the upstream Vite app shell, browser-stored AI keys or sample content was
+imported, as recorded above. The MIT licence remains verbatim at `lib/openpage/LICENSE`.

@@ -11,6 +11,7 @@ import { hasVerifiedPublicationRight, canSetPublished } from "@/lib/publication"
 import { hasTeamFreeAccessForBusiness } from "@/lib/team-access";
 import { logAudit } from "@/lib/audit";
 import { canTransitionStudioSite } from "@/lib/experience/publication-state";
+import { emitWebsitePublished } from "@/lib/automation/enquiryEvents";
 
 export const dynamic = "force-dynamic";
 
@@ -193,6 +194,10 @@ export async function POST(request: Request) {
     if (!result) return NextResponse.json({ error: "The draft or publication changed during publish. Reload and try again.", code: "website_publish_conflict" }, { status: 409 });
 
     await logAudit({ actorId: session.userId, action: "STUDIO_WEBSITE_PUBLISHED", targetType: "STUDIO_WEBSITE", targetId: websiteId, metadata: { businessId: business.id, websiteId, version: nextVersion, slug: website.slug } });
+    // The cross-platform link: publication reaches the automation engine. Fail-soft and after
+    // the commit — a site that is already live must not be reported as a failed publish because
+    // the event table had a bad minute.
+    await emitWebsitePublished({ businessId: business.id, websiteId, version: nextVersion });
     await syncInteractiveEntitlement(business.id);
     return NextResponse.json({ published: true, websiteId, version: nextVersion, publishedAt, url: website.isDefault ? `/b/${business.slug}` : `/b/${business.slug}/${website.slug}` });
   } catch (error) {
