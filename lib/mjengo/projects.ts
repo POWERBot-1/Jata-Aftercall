@@ -124,3 +124,24 @@ export async function loadMjengoProjects(businessId: string) {
     return { available: false as const, projects: [] as any[] };
   }
 }
+
+
+export async function loadMjengoProjectSummary(businessId: string) {
+  try {
+    const [total, active, planned, costs] = await Promise.all([
+      (prisma as any).mjengoProject.count({ where: { businessId } }),
+      (prisma as any).mjengoProject.count({ where: { businessId, status: "ACTIVE" } }),
+      (prisma as any).mjengoProject.count({ where: { businessId, status: "PLANNED" } }),
+      (prisma as any).mjengoProjectCost.aggregate({ where: { businessId }, _sum: { amountKES: true } }),
+    ]);
+    return {
+      available: true as const,
+      total,
+      active,
+      planned,
+      actualCostKES: Number(costs?._sum?.amountKES ?? 0),
+    };
+  } catch {
+    return { available: false as const, total: null, active: null, planned: null, actualCostKES: null };
+  }
+}
