@@ -12,6 +12,7 @@ import { normalizeExperienceDocument } from "@/lib/experience/document";
 import { bookingEndAt, contractBookingMarker, dayWindowInZone, freeSlotsFor, parseAvailability, validateBookingRequest } from "@/lib/experience/booking";
 import { initializeOrderPayment, notifyNewBooking, PAYMENT_PURPOSE } from "@/lib/experience/payments";
 import { recordEvent, hashSession } from "@/lib/analytics";
+import { emitBookingRequested } from "@/lib/automation/enquiryEvents";
 import { rateLimitByIdentity, trustedClientIp } from "@/lib/rate-limit";
 import { sanitizeText } from "@/lib/validation";
 import { containsInlineImageDataUrl, INLINE_MEDIA_PERSISTENCE_CODE, INLINE_MEDIA_PERSISTENCE_MESSAGE } from "@/lib/media/persistence-policy";
@@ -180,6 +181,9 @@ export async function POST(req: Request) {
 
     const sessionHash = hashSession({ ip, userAgent: req.headers.get("user-agent") });
     await recordEvent({ businessId: business.id, eventType: "BOOKING_CREATED", ip, userAgent: req.headers.get("user-agent"), sessionHash, subjectId: serviceId || itemId || booking.id });
+    // Announce the committed booking. Fail-soft: the customer's slot is already reserved, and a
+    // notification problem must not turn a successful booking into an error page.
+    await emitBookingRequested({ businessId: business.id, bookingId: booking.id });
     await notifyNewBooking({ businessId: business.id, customerName: booking.serviceName ? String(body.customerName) : "A customer", serviceName: booking.serviceName, startAt: booking.startAt, bookingId: booking.id });
 
     let authorizationUrl: string | null = null;

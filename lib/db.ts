@@ -297,6 +297,19 @@ function createFallbackPrisma(): any {
     studioWebsiteVersion: emptyModel(),
     studioWebsiteDraftRevision: emptyModel(),
     studioWebsiteMember: emptyModel(),
+    // Automation Engine and Front Desk graph runtime (integration programme). Same offline
+    // contract as every other model: reads are empty, writes refuse. Without these entries a
+    // build with no generated client throws a TypeError on first touch instead of degrading to
+    // an empty queue, which `scripts/erp/check-models.ts` fails on by design.
+    automationWorkflow: emptyModel(),
+    automationWorkflowTrigger: emptyModel(),
+    automationWorkflowRun: emptyModel(),
+    automationWorkflowStep: emptyModel(),
+    automationCredential: emptyModel(),
+    frontDeskAgent: emptyModel(),
+    frontDeskGraphCheckpoint: emptyModel(),
+    integrationEventRecord: emptyModel(),
+    integrationAuditEvent: emptyModel(),
     experienceVersion: {
       findMany: async () => [],
       findUnique: async () => null,
@@ -625,6 +638,10 @@ function createFallbackPrisma(): any {
     agentAdminNotificationReview: emptyModel(),
     agentAdminNotificationAttempt: emptyModel(),
     agentAdminNotificationCallback: emptyModel(),
+    // Product lifecycle execution ledger. Offline reads are empty and writes refuse.
+    productLifecycleExecutionRun: emptyModel(),
+    productLifecycleExecutionTask: emptyModel(),
+    productLifecycleExecutionEvent: emptyModel(),
     agentReferralReportSnapshot: emptyModel(),
     agentReferralReportRevision: emptyModel(),
     agentReferralReportMember: emptyModel(),
@@ -706,10 +723,6 @@ function createFallbackPrisma(): any {
     loyaltyReward: emptyModel(),
     loyaltyRewardRedemption: emptyModel(),
     businessHubActivity: emptyModel(),
-    // Product lifecycle execution ledger. Offline reads are empty and writes refuse.
-    productLifecycleExecutionRun: emptyModel(),
-    productLifecycleExecutionTask: emptyModel(),
-    productLifecycleExecutionEvent: emptyModel(),
   };
   return stub;
 }

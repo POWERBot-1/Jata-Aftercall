@@ -75,6 +75,17 @@ export type AIOperationalDiagnostics = {
   toolsInvoked: AIToolName[];
   conflicts: KnowledgeConflict[];
   knowledgeVersion: number;
+  /**
+   * Stateful-orchestration evidence, present only when a turn ran through the AI Front Desk
+   * graph runtime (lib/frontdesk-graph). Additive and optional so every existing caller and
+   * test that constructs diagnostics by hand keeps compiling unchanged.
+   */
+  graph?: {
+    outcome: string | null;
+    steps: string[];
+    effects: string[];
+    interrupted: string | null;
+  } | null;
 };
 
 export type AIFrontDeskTurnResult = {
@@ -1341,6 +1352,22 @@ async function finalizeTurn(params: {
       missingBusinessInfo: params.responseType === "UNKNOWN",
       eventType: `TURN_${params.responseType}`,
     });
+  }
+
+  // A handoff is the moment the owner's attention is genuinely needed, so it is worth an event.
+  // Emitted only on a real (non-preview) turn, and only when the escalation is new: a turn that
+  // re-escalates an already-waiting conversation should not page the owner twice for the same
+  // customer. Fail-soft — a notification problem must never break the customer's conversation.
+  if (!params.preview && params.escalatedToHuman && params.conv.status !== "WAITING_FOR_HUMAN") {
+    try {
+      const { emitConversationHandoff } = await import("./automation/enquiryEvents");
+      await emitConversationHandoff({
+        businessId: params.conv.businessId,
+        conversationId: updatedConv.conversationId,
+      });
+    } catch {
+      // The emitter is already fail-soft; this guard covers a module-load failure.
+    }
   }
 
   return {

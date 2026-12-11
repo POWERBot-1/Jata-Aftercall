@@ -684,6 +684,16 @@ model Business {
   hubActivities      BusinessHubActivity[]
   studioWorkspaceLink StudioWorkspaceBusiness?
 
+  // ── Integration Programme (2026-12): automation engine, AI Front Desk graphs, shared audit ──
+  automationWorkflows        AutomationWorkflow[]
+  automationWorkflowTriggers AutomationWorkflowTrigger[]
+  automationWorkflowRuns     AutomationWorkflowRun[]
+  automationCredentials      AutomationCredential[]
+  frontDeskAgents            FrontDeskAgent[]
+  frontDeskCheckpoints       FrontDeskGraphCheckpoint[]
+  integrationAuditEvents     IntegrationAuditEvent[]
+  integrationEventRecords    IntegrationEventRecord[]
+
   @@index([ownerId])
   @@index([slug])
 }
@@ -4878,6 +4888,287 @@ model StudioWebsiteMember {
   @@unique([websiteId, userId])
   @@index([userId, status])
   @@index([websiteId, status])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════
+// JATA AFTERCALL — Integration Programme (2026-12)
+//
+// Shared persistence for the three workstreams coordinated by the master orchestrator:
+//   • Automation Engine  (n8n-derived workflow model, execution lifecycle, credentials)
+//   • AI Front Desk      (Mastra-derived agent registry + LangGraph-derived graph checkpoints)
+//   • Cross-platform     (integration audit, outbox/inbox, shared idempotency)
+//
+// Every table is tenant-scoped by `businessId` and cascades on Business deletion. No table
+// here stores a provider secret in plaintext: `AutomationCredential.sealedSecret` holds an
+// AES-256-GCM envelope produced by lib/automation/credentialVault.ts, and the encryption key
+// never lives in the database.
+// ═══════════════════════════════════════════════════════════════════════════════════════════
+
+/// A tenant-owned automation workflow. Mirrors n8n's workflow document shape closely enough
+/// that an exported n8n workflow can be adapted, while staying inside JATA's tenant model.
+model AutomationWorkflow {
+  id          String   @id @default(cuid())
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name        String
+  description String?  @db.Text
+  /// DRAFT | ACTIVE | PAUSED | ARCHIVED
+  status      String   @default("DRAFT")
+  /// Monotonic version of the workflow document; bumped on every saved change.
+  version     Int      @default(1)
+  /// Schema version of `definitionJson` so an old document is never mis-read by new code.
+  schemaVersion Int    @default(1)
+  /// The workflow document: { nodes: NodeDefinition[], connections: Connection[] , settings }
+  definitionJson String @db.Text
+  /// Validation report from the last save/validate. A workflow with errors cannot be ACTIVE.
+  validationJson String? @db.Text
+  /// When true the engine may execute this workflow; requires status ACTIVE + zero errors.
+  isEnabled   Boolean  @default(false)
+  /// Max nodes executed per run; protects against loops that never reach a terminal node.
+  maxSteps    Int      @default(100)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  runs        AutomationWorkflowRun[]
+  triggers    AutomationWorkflowTrigger[]
+  credentials AutomationCredential[]
+
+  @@unique([businessId, name])
+  @@index([businessId, status])
+  @@index([businessId, isEnabled])
+}
+
+/// A trigger binding. One workflow may listen for many events; an event may fan out to many
+/// workflows. `eventType` supports exact names and the wildcard suffix `*`.
+model AutomationWorkflowTrigger {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  workflowId String
+  workflow   AutomationWorkflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  /// EVENT | WEBHOOK | SCHEDULE | MANUAL
+  kind       String
+  /// Event type (e.g. `enquiry.created`, `order.*`) for EVENT triggers, or a schedule spec
+  /// such as `every:15m` for SCHEDULE triggers.
+  eventType  String?
+  /// Cron-like minute interval for SCHEDULE triggers (5..1440).
+  intervalMinutes Int?
+  isEnabled  Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([workflowId, kind, eventType, intervalMinutes], map: "AutomationWorkflowTrigger_workflow_kind_event_interval_key")
+  @@index([businessId, kind, isEnabled])
+  @@index([eventType, isEnabled])
+}
+
+/// One execution of one workflow. The row is created before any node runs so that a crashed
+/// worker leaves durable evidence instead of a silent disappearance.
+model AutomationWorkflowRun {
+  id            String   @id @default(cuid())
+  businessId    String
+  business      Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  workflowId    String
+  workflow      AutomationWorkflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  workflowVersion Int
+  /// PENDING | RUNNING | WAITING | SUCCEEDED | FAILED | CANCELLED
+  status        String   @default("PENDING")
+  /// MANUAL | EVENT | WEBHOOK | SCHEDULE | REPLAY
+  triggerKind   String   @default("MANUAL")
+  triggerEventId String?
+  correlationId String
+  /// Idempotency key for the (workflow, trigger) pair; a duplicate enqueue is refused.
+  idempotencyKey String
+  attempt       Int      @default(1)
+  maxAttempts   Int      @default(3)
+  /// Node id currently executing or last executed — lets a resumed run continue, not restart.
+  cursorNodeId  String?
+  /// Per-node checkpoint state so a retry resumes instead of replaying side effects.
+  checkpointJson String? @db.Text
+  inputJson     String?  @db.Text
+  outputJson    String?  @db.Text
+  errorCode     String?
+  errorMessage  String?  @db.Text
+  availableAt   DateTime @default(now())
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  durationMs    Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  steps AutomationWorkflowStep[]
+
+  @@unique([businessId, idempotencyKey])
+  @@index([businessId, status, availableAt])
+  @@index([workflowId, createdAt])
+  @@index([businessId, correlationId])
+}
+
+/// Per-node execution evidence. Append-only; each row records the node's verified outcome.
+model AutomationWorkflowStep {
+  id        String   @id @default(cuid())
+  runId     String
+  run       AutomationWorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  businessId String
+  nodeId    String
+  nodeType  String
+  sequence  Int
+  /// SUCCEEDED | FAILED | SKIPPED | WAITING
+  status    String
+  attempt   Int      @default(1)
+  inputJson  String? @db.Text
+  outputJson String? @db.Text
+  errorCode  String?
+  errorMessage String? @db.Text
+  durationMs Int?
+  startedAt  DateTime @default(now())
+  finishedAt DateTime?
+
+  @@unique([runId, nodeId, attempt, sequence])
+  @@index([runId, sequence])
+  @@index([businessId, nodeType, status])
+}
+
+/// A tenant-owned credential reference. The secret itself is sealed with AES-256-GCM before
+/// it reaches this row; `redactedHint` is the only thing ever shown back to the owner.
+model AutomationCredential {
+  id           String   @id @default(cuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  workflowId   String?
+  workflow     AutomationWorkflow? @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+  name         String
+  /// e.g. HTTP_HEADER, BEARER, BASIC, API_KEY
+  kind         String
+  /// Non-secret locator so the owner recognises the credential (last 4 chars, host, etc.)
+  redactedHint String
+  /// AES-256-GCM envelope: v1.<iv-b64>.<ciphertext-b64>.<tag-b64>
+  sealedSecret String   @db.Text
+  /// Key version, so a rotation re-seals without changing the reference.
+  keyVersion   Int      @default(1)
+  rotatedAt    DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([businessId, name])
+  @@index([businessId, workflowId])
+}
+
+/// Mastra-derived agent registration for the AI Front Desk. The agent *configuration* is
+/// tenant data; the business facts it may speak about are not — those stay in the Business
+/// Brain and are always read through authoritative JATA services.
+model FrontDeskAgent {
+  id           String   @id @default(cuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  agentKey     String
+  name         String
+  /// Persona instructions appended to the immutable platform guardrails. Never replaces them.
+  instructions String   @db.Text
+  /// Model routing key resolved by lib/ai/registry.ts; never a provider secret.
+  modelKey     String?
+  /// JSON array of tool names from AI_TOOL_REGISTRY that this agent may request.
+  allowedToolsJson String @db.Text
+  /// JSON array of language codes the agent must handle (en, sw, sheng).
+  languagesJson String  @db.Text
+  /// Never above the platform ceiling; enforced on write and on execute.
+  maxSteps     Int      @default(6)
+  isEnabled    Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([businessId, agentKey])
+  @@index([businessId, isEnabled])
+}
+
+/// A LangGraph-derived durable graph checkpoint. One row per (thread, step). This is what
+/// makes a conversation resumable after a crash, a deploy or a human handoff.
+model FrontDeskGraphCheckpoint {
+  id            String   @id @default(cuid())
+  businessId    String
+  business      Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  /// Conversation thread. Tenant-scoped: (businessId, threadId) is the only valid lookup.
+  threadId      String
+  /// Monotonic step index within the thread.
+  step          Int
+  /// Graph node the runtime is at (or was interrupted at).
+  node          String
+  /// ACTIVE | INTERRUPTED | COMPLETED | FAILED
+  status        String   @default("ACTIVE")
+  /// Serialized graph state: messages, collected slots, tool results, interrupt payload.
+  stateJson     String   @db.Text
+  correlationId String
+  /// Idempotency key of the customer turn that produced this checkpoint.
+  idempotencyKey String?
+  createdAt     DateTime @default(now())
+
+  @@unique([businessId, threadId, step])
+  @@index([businessId, threadId, createdAt])
+  @@index([businessId, status])
+}
+
+/// Shared integration audit trail. Product-level operational evidence (who did what, with
+/// which correlation id, and what it produced). Secrets are redacted before insert.
+model IntegrationAuditEvent {
+  id            String   @id @default(cuid())
+  businessId    String
+  business      Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  /// website_studio | automation_engine | ai_front_desk
+  source        String
+  action        String
+  /// SUCCESS | FAILURE | DENIED | SKIPPED | INTERRUPTED
+  outcome       String
+  actorRole     String
+  actorId       String?
+  correlationId String
+  subjectType   String?
+  subjectId     String?
+  durationMs    Int?
+  metadataJson  String   @db.Text
+  createdAt     DateTime @default(now())
+
+  @@index([businessId, createdAt])
+  @@index([businessId, source, action])
+  @@index([businessId, correlationId])
+}
+
+/// Durable inbox/outbox for cross-product events. `direction` separates what JATA emitted
+/// from what an automation callback submitted. Unique (eventId, direction) makes a replay a
+/// no-op rather than a second effect.
+model IntegrationEventRecord {
+  id            String   @id @default(cuid())
+  businessId    String
+  business      Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  eventId       String
+  eventType     String
+  direction     String   // OUTBOUND | INBOUND
+  // PENDING | PROCESSING | DELIVERED | RECEIVED | FAILED | DEAD
+  status        String   @default("PENDING")
+  correlationId String
+  payloadJson   String   @db.Text
+  attempts      Int      @default(0)
+  lastError     String?
+  availableAt   DateTime @default(now())
+  deliveredAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // --- lease -----------------------------------------------------------------
+  // A claim must be visible to other workers, otherwise two drainers both process
+  // the same event and the recipient gets two notifications. The lease makes the
+  // claim atomic (status PENDING|FAILED -> PROCESSING guarded by status), bounded
+  // (leaseExpiresAt), and recoverable: a worker that dies mid-dispatch leaves the
+  // row PROCESSING with a stale lease, and the next sweep returns it to FAILED so
+  // the normal retry path picks it up. No event is ever lost to a crash.
+  leaseOwner     String?
+  leaseExpiresAt DateTime?
+  receivedAt     DateTime?
+
+  @@unique([eventId, direction])
+  @@index([businessId, status, availableAt])
+  @@index([eventType, createdAt])
+  @@index([status, leaseExpiresAt])
 }
 
 model ProductLifecycleExecutionRun {

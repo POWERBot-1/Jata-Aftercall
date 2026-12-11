@@ -7,6 +7,7 @@ import { resolveExperienceProfile } from "@/lib/experience/categories";
 import { containsInlineImageDataUrl, INLINE_MEDIA_PERSISTENCE_CODE, INLINE_MEDIA_PERSISTENCE_MESSAGE } from "@/lib/media/persistence-policy";
 import { logAudit } from "@/lib/audit";
 import { canTransitionStudioSite } from "@/lib/experience/publication-state";
+import { emitWebsiteReverted } from "@/lib/automation/enquiryEvents";
 
 export const dynamic = "force-dynamic";
 
@@ -140,6 +141,9 @@ export async function POST(request: Request) {
     if (!saved) return NextResponse.json({ error: "Publication changed during rollback. Reload and retry.", code: "website_publish_conflict" }, { status: 409 });
 
     await logAudit({ actorId: session.userId, action: "STUDIO_WEBSITE_ROLLED_BACK", targetType: "STUDIO_WEBSITE", targetId: websiteId, metadata: { businessId: access.businessId, websiteId, targetVersion, publishedVersion: nextVersion } });
+    // A rollback is a publication too: the live site changed, so an owner's automation should be
+    // able to react to it. Fail-soft, after the commit.
+    await emitWebsiteReverted({ businessId: access.businessId, websiteId, version: nextVersion });
     return NextResponse.json({ rolledBack: true, websiteId, version: nextVersion, restoredFromVersion: targetVersion, publishedAt });
   } catch (error) {
     // A suspended site is refused with its own actionable code: "not found" would tell the

@@ -467,4 +467,90 @@ describe.skipIf(!enabled)("publication state machine through the real routes on 
     expect((await publish(t.defaultSite, d0.draftVersion, d0.publishedVersion)).status).toBe(200);
     expect((await client.studioWebsite.findUnique({ where: { id: t.defaultSite.id } })).status).toBe("PUBLISHED");
   });
+  /**
+   * Publication → automation event, checked against the state the publish route actually wrote.
+   *
+   * The cross-platform claim is only meaningful if the event describes the same publication a
+   * customer can see. So this asserts both: the event exists with the version that was published,
+   * and the persisted publication state agrees with it. An event that announced a version the
+   * site never reached would be worse than no event at all.
+   */
+  it("emits website.published with the version actually published, and nothing on a refused publish", async () => {
+    const t = await provisionPublishedTenant();
+
+    const before = await client.integrationEventRecord.count({
+      where: { businessId: t.business.id, eventType: "website.published" },
+    });
+
+    const v = await t.readVersions(t.defaultSite);
+    expect((await publish(t.defaultSite, v.draftVersion, v.publishedVersion)).status).toBe(200);
+
+    const content = await client.studioWebsiteContent.findUnique({ where: { websiteId: t.defaultSite.id } });
+    const events = await client.integrationEventRecord.findMany({
+      where: { businessId: t.business.id, eventType: "website.published" },
+      orderBy: { createdAt: "asc" },
+    });
+    expect(events.length).toBeGreaterThan(before);
+
+    const envelope = JSON.parse(events[events.length - 1].payloadJson) as {
+      data: { subjectKind: string; subjectId: string; version: number };
+    };
+    expect(envelope.data.subjectKind).toBe("StudioWebsite");
+    expect(envelope.data.subjectId).toBe(t.defaultSite.id);
+    // The version on the event is the version the site is actually serving.
+    expect(envelope.data.version).toBe(content.publishedVersion);
+
+    // A *stale draft* is the refusal case: republishing the identical draft version is a
+    // legitimate republish (the route CASes on draftJson and the freshly-read publishedVersion),
+    // so the product deliberately allows it. Advance the draft first, then try to publish the
+    // version the owner was looking at — that is the real "this changed under you" case.
+    const countAfterPublish = events.length;
+    await client.studioWebsiteContent.update({
+      where: { websiteId: t.defaultSite.id },
+      data: { draftVersion: v.draftVersion + 1 },
+    });
+    const stale = await publish(t.defaultSite, v.draftVersion, v.publishedVersion);
+    expect(stale.status).toBe(409);
+    expect(
+      await client.integrationEventRecord.count({
+        where: { businessId: t.business.id, eventType: "website.published" },
+      }),
+    ).toBe(countAfterPublish);
+  });
+
+  it("emits website.reverted on a real rollback with the restored version, and nothing on a refused rollback", async () => {
+    const t = await provisionPublishedTenant();
+
+    // Publish twice so there is a previous version to go back to.
+    const v1 = await t.readVersions(t.defaultSite);
+    expect((await publish(t.defaultSite, v1.draftVersion, v1.publishedVersion)).status).toBe(200);
+    const v2 = await t.readVersions(t.defaultSite);
+    expect((await publish(t.defaultSite, v2.draftVersion, v2.publishedVersion)).status).toBe(200);
+
+    const before = await client.integrationEventRecord.count({
+      where: { businessId: t.business.id, eventType: "website.reverted" },
+    });
+
+    // Re-read: the second publish advanced publishedVersion, and the rollback CAS compares the
+    // version the caller saw. Using the pre-publish value would be a stale request, correctly
+    // refused — which is a different property from the one under test here.
+    const v3 = await t.readVersions(t.defaultSite);
+    expect(v3.publishedVersion).toBeGreaterThan(v2.publishedVersion);
+    const rolled = await rollback(t.defaultSite, v3.publishedVersion - 1, v3.draftVersion, v3.publishedVersion);
+    expect(rolled.status, JSON.stringify(await rolled.clone().json())).toBe(200);
+
+    const content = await client.studioWebsiteContent.findUnique({ where: { websiteId: t.defaultSite.id } });
+    const events = await client.integrationEventRecord.findMany({
+      where: { businessId: t.business.id, eventType: "website.reverted" },
+      orderBy: { createdAt: "asc" },
+    });
+    expect(events.length).toBe(before + 1);
+
+    const envelope = JSON.parse(events[events.length - 1].payloadJson) as {
+      data: { subjectKind: string; subjectId: string; version: number };
+    };
+    expect(envelope.data.subjectKind).toBe("StudioWebsite");
+    expect(envelope.data.subjectId).toBe(t.defaultSite.id);
+    expect(envelope.data.version).toBe(content.publishedVersion);
+  });
 });

@@ -197,6 +197,15 @@ describe("runtime and schema guards", () => {
       // only — no existing table (including the four stamp-card tables) is altered, read or
       // rewritten, and no column is added to one.
       "20261129000000_loyalty_points_rewards",
+      // Integration Programme (2026-12): nine NEW tables for the Automation Engine, the AI
+      // Front Desk graph runtime and the shared integration contracts. Additive only — no
+      // existing table, column, index or constraint is altered, and every new table cascades
+      // from Business. The rollback recipe is a comment block, so no DROP executes here.
+      "20261207000000_integration_programme",
+      // Automation worker lease (2026-12): three NULLABLE columns on the NEW
+      // IntegrationEventRecord table plus one index. No existing table is touched, and the
+      // columns are nullable with no default, so no row is rewritten and no backfill is needed.
+      "20261207120000_event_lease",
       // Agent sales evidence: one nullable provider-confirmed Payment timestamp plus a read index.
       // Existing rows remain NULL; this migration does not infer paid time from updatedAt.
       "20261209000000_agent_payment_verified_at",
@@ -292,6 +301,8 @@ describe("runtime and schema guards", () => {
       "20261127000000_voice_call_foundation",
       "20261128000000_business_hub_conversion",
       "20261129000000_loyalty_points_rewards",
+      "20261207000000_integration_programme",
+      "20261207120000_event_lease",
       "20261209000000_agent_payment_verified_at",
       // Agent merchant attribution: additive consent evidence only; no payment or commission entitlement.
       "20261210000000_agent_merchant_sale_attribution",
