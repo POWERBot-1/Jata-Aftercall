@@ -15,7 +15,7 @@ describe("mjengo: public product discovery", () => {
     expect(page).toContain("Take Control of Every Project, Material and Shilling.");
     expect(page).toContain("Sales & orders");
     expect(page).toContain("Projects & delivery");
-    expect(page).toContain("Project budgets are estimates");
+    expect(page).toContain("append-only recorded project costs");
     expect(page).toContain("Inventory & materials");
     expect(page).toContain("Procurement & suppliers");
     expect(page).toContain("Customers & credit");
