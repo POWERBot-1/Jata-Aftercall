@@ -952,7 +952,7 @@ try {
         try {
           if (cdp) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
           await fixture.ownerPage.goto(`${origin}/dashboard/businesses/${fixture.id}/preview`, { waitUntil: "networkidle0" });
-          await fixture.ownerPage.waitForFunction((marker) => document.querySelector('iframe[title="Draft preview"]')?.contentDocument?.body?.textContent.includes(marker), {}, `QA first ${fixture.category} ${runId}`);
+          await fixture.ownerPage.waitForFunction((marker) => document.querySelector('iframe[title="Draft preview"]')?.contentDocument?.body?.textContent.includes(marker), {}, `QA OpenPage ${fixture.category} ${runId}`);
           entry.ok = true;
           entry.order = await fixture.ownerPage.evaluate(() => [...(document.querySelector('iframe[title="Draft preview"]')?.contentDocument?.body?.children ?? [])].slice(0, 12).map((n) => `${n.nodeName.toLowerCase()}${n.id ? `#${n.id}` : ""}`).join(",")).catch(() => "n/a");
           // M12 Stage B: pair the pre-hydration DOM order with the RAW server response order
@@ -974,7 +974,7 @@ try {
           entry.ok = false;
           entry.error = String(error).slice(0, 120);
           // E3: record what the timed-out predicate saw, in the artifact and in the log.
-          entry.diag = await sampleFrameDiagnostics(fixture.ownerPage, `QA first ${entry.category} ${runId}`).catch(() => ({ diagError: "capture failed" }));
+          entry.diag = await sampleFrameDiagnostics(fixture.ownerPage, `QA OpenPage ${entry.category} ${runId}`).catch(() => ({ diagError: "capture failed" }));
           const diagLine = `M418 DIAG TIMEOUT ${JSON.stringify({ category: entry.category, attempt: entry.attempt, ...entry.diag })}`.slice(0, 880);
           m418Lines.push(diagLine);
           console.log(diagLine);
@@ -997,7 +997,7 @@ try {
     // preview. Every category carries a positive control (its own session must still see the marker)
     // so an application that rendered nothing at all could not satisfy the check either.
     for (const foreignFixture of created.filter((item) => item !== first)) {
-      const marker = `QA first ${foreignFixture.category} ${runId}`;
+      const marker = `QA OpenPage ${foreignFixture.category} ${runId}`;
       const foreignRoute = `/dashboard/businesses/${foreignFixture.id}/preview`;
       const foreign = { kind: "cross-tenant", business: foreignFixture.category, session: "first-owner", route: foreignRoute };
       try {
@@ -1127,12 +1127,12 @@ try {
           }
           try {
             await armPage.goto(`${origin}/dashboard/businesses/${fixture.id}/preview`, { waitUntil: "networkidle0" });
-            await armPage.waitForFunction((marker) => document.querySelector('iframe[title="Draft preview"]')?.contentDocument?.body?.textContent.includes(marker), { timeout: arm.waitMs }, `QA first ${fixture.category} ${runId}`);
+            await armPage.waitForFunction((marker) => document.querySelector('iframe[title="Draft preview"]')?.contentDocument?.body?.textContent.includes(marker), { timeout: arm.waitMs }, `QA OpenPage ${fixture.category} ${runId}`);
             entry.ok = true;
           } catch (error) {
             entry.ok = false;
             entry.error = String(error).slice(0, 120);
-            entry.diag = await sampleFrameDiagnostics(armPage, `QA first ${fixture.category} ${runId}`).catch(() => ({ diagError: "capture failed" }));
+            entry.diag = await sampleFrameDiagnostics(armPage, `QA OpenPage ${fixture.category} ${runId}`).catch(() => ({ diagError: "capture failed" }));
           } finally {
             await armPage.emulateCPUThrottling(1).catch(() => {});
           }

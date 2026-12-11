@@ -159,5 +159,8 @@ describe("OpenPage customer visibility, multi-page rendering, and fail-closed is
     const globalsCss = readFileSync("app/globals.css", "utf8");
     expect(globalsCss).toContain('@import "./openpage-editor.css";');
     expect(globalsCss).toContain('@source "../vendor/openpage/src/**/*.{js,ts,jsx,tsx,mdx}";');
+    // Legacy published Experience sites without an OpenPage document must fall through instead of 404-ing.
+    const publicBusinessPage = readFileSync("app/b/[slug]/page.tsx", "utf8");
+    expect(publicBusinessPage).toContain('nativeSite?.status === "PUBLISHED" && (nativeSite.publishedJson !== null || nativeSite.publishedVersion > 0)');
   });
 });

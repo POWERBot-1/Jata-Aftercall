@@ -236,7 +236,7 @@ export function CanvasToolbar() {
   }
 
   return (
-    <div className="h-10 bg-bg-1 border-b border-border-default flex items-center px-3 gap-1">
+    <div className="h-10 bg-bg-1 border-b border-border-default flex items-center px-3 gap-1 overflow-x-auto">
       {/* Breadcrumb */}
       <div className="flex items-center gap-1.5 text-xs text-text-3 shrink-0">
         <span

@@ -387,15 +387,15 @@ async function run() {
   const anonPreviewCheck = await rawHttp(`/b/${bizA.slug}?preview=1`);
   record("2A", "Anonymous /b/<slug>?preview=1 never exposes unpublished draft", !anonPreviewCheck.text.includes(draftMarkerV1), `HTTP ${anonPreviewCheck.status} containsMarker=${anonPreviewCheck.text.includes(draftMarkerV1)}`);
 
-  // Real Chromium walkthrough of Studio Canvas & Authenticated Draft Preview
+  // Real Chromium walkthrough of Website Studio & Authenticated Draft Preview
   {
     const { context, page, pageErrors } = await browserPageWithCookie(tokenA);
-    await page.goto(`${ORIGIN}/dashboard/businesses/${bizA.id}/canvas`, { waitUntil: "networkidle2" });
+    await page.goto(`${ORIGIN}/dashboard/businesses/${bizA.id}/studio`, { waitUntil: "networkidle2" });
     await new Promise((r) => setTimeout(r, 800));
     const canvasText = await page.evaluate(() => document.body.innerText);
-    const hasCanvasControls = /Canvas|Design|Section|Preview|Publish|Draft/i.test(canvasText);
+    const hasCanvasControls = /Website Studio|Canvas|Design|Section|Preview|Publish|Draft/i.test(canvasText);
     await snap(page, "01-studio-canvas-authenticated.png");
-    record("2A", "Real Chromium: Owner-A opens Website Studio Canvas (/dashboard/businesses/[id]/canvas)", hasCanvasControls && pageErrors.length === 0, `errors=${pageErrors.length} url=${page.url()}`);
+    record("2A", "Real Chromium: Owner-A opens Website Studio (/dashboard/businesses/[id]/studio)", hasCanvasControls && pageErrors.length === 0, `errors=${pageErrors.length} url=${page.url()}`);
 
     // Open Authenticated Owner Preview
     await page.goto(`${ORIGIN}/dashboard/businesses/${bizA.id}/preview`, { waitUntil: "networkidle2" });
@@ -860,10 +860,10 @@ async function run() {
   // Real Chromium cross-tenant browser verification as Owner-B against Owner-A's routes
   {
     const { context, page } = await browserPageWithCookie(tokenB);
-    await page.goto(`${ORIGIN}/dashboard/businesses/${bizA.id}/canvas`, { waitUntil: "networkidle2" });
+    await page.goto(`${ORIGIN}/dashboard/businesses/${bizA.id}/studio`, { waitUntil: "networkidle2" });
     await new Promise((r) => setTimeout(r, 500));
     const bStudioText = await page.evaluate(() => document.body.innerText);
-    record("2D", "Real Chromium: Owner-B visiting Owner-A Studio Canvas sees zero Owner-A data", !bStudioText.includes(bizA.name) && !bStudioText.includes(draftMarkerV1), `url=${page.url()} leaksName=${bStudioText.includes(bizA.name)}`);
+    record("2D", "Real Chromium: Owner-B visiting Owner-A Website Studio sees zero Owner-A data", !bStudioText.includes(bizA.name) && !bStudioText.includes(draftMarkerV1), `url=${page.url()} leaksName=${bStudioText.includes(bizA.name)}`);
 
     await page.goto(`${ORIGIN}/dashboard/erp/${bizA.id}/workflows`, { waitUntil: "networkidle2" });
     await new Promise((r) => setTimeout(r, 500));

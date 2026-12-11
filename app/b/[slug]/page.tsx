@@ -167,7 +167,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
       robots: native.isPreview ? { index: false, follow: false } : undefined,
     };
   }
-  if (nativeSite?.status === "PUBLISHED") return { title: "Page not found", robots: { index: false, follow: false } };
+  if (nativeSite?.status === "PUBLISHED" && (nativeSite.publishedJson !== null || nativeSite.publishedVersion > 0)) {
+    return { title: "Page not found", robots: { index: false, follow: false } };
+  }
   // Interactive Business websites own their metadata (§33). Keep the same classic fallback
   // as the renderer when experience loading fails; metadata must not blank an otherwise usable page.
   let experience = null;
@@ -245,7 +247,7 @@ export default async function PublicBusinessPage({ params, searchParams }: Props
       />
     );
   }
-  if (nativeSite?.status === "PUBLISHED") notFound();
+  if (nativeSite?.status === "PUBLISHED" && (nativeSite.publishedJson !== null || nativeSite.publishedVersion > 0)) notFound();
   let experience = null;
   try {
     experience = await loadStorefront(slug, { allowDraft: draftAllowed, preferDraft });
