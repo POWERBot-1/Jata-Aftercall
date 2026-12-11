@@ -150,6 +150,7 @@ describe.skipIf(!enabled)("MJENGO operating workspace, projects, payroll and ref
       node && typeof node === "object" && node.props?.businessId === ctx.businessId && Array.isArray(node.props?.projects),
     );
     expect(projectsWorkspace?.props?.canManage).toBe(true);
+    expect(projectsWorkspace?.props?.canViewFinancials).toBe(true);
 
     const overview = await MjengoOverview({ params: Promise.resolve({ businessId: ctx.businessId }) });
     const overviewText = renderedText(overview);
@@ -176,6 +177,7 @@ describe.skipIf(!enabled)("MJENGO operating workspace, projects, payroll and ref
       node && typeof node === "object" && node.props?.businessId === ctx.businessId && Array.isArray(node.props?.projects),
     );
     expect(projectsWorkspace?.props?.canManage).toBe(false);
+    expect(projectsWorkspace?.props?.canViewFinancials).toBe(false);
     // The payroll/refund API tests below independently prove that workspace membership
     // never grants owner-only financial authority.
   });
@@ -301,6 +303,20 @@ describe.skipIf(!enabled)("MJENGO operating workspace, projects, payroll and ref
     expect(project).toMatchObject({ name: "Riverside Build " + suffix, status: "COMPLETED", budgetKES: 500000, actualCostKES: 85000, taskCount: 1, completedTasks: 1 });
     expect(project.tasks[0]).toMatchObject({ title: "Foundation excavation", status: "IN_PROGRESS" });
     expect(project.costs[0]).toMatchObject({ category: "MATERIALS", amountKES: 85000 });
+
+    h.session.current = { userId: ctx.member.id, role: "CUSTOMER", name: ctx.member.name };
+    const memberView = await call(
+      projectsGet,
+      `https://jataaftercall.co.ke/api/mjengo/${ctx.businessId}/projects`,
+      {},
+      { businessId: ctx.businessId },
+    );
+    expect(memberView.status).toBe(200);
+    expect(memberView.body.canViewFinancials).toBe(false);
+    const memberProject = memberView.body.projects.find((row: any) => row.id === projectId);
+    expect(memberProject).toMatchObject({ budgetKES: null, actualCostKES: null, remainingBudgetKES: null, costs: [] });
+    expect(memberProject.tasks[0].estimatedCostKES).toBeNull();
+    h.session.current = { userId: ctx.owner.id, role: "OWNER", name: ctx.owner.name };
     const events = await prisma.mjengoProjectEvent.findMany({ where: { businessId: ctx.businessId, projectId }, orderBy: { createdAt: "asc" } });
     expect(events).toHaveLength(7);
     expect(new Set(events.map((event: any) => event.eventType))).toEqual(new Set([
