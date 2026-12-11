@@ -805,7 +805,7 @@ try {
       console.log(`${category}: begin fixed-consultation booking probe`);
       await visitor.goto(`${origin}/b/${fixture.slug}/book?service=${fixture.consultationId}`, { waitUntil: "domcontentloaded", timeout: 10000 });
       await visitor.waitForFunction(() => location.pathname.endsWith('/book') && Boolean(document.querySelector('fieldset:first-of-type button')), { timeout: 10000 });
-      const dates = await visitor.$('fieldset:first-of-type button');
+      const dates = await visitor.$$('fieldset:first-of-type button');
       const available = visitor.waitForResponse((response) => new URL(response.url()).pathname === '/api/storefront/booking' && response.request().method() === 'GET');
       await dates[1].click(); const offered = await available;
       check(`${category}: fixed consultation still uses server availability`, offered.status() === 200 && (await offered.json()).slots.includes('11:00'));
