@@ -92,12 +92,17 @@ export async function sweepExpiredLeases(params: {
   owner: string;
   now?: Date;
   limit?: number;
+  businessIds?: string[];
 }): Promise<SweepResult> {
   const now = params.now ?? new Date();
   const limit = Math.max(1, Math.min(params.limit ?? 50, 200));
 
   const stale = await prisma.integrationEventRecord.findMany({
-    where: { status: "PROCESSING", leaseExpiresAt: { lt: now } },
+    where: {
+      status: "PROCESSING",
+      leaseExpiresAt: { lt: now },
+      ...(params.businessIds ? { businessId: { in: params.businessIds } } : {}),
+    },
     orderBy: { leaseExpiresAt: "asc" },
     take: limit,
     select: { id: true, businessId: true, attempts: true },
@@ -149,6 +154,7 @@ export async function claimDueEvents(params: {
   identity: WorkerIdentity;
   now?: Date;
   limit?: number;
+  businessIds?: string[];
 }): Promise<ClaimedEvent[]> {
   const now = params.now ?? new Date();
   const limit = Math.max(1, Math.min(params.limit ?? 20, 100));
@@ -157,6 +163,7 @@ export async function claimDueEvents(params: {
     where: {
       direction: "OUTBOUND",
       availableAt: { lte: now },
+      ...(params.businessIds ? { businessId: { in: params.businessIds } } : {}),
       // Two kinds of row are claimable: one nobody holds yet (PENDING/FAILED with no live
       // lease), and one whose holder's lease has expired. The second case matters because a
       // crashed worker leaves the row PROCESSING forever otherwise — the sweep recovers those,
@@ -359,14 +366,25 @@ export async function runWorkerPass(params: {
   now?: () => number;
   executor?: ReturnType<typeof createDefaultNodeExecutor>;
   includeSchedules?: boolean;
+  businessIds?: string[];
 }): Promise<WorkerPassResult> {
   const timer = startTimer();
   const now = params.now ?? (() => Date.now());
   const nowDate = new Date(now());
 
-  const sweep = await sweepExpiredLeases({ owner: params.identity.owner, now: nowDate, limit: params.sweepLimit });
+  const sweep = await sweepExpiredLeases({
+    owner: params.identity.owner,
+    now: nowDate,
+    limit: params.sweepLimit,
+    businessIds: params.businessIds,
+  });
 
-  const claimed = await claimDueEvents({ identity: params.identity, now: nowDate, limit: params.eventLimit });
+  const claimed = await claimDueEvents({
+    identity: params.identity,
+    now: nowDate,
+    limit: params.eventLimit,
+    businessIds: params.businessIds,
+  });
   const events = await processClaimedEvents({
     identity: params.identity,
     claimed,
