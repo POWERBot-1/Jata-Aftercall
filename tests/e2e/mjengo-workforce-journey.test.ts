@@ -221,13 +221,30 @@ describe.skipIf(!enabled)("MJENGO operating workspace, projects, payroll and ref
     expect(progressed.status).toBe(200);
     expect(progressed.body.task.status).toBe("IN_PROGRESS");
 
+    const costPayload = {
+      category: "MATERIALS",
+      description: "Cement and aggregate",
+      amountKES: 85000,
+      occurredAt: "2026-12-13",
+      reference: "SUP-INV-001",
+      idempotencyKey: "mjengo-cost-" + suffix,
+    };
     const cost = await call(
       projectCostPost,
       `https://jataaftercall.co.ke/api/mjengo/${ctx.businessId}/projects/${projectId}/costs`,
-      { method: "POST", body: { category: "MATERIALS", description: "Cement and aggregate", amountKES: 85000, occurredAt: "2026-12-13", reference: "SUP-INV-001" } },
+      { method: "POST", body: costPayload },
       { businessId: ctx.businessId, projectId },
     );
     expect(cost.status).toBe(201);
+    const costReplay = await call(
+      projectCostPost,
+      `https://jataaftercall.co.ke/api/mjengo/${ctx.businessId}/projects/${projectId}/costs`,
+      { method: "POST", body: costPayload },
+      { businessId: ctx.businessId, projectId },
+    );
+    expect(costReplay.status).toBe(200);
+    expect(costReplay.body.replayed).toBe(true);
+    expect(costReplay.body.cost.id).toBe(cost.body.cost.id);
 
     const activated = await call(
       projectPatch,
