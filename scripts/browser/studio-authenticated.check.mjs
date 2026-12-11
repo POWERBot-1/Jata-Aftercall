@@ -791,6 +791,7 @@ try {
       check(`${category}: actual owner enquiry board receives browser request`, (await ownerPage.$eval('[data-enquiry-board]', (element) => element.textContent)).includes('QA actual scope enquiry'));
       check(`${category}: enquiry creates no booking/order/payment or dummy Product`, await prisma.booking.count({ where: { businessId: fixture.id } }) === bookingBefore && await prisma.order.count({ where: { businessId: fixture.id } }) === 0 && await prisma.payment.count({ where: { businessId: fixture.id } }) === 1 && await prisma.product.count({ where: { businessId: fixture.id } }) === 0);
       console.log(`${category}: begin request-only booking redirect probe`);
+      // Puppeteer accepts domcontentloaded here; "commit" is not a supported waitUntil value.
       await visitor.goto(`${origin}/b/${fixture.slug}/book?service=${fixture.itemId}`, { waitUntil: "domcontentloaded", timeout: 10000 });
       await visitor.waitForFunction(() => location.pathname.endsWith('/enquire'), { timeout: 10000 });
       await visitor.waitForSelector('#eq-name', { timeout: 10000 });
