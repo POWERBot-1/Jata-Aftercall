@@ -97,3 +97,27 @@ The Platform Owner subsequently approved the following agent commercial rules, w
 - Reporting: daily.
 
 The detailed policy and its calculation, controls, implementation state and unresolved operational parameters are recorded in `docs/agents/AGENT_COMMERCIAL_POLICY_2026-12-09.md`. This decision does not by itself approve a commission rate, gross/net value basis, working-day calendar, refund reviewer/appeal policy, payout recipient, live provider activation, transfer, or production enablement. Those paths remain fail-closed until their requirements are implemented and separately verified.
+
+## 2026-12-11 — Owner scope decision: D1 and D5 descoped from the current release
+
+**Authority:** GITANYA KARIUKI (Platform Owner). **Decision:** APPROVE OPTION 2 — formal descope of
+D1 and D5 from the current release. Full record: `docs/agents/DESCOPED_AUTOMATION_GATES_2026-12-11.md`.
+
+This section records a **scope** decision. It is not an implementation, not a verification, and not an
+acceptance that D1 or D5 work.
+
+| Gate | Artefact | Status | Basis |
+| --- | --- | --- | --- |
+| D3 — WebSocket remediation | `ws` 8.23.1 pin | **VERIFIED AND SATISFIED** | Shipped by PR #159 (`1721dff`); `main` resolves `ws` 8.23.1, outside GHSA-37g9-w4hg-h9qr (`>=8.0.0 <8.23.0`). No further remediation authorised. |
+| D1 — version-CAS trigger projection | `lib/automation/triggerProjection.ts` | **OWNER-ACCEPTED SCOPE EXCLUSION** | `AutomationWorkflow`, `AutomationWorkflowTrigger`, `lib/automation/workflow.ts` and all automation migrations are absent from `main`. Not implemented, not tested, not extractable in isolation. |
+| D5 — rollback safeguards | `scripts/db/rollback-integration-programme.mjs` | **OWNER-ACCEPTED SCOPE EXCLUSION** | Migration `20261207000000_integration_programme` and tables `IntegrationAuditEvent`, `AutomationWorkflowRun`, `AutomationWorkflowStep`, `IntegrationEventRecord` are absent from `main`. Not implemented, not tested, not extractable in isolation. |
+
+**Binding constraint:** D1 and D5 remain mandatory acceptance requirements for any future Automation
+Engine release. They must not be reported as satisfied — by this programme or any successor — until
+their concurrency, isolation and rollback tests run and pass against a real PostgreSQL carrying the
+matching schema.
+
+**Unchanged by this decision:** the 46 requirements in `docs/ADMIN_BUILDING_INSTRUCTIONS.md` and their
+readiness records. D1/D5 were never records in that register, and this decision does not alter any of
+them. Release scope only — no production change, no deploy, no rollback, no migration, no payment or
+provider activation, and no waiver of future Automation Engine security gates.

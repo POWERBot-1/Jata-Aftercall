@@ -191,3 +191,33 @@ recorded per item in `remaining_operational_prerequisites`:
 3. An authorised operator must be provisioned before console access is granted (the 2026-11-01 all-DENY
    matrix is unchanged and still governs).
 4. No agent may reinstate a waived review requirement, or claim a waived item was independently verified.
+
+## Scope decision — 2026-12-11: D1 and D5 descoped
+
+Owner authority `GITANYA_KARIUKI`. Full record: `docs/agents/DESCOPED_AUTOMATION_GATES_2026-12-11.md`.
+
+This section exists to keep one distinction explicit, because "descoped" is easily misread as "done".
+
+| Gate | Disposition |
+| --- | --- |
+| D3 — WebSocket remediation | **VERIFIED AND SATISFIED** — `ws` 8.23.1 already shipped via PR #159 (`1721dff`); outside the affected range. |
+| D1 — version-CAS trigger projection | **OWNER-ACCEPTED SCOPE EXCLUSION** — not implemented on `main`, not tested. |
+| D5 — integration rollback safeguards | **OWNER-ACCEPTED SCOPE EXCLUSION** — not implemented on `main`, not tested. |
+
+### Why this does not change the counts below
+
+D1 and D5 are **not** records in the 46-requirement register that this document summarises. They are
+integration-programme gates that live outside `docs/ADMIN_BUILDING_INSTRUCTIONS.md`. Removing them
+from release scope therefore changes nothing in the readiness totals: **25 evidence-backed PASS, 21
+owner-waived, 46 records**, all unchanged.
+
+Had they been register records, a descope would still not have converted them to PASS. The register's
+vocabulary does not contain a status meaning "done because the owner stopped asking for it", and this
+document does not invent one.
+
+### Standing constraint
+
+D1 and D5 remain mandatory acceptance requirements for any future Automation Engine release. The tests
+that would satisfy them — concurrent claim, stale-version refusal, archived-unclaimable, cross-tenant
+refusal, and the six rollback-gate behaviours — are enumerated in the decision record and have **all
+returned NOT TESTED**.
