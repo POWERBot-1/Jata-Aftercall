@@ -316,6 +316,13 @@ describe.skipIf(!enabled)("MJENGO operating workspace, projects, payroll and ref
     const memberProject = memberView.body.projects.find((row: any) => row.id === projectId);
     expect(memberProject).toMatchObject({ budgetKES: null, actualCostKES: null, remainingBudgetKES: null, costs: [] });
     expect(memberProject.tasks[0].estimatedCostKES).toBeNull();
+    const memberCreate = await call(
+      projectsPost,
+      `https://jataaftercall.co.ke/api/mjengo/${ctx.businessId}/projects`,
+      { method: "POST", body: { name: "Unauthorized project", budgetKES: 1 } },
+      { businessId: ctx.businessId },
+    );
+    expect(memberCreate.status).toBe(403);
     h.session.current = { userId: ctx.owner.id, role: "OWNER", name: ctx.owner.name };
     const events = await prisma.mjengoProjectEvent.findMany({ where: { businessId: ctx.businessId, projectId }, orderBy: { createdAt: "asc" } });
     expect(events).toHaveLength(7);
