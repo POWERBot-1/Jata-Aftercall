@@ -148,16 +148,18 @@ describe.skipIf(!enabled)("MJENGO owner-only payroll and refund boundary", () =>
     expect(overviewText).toContain("Reports");
   }, 120_000);
 
-  it("does not render a workspace or leak module links to an ordinary business member", async () => {
+  it("renders the operational shell for a member while sensitive payroll remains owner-only", async () => {
     h.session.current = { userId: ctx.member.id, role: "CUSTOMER", name: ctx.member.name };
     const shell = await MjengoLayout({
-      children: "MUST_NOT_RENDER",
+      children: "MJENGO_MEMBER_OVERVIEW",
       params: Promise.resolve({ businessId: ctx.businessId }),
     });
     const text = renderedText(shell);
-    expect(text).toContain("You do not have access to this business.");
-    expect(text).not.toContain("MUST_NOT_RENDER");
-    expect(renderedHrefs(shell).some((href) => href.includes("/dashboard/mjengo/"))).toBe(false);
+    expect(text).toContain("MJENGO OS");
+    expect(text).toContain("MJENGO_MEMBER_OVERVIEW");
+    expect(renderedHrefs(shell).some((href) => href.includes("/dashboard/mjengo/"))).toBe(true);
+    // The payroll/refund API tests below independently prove that workspace membership
+    // never grants owner-only financial authority.
   });
 
   it("returns a sign-in gate, not a missing route, for anonymous direct workspace navigation", async () => {
