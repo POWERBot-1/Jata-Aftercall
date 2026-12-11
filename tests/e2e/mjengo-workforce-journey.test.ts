@@ -283,6 +283,16 @@ describe.skipIf(!enabled)("MJENGO operating workspace, projects, payroll and ref
     expect(project).toMatchObject({ name: "Riverside Build " + suffix, status: "COMPLETED", budgetKES: 500000, actualCostKES: 85000, taskCount: 1, completedTasks: 1 });
     expect(project.tasks[0]).toMatchObject({ title: "Foundation excavation", status: "IN_PROGRESS" });
     expect(project.costs[0]).toMatchObject({ category: "MATERIALS", amountKES: 85000 });
+    const events = await prisma.mjengoProjectEvent.findMany({ where: { businessId: ctx.businessId, projectId }, orderBy: { createdAt: "asc" } });
+    expect(events.map((event: any) => event.eventType)).toEqual([
+      "PROJECT_CREATED",
+      "PROJECT_TASK_CREATED",
+      "PROJECT_TASK_STATUS_CHANGED",
+      "PROJECT_COST_RECORDED",
+      "PROJECT_STATUS_CHANGED",
+      "PROJECT_TASK_STATUS_CHANGED",
+      "PROJECT_STATUS_CHANGED",
+    ]);
 
     await expect(prisma.mjengoProjectCost.update({
       where: { id: cost.body.cost.id },
