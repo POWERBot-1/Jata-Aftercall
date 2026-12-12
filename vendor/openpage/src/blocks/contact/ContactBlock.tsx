@@ -17,10 +17,12 @@ export function ContactBlock({ block }: { block: BlockConfig }) {
   const baseId = useId()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
   const [messageDraft, setMessageDraft] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
+  const [aiReply, setAiReply] = useState<string | null>(null)
 
   const message =
     messageDraft !== null
@@ -35,23 +37,27 @@ export function ContactBlock({ block }: { block: BlockConfig }) {
 
     const trimmedName = name.trim()
     const trimmedEmail = email.trim()
+    const trimmedPhone = phone.trim()
     const trimmedMessage = message.trim()
 
     if (!trimmedName || !trimmedEmail || !trimmedMessage) {
       setError('Please enter your name, email address, and message.')
       setStatusMessage(null)
+      setAiReply(null)
       return
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setError('Please enter a valid email address.')
       setStatusMessage(null)
+      setAiReply(null)
       return
     }
 
     setError(null)
     setStatusMessage(null)
+    setAiReply(null)
 
-    // Published business page: send a real enquiry to the Smart Customer Hub
+    // Published business page: send a real enquiry to the Smart Customer Hub + Master Orchestration
     if (interaction.siteMode === 'business' && !interaction.preview && interaction.businessSlug) {
       setBusy(true)
       try {
@@ -69,6 +75,8 @@ export function ContactBlock({ block }: { block: BlockConfig }) {
             customerName: trimmedName,
             contactMethod: 'EMAIL',
             contactValue: trimmedEmail,
+            ...(trimmedPhone ? { customerPhone: trimmedPhone } : {}),
+            ...(interaction.selectedInquiryTopic ? { subject: interaction.selectedInquiryTopic } : {}),
             message: trimmedMessage,
           }),
         })
@@ -80,11 +88,18 @@ export function ContactBlock({ block }: { block: BlockConfig }) {
           return
         }
         const refText = typeof data.reference === 'string' && data.reference ? ` Reference: ${data.reference}.` : ''
-        const confirmation = `Message sent! We'll be in touch soon.${refText}`
+        const escalated = Boolean(data.orchestration?.escalatedToHuman)
+        const confirmation = escalated
+          ? `Message sent and routed to the business team for follow-up.${refText}`
+          : `Message sent! We'll be in touch soon.${refText}`
         setStatusMessage(confirmation)
+        if (typeof data.orchestration?.assistantReply === 'string' && data.orchestration.assistantReply.trim()) {
+          setAiReply(data.orchestration.assistantReply.trim())
+        }
         toast.success(confirmation)
         setName('')
         setEmail('')
+        setPhone('')
         setMessageDraft('')
       } catch {
         const msg = 'Unable to reach the server right now. Please try again.'
@@ -104,6 +119,7 @@ export function ContactBlock({ block }: { block: BlockConfig }) {
     toast.success(confirmation)
     setName('')
     setEmail('')
+    setPhone('')
     setMessageDraft('')
   }
 
@@ -147,6 +163,20 @@ export function ContactBlock({ block }: { block: BlockConfig }) {
             </div>
           </div>
           <div>
+            <label htmlFor={`${baseId}-phone`} className="block text-[11.5px] text-text-2 mb-1.5 font-medium">
+              Phone / WhatsApp <span className="text-text-3 font-normal">(optional, for faster follow-up)</span>
+            </label>
+            <input
+              id={`${baseId}-phone`}
+              name="phone"
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+254 7XX XXX XXX"
+              className="w-full px-3 py-2.5 rounded-lg border border-border-default bg-bg-2 text-text-0 text-[13px] outline-hidden focus:border-green placeholder:text-text-3 transition-colors"
+            />
+          </div>
+          <div>
             <label htmlFor={`${baseId}-message`} className="block text-[11.5px] text-text-2 mb-1.5 font-medium">Message</label>
             <textarea
               id={`${baseId}-message`}
@@ -155,7 +185,7 @@ export function ContactBlock({ block }: { block: BlockConfig }) {
               value={message}
               onChange={(e) => setMessageDraft(e.target.value)}
               placeholder="How can we help?"
-              className="w-full px-3 py-2.5 rounded-lg border border-border-default bg-bg-2 text-text-0 text-[13px] outline-none focus:border-green placeholder:text-text-3 resize-y transition-colors"
+              className="w-full px-3 py-2.5 rounded-lg border border-border-default bg-bg-2 text-text-0 text-[13px] outline-hidden focus:border-green placeholder:text-text-3 resize-y transition-colors"
             />
           </div>
           {error && (
@@ -164,10 +194,23 @@ export function ContactBlock({ block }: { block: BlockConfig }) {
             </p>
           )}
           {statusMessage && (
-            <p role="status" className="flex items-start gap-2 text-[12.5px] text-green bg-green/10 border border-green/30 rounded-lg px-3 py-2">
-              <CheckCircle2 size={15} className="shrink-0 mt-0.5" />
-              <span>{statusMessage}</span>
-            </p>
+            <div role="status" className="space-y-2 text-[12.5px] text-green bg-green/10 border border-green/30 rounded-lg px-3 py-2.5">
+              <p className="flex items-start gap-2">
+                <CheckCircle2 size={15} className="shrink-0 mt-0.5" />
+                <span>{statusMessage}</span>
+              </p>
+              {aiReply && (
+                <div
+                  data-frontdesk-triage-reply="true"
+                  className="rounded-md border border-border-default bg-bg-2 px-3 py-2 text-[12px] text-text-1"
+                >
+                  <p className="text-[10.5px] font-semibold uppercase tracking-wide text-text-3 mb-1">
+                    AI Front Desk Response
+                  </p>
+                  <p>{aiReply}</p>
+                </div>
+              )}
+            </div>
           )}
           <button
             type="submit"

@@ -139,7 +139,31 @@ export async function POST(request: Request) {
     if (!restored) return NextResponse.json({ error: "The website changed during rollback. Reload and try again.", code: "openpage_rollback_conflict" }, { status: 409 });
 
     await logAudit({ actorId: session.userId, action: "OPENPAGE_WEBSITE_ROLLED_BACK", targetType: "STUDIO_WEBSITE", targetId: websiteId, metadata: { businessId: business.id, targetVersion, draftVersion: nextDraftVersion, publishedVersion: nextPublishedVersion } });
-    return NextResponse.json({ restored: true, websiteId, draftVersion: nextDraftVersion, publishedVersion: nextPublishedVersion, publishedAt });
+
+    let orchestrationCorrelationId: string | null = null;
+    try {
+      const { orchestrateTask } = await import("@/lib/orchestration/masterOrchestrator");
+      const sync = await orchestrateTask({
+        capability: "website.rollback_sync",
+        tenantId: business.id,
+        actorId: session.userId,
+        actorRole: session.role === "ADMIN" ? "ADMIN" : "OWNER",
+        sourceProduct: "website_studio",
+        payload: { websiteId, publishedVersion: nextPublishedVersion, targetVersion },
+      });
+      if (sync.ok) orchestrationCorrelationId = sync.correlationId;
+    } catch {
+      orchestrationCorrelationId = null;
+    }
+
+    return NextResponse.json({
+      restored: true,
+      websiteId,
+      draftVersion: nextDraftVersion,
+      publishedVersion: nextPublishedVersion,
+      publishedAt,
+      ...(orchestrationCorrelationId ? { orchestrationCorrelationId } : {}),
+    });
   } catch (error) {
     if (error instanceof StudioPublicationRefused) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     const code = (error as { message?: string })?.message;

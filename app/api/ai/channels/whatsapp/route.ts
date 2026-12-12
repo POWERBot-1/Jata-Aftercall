@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import prisma from "@/lib/db";
 import { verifyWebhookToken } from "@/lib/messaging/meta-whatsapp-webhook";
 import {
   processInboundMessagingTurn,
+  resolveWhatsAppTenantBinding,
   verifyChannelWebhookHmac,
 } from "@/lib/frontdesk-channels/adapters";
 import { rateLimit } from "@/lib/rate-limit";
@@ -41,7 +41,9 @@ export async function GET(req: Request) {
  * Fail-closed security invariants:
  *  - Rejects with 503 when webhook signing secret is unconfigured.
  *  - Rejects with 401 when `x-hub-signature-256` fails HMAC-SHA256 verification over raw bytes.
- *  - Resolves tenant explicitly via `businessId` query parameter or matching `business.whatsapp` number.
+ *  - Resolves tenant ONLY via exact, uniquely bound channel mapping (`phone_number_id` in
+ *    `MsgChannelConnection` or exact normalized E.164 `Business.whatsapp`), never trailing-digit
+ *    substring matching; rejects ambiguous (409), mismatched (403), or unbound (404) mappings.
  *  - Enforces server-side entitlement, publication, operational pause, and message idempotency.
  */
 export async function POST(req: Request) {
@@ -74,7 +76,9 @@ export async function POST(req: Request) {
   }
 
   const url = new URL(req.url);
-  let businessId = url.searchParams.get("businessId")?.trim() || (typeof body?.businessId === "string" ? body.businessId.trim() : "");
+  const explicitBusinessId =
+    url.searchParams.get("businessId")?.trim() ||
+    (typeof body?.businessId === "string" ? body.businessId.trim() : "");
 
   // Support both direct normalized payload and Meta Cloud API webhook envelope
   const inboundMessages: Array<{
@@ -83,6 +87,7 @@ export async function POST(req: Request) {
     text: string;
     messageId?: string | null;
     recipientPhone?: string | null;
+    phoneNumberId?: string | null;
   }> = [];
 
   if (body?.object === "whatsapp_business_account" && Array.isArray(body.entry)) {
@@ -90,7 +95,14 @@ export async function POST(req: Request) {
       for (const change of entry?.changes || []) {
         const value = change?.value;
         const contacts = Array.isArray(value?.contacts) ? value.contacts : [];
-        const recipientPhone = value?.metadata?.display_phone_number ?? null;
+        const recipientPhone =
+          typeof value?.metadata?.display_phone_number === "string"
+            ? value.metadata.display_phone_number
+            : null;
+        const phoneNumberId =
+          typeof value?.metadata?.phone_number_id === "string"
+            ? value.metadata.phone_number_id
+            : null;
         for (const msg of value?.messages || []) {
           if (msg?.type === "text" && typeof msg?.text?.body === "string" && typeof msg?.from === "string") {
             const contact = contacts.find((c: any) => c?.wa_id === msg.from);
@@ -100,6 +112,7 @@ export async function POST(req: Request) {
               text: msg.text.body,
               messageId: typeof msg.id === "string" ? msg.id : null,
               recipientPhone,
+              phoneNumberId,
             });
           }
         }
@@ -112,6 +125,7 @@ export async function POST(req: Request) {
       text: body.text,
       messageId: typeof body.messageId === "string" ? body.messageId : null,
       recipientPhone: typeof body.to === "string" ? body.to : null,
+      phoneNumberId: typeof body.phoneNumberId === "string" ? body.phoneNumberId : null,
     });
   }
 
@@ -119,21 +133,32 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, processed: 0, results: [] });
   }
 
-  if (!businessId && inboundMessages[0].recipientPhone) {
-    const digits = inboundMessages[0].recipientPhone.replace(/\D/g, "");
-    const found = await prisma.business
-      .findFirst({
-        where: { whatsapp: { contains: digits.slice(-9) } },
-        select: { id: true },
-      })
-      .catch(() => null);
-    if (found?.id) businessId = found.id;
+  // Reject mixed-channel Meta batches where entries carry conflicting channel bindings
+  const distinctPhoneIds = new Set(inboundMessages.map((m) => m.phoneNumberId).filter(Boolean));
+  const distinctRecipients = new Set(inboundMessages.map((m) => m.recipientPhone).filter(Boolean));
+  if (distinctPhoneIds.size > 1 || distinctRecipients.size > 1) {
+    return NextResponse.json(
+      {
+        error: "Inbound WhatsApp batch references multiple channel bindings; rejected fail-closed.",
+        code: "AMBIGUOUS_CHANNEL_TENANT_MAPPING",
+      },
+      { status: 409 },
+    );
   }
 
-  if (!businessId) {
-    return NextResponse.json({ error: "Unable to resolve business tenant for inbound WhatsApp message." }, { status: 400 });
+  const binding = await resolveWhatsAppTenantBinding({
+    explicitBusinessId: explicitBusinessId || null,
+    phoneNumberId: inboundMessages[0].phoneNumberId ?? null,
+    recipientPhone: inboundMessages[0].recipientPhone ?? null,
+  });
+  if ("statusCode" in binding) {
+    return NextResponse.json(
+      { error: binding.error, code: binding.code },
+      { status: binding.statusCode },
+    );
   }
 
+  const businessId = binding.businessId;
   const results = [];
   for (const item of inboundMessages.slice(0, 10)) {
     const res = await processInboundMessagingTurn({

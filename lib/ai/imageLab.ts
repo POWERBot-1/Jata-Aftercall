@@ -18,6 +18,7 @@
 
 import prisma from "@/lib/db";
 import { INLINE_MEDIA_PERSISTENCE_CODE, INLINE_MEDIA_PERSISTENCE_MESSAGE } from "@/lib/media/persistence-policy";
+import { resolveDurableStorageProvider } from "@/lib/storage";
 import { MAX_UPLOAD_CHARS } from "@/lib/media/imageFormat";
 import { buildDesignContext, defaultStyleForCategory, photographyStyleOptions, resolvePhotographyStyle, type DesignContext } from "./designContext";
 import { IMAGE_PRESETS, buildEnhancePrompt, buildImagePrompt, presetFor } from "./promptBuilder";
@@ -113,6 +114,11 @@ export type ImageLabInfo = {
   presets: Array<{ key: string; label: string; description: string; placement: string }>;
   styles: Array<{ key: string; label: string }>;
   provider: ReturnType<typeof providerStatus>;
+  storage: {
+    durableConfigured: boolean;
+    providerId: string | null;
+    reason: string | null;
+  };
   editor: { key: string; label: string } | null;
   quota: {
     remainingImages: number;
@@ -191,7 +197,7 @@ export async function loadBusinessContext(businessId: string, photographyStyleOv
   }
 
   const aiConfig = await (prisma as any).aIConfiguration
-    ?.findUnique?.({ where: { businessId }, select: { toneOfVoice: true } })
+    ?.findUnique?.({ where: { businessId }, select: { tone: true } })
     .catch(() => null);
 
   const entitled = String(entitlement?.status || "") === "ACTIVE";
@@ -205,7 +211,7 @@ export async function loadBusinessContext(businessId: string, photographyStyleOv
       secondaryColor: brand.secondaryColor as string | undefined,
     },
     themeKey,
-    toneOfVoice: aiConfig?.toneOfVoice ?? null,
+    toneOfVoice: aiConfig?.tone ?? null,
     language: "mixed",
     location: business.location,
     photographyStyle,
@@ -222,7 +228,7 @@ export async function loadBusinessContext(businessId: string, photographyStyleOv
       accentColor: brand.accentColor as string | undefined,
       secondaryColor: brand.secondaryColor as string | undefined,
     },
-    toneOfVoice: aiConfig?.toneOfVoice ?? null,
+    toneOfVoice: aiConfig?.tone ?? null,
     language: "mixed",
     entitled,
     planKey: entitlement?.packageKey ? String(entitlement.packageKey) : null,
@@ -239,10 +245,19 @@ export async function imageLabInfo(businessId: string): Promise<ImageLabInfo> {
   const records = await usageRecords(businessId, periodStart);
   const usage = quotaUsage({ quota, records, now });
   const editor = resolveImageEditor();
+  const durableStorage = resolveDurableStorageProvider();
   return {
     presets: IMAGE_PRESETS.map((preset) => ({ key: preset.key, label: preset.label, description: preset.description, placement: preset.placement })),
     styles: photographyStyleOptions().map((style) => ({ key: style.key, label: style.label })),
     provider: providerStatus(),
+    storage: durableStorage
+      ? { durableConfigured: true, providerId: durableStorage.id, reason: null }
+      : {
+          durableConfigured: false,
+          providerId: null,
+          reason:
+            "Durable object storage (JATA_STORAGE_PROVIDER=cloudflare-r2 and R2 bucket configuration) is not configured in this environment. Device file uploads and generated image saves will not persist inline until durable storage is enabled; hosted HTTPS image URLs can still be attached in the Media tab.",
+        },
     editor: editor ? { key: editor.key, label: editor.label } : null,
     quota: {
       remainingImages: usage.remaining.images,

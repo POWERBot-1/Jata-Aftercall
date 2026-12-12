@@ -32,8 +32,11 @@ export async function GET(req: Request) {
     const memories = await listCustomerMemories(businessId, 60);
     return NextResponse.json({ businessId, memories });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to load customer memories.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/ai/memory GET] Failed to load customer memories:", err);
+    return NextResponse.json(
+      { error: "Unable to load customer memories. Please try again." },
+      { status: 500 },
+    );
   }
 }
 
@@ -81,8 +84,11 @@ export async function PATCH(req: Request) {
 
     return NextResponse.json({ memory: updated });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to update customer memory consent.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/ai/memory PATCH] Failed to update customer memory consent:", err);
+    return NextResponse.json(
+      { error: "Unable to update customer memory consent. Please try again." },
+      { status: 500 },
+    );
   }
 }
 
@@ -127,7 +133,10 @@ export async function DELETE(req: Request) {
 
     return NextResponse.json({ ok: true, ...erased, inMemoryDeleted });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to delete customer memory.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/ai/memory DELETE] Failed to delete customer memory:", err);
+    return NextResponse.json(
+      { error: "Unable to delete customer memory. Please try again." },
+      { status: 500 },
+    );
   }
 }

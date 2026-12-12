@@ -224,7 +224,10 @@ export async function GET(req: Request) {
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to load AI dashboard.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/ai/dashboard GET] Failed to load AI dashboard:", err);
+    return NextResponse.json(
+      { error: "Unable to load AI dashboard. Please try again." },
+      { status: 500 },
+    );
   }
 }

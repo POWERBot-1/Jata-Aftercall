@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EditorLayout } from "@/vendor/openpage/src/editor/EditorLayout";
 import { OpenPagePersistenceProvider } from "./OpenPagePersistenceContext";
 import { defaultConfig } from "@/vendor/openpage/src/store/configStore";
@@ -9,14 +9,21 @@ import { useConfigStore } from "@/vendor/openpage/src/store/configStore";
 import { useEditorStore } from "@/vendor/openpage/src/store/editorStore";
 import { useProjectsStore } from "@/vendor/openpage/src/store/projectsStore";
 
-type Props = { websiteId: string; businessId: string; websiteName: string; publicUrl: string };
+type Props = {
+  websiteId: string;
+  businessId: string;
+  websiteName: string;
+  publicUrl: string;
+  initialPrompt?: string;
+};
 
-export function OpenPageEditor({ websiteId, businessId, websiteName, publicUrl }: Props) {
+export function OpenPageEditor({ websiteId, businessId, websiteName, publicUrl, initialPrompt }: Props) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draftVersion, setDraftVersion] = useState(0);
   const [publishedVersion, setPublishedVersion] = useState(0);
   const [websiteStatus, setWebsiteStatus] = useState("DRAFT");
+  const consumedPromptRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,6 +68,17 @@ export function OpenPageEditor({ websiteId, businessId, websiteName, publicUrl }
     return () => { cancelled = true; };
   }, [websiteId, websiteName]);
 
+  // If the owner submitted a natural-language brief from /dashboard/studio (?prompt=...),
+  // launch real OpenPage generation as soon as the editor finishes loading.
+  useEffect(() => {
+    const trimmed = initialPrompt?.trim();
+    if (!ready || !trimmed || trimmed.length < 8) return;
+    if (consumedPromptRef.current === trimmed) return;
+    consumedPromptRef.current = trimmed;
+    useEditorStore.getState().setLeftTab("agent");
+    useEditorStore.getState().setGenerating(trimmed);
+  }, [ready, initialPrompt]);
+
   return (
     <section className="openpage-editor-root" aria-label="OpenPage Website Studio">
       {error ? (
@@ -73,7 +91,15 @@ export function OpenPageEditor({ websiteId, businessId, websiteName, publicUrl }
       ) : !ready ? (
         <div className="flex h-full items-center justify-center text-sm text-zinc-300">Loading your website editor…</div>
       ) : (
-        <OpenPagePersistenceProvider websiteId={websiteId} businessId={businessId} publicUrl={publicUrl} initialDraftVersion={draftVersion} initialPublishedVersion={publishedVersion} initialWebsiteStatus={websiteStatus} ready={ready}>
+        <OpenPagePersistenceProvider
+          websiteId={websiteId}
+          businessId={businessId}
+          publicUrl={publicUrl}
+          initialDraftVersion={draftVersion}
+          initialPublishedVersion={publishedVersion}
+          initialWebsiteStatus={websiteStatus}
+          ready={ready}
+        >
           <EditorLayout />
         </OpenPagePersistenceProvider>
       )}

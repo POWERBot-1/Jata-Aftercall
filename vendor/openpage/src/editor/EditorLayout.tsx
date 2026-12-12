@@ -1,15 +1,32 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { FolderOpen, Layers, Briefcase, UtensilsCrossed, Building2, BookOpen } from 'lucide-react'
+import {
+  FolderOpen,
+  Layers,
+  Briefcase,
+  UtensilsCrossed,
+  Building2,
+  BookOpen,
+  Sparkles,
+  PlusSquare,
+  SlidersHorizontal,
+  Palette,
+  Image as ImageIcon,
+  Globe,
+  CreditCard,
+  X,
+} from 'lucide-react'
 import { CanvasToolbar } from './CanvasToolbar'
-import { LeftSidebar } from './LeftSidebar'
+import { LeftSidebar, ComponentsPanel } from './LeftSidebar'
+import { LayersPanel } from './LayersPanel'
+import { AgentPanel } from './AgentPanel'
 import { Canvas } from './Canvas'
-import { RightSidebar } from './RightSidebar'
+import { RightSidebar, RightSidebarContent } from './RightSidebar'
 import { JsonDrawer } from './JsonDrawer'
 import { VersionHistory } from './VersionHistory'
 import { GenerationOverlay } from './GenerationOverlay'
 import { useConfigStore } from '@openpage/store/configStore'
-import { useEditorStore } from '@openpage/store/editorStore'
+import { useEditorStore, type MobilePanel } from '@openpage/store/editorStore'
 import { useProjectsStore } from '@openpage/store/projectsStore'
 import { generateSiteConfig } from '@openpage/lib/generate-site'
 import { templateMeta, buildTemplate } from '@openpage/lib/templates'
@@ -19,6 +36,17 @@ import { useOpenPagePersistence } from '@/components/studio/openpage/OpenPagePer
 const templateIcons: Record<string, typeof Briefcase> = {
   Briefcase, UtensilsCrossed, Building2, BookOpen,
 }
+
+const MOBILE_TABS: Array<{ id: Exclude<MobilePanel, null>; label: string; icon: typeof Sparkles }> = [
+  { id: 'agent', label: 'AI Build', icon: Sparkles },
+  { id: 'layers', label: 'Pages', icon: Layers },
+  { id: 'components', label: 'Blocks', icon: PlusSquare },
+  { id: 'properties', label: 'Edit', icon: SlidersHorizontal },
+  { id: 'design', label: 'Design', icon: Palette },
+  { id: 'media', label: 'Media', icon: ImageIcon },
+  { id: 'seo', label: 'SEO', icon: Globe },
+  { id: 'payments', label: 'Payments', icon: CreditCard },
+]
 
 function useAutoSaveToProject() {
   const config = useConfigStore((s) => s.config)
@@ -79,6 +107,7 @@ function useGenerationOrchestration() {
   const generationPrompt = useEditorStore((s) => s.generationPrompt)
   const clearGeneration = useEditorStore((s) => s.clearGeneration)
   const setGenerationError = useEditorStore((s) => s.setGenerationError)
+  const setLastBuildSummary = useEditorStore((s) => s.setLastBuildSummary)
   const activeProjectId = useEditorStore((s) => s.activeProjectId)
   const setConfig = useConfigStore((s) => s.setConfig)
   const updateProjectConfig = useProjectsStore((s) => s.updateProjectConfig)
@@ -92,7 +121,6 @@ function useGenerationOrchestration() {
     const controller = new AbortController()
     abortRef.current = controller
 
-    // Timeout after 30s to prevent infinite loading
     const timeout = setTimeout(() => {
       controller.abort()
       setGenerationError('Generation timed out')
@@ -101,17 +129,20 @@ function useGenerationOrchestration() {
     }, 30000)
 
     generateSiteConfig(generationPrompt, websiteId, controller.signal)
-      .then(({ config, source }) => {
+      .then(({ config, source, buildSummary, reply }) => {
         clearTimeout(timeout)
         if (controller.signal.aborted) return
         setConfig(config)
+        setLastBuildSummary(buildSummary ?? null)
         if (activeProjectId) {
           updateProjectConfig(activeProjectId, config)
           if (config.name) renameProject(activeProjectId, config.name)
         }
         clearGeneration()
-        if (source === 'template') {
-          toast('Generated with JATA’s built-in design engine. Review the draft before publishing.')
+        if (reply) {
+          toast.success(reply)
+        } else if (source === 'template') {
+          toast('Generated with JATA’s Website Studio engine. Review the draft before publishing.')
         }
       })
       .catch((err) => {
@@ -150,13 +181,13 @@ function EditorEmptyState() {
           <FolderOpen size={20} className="text-text-3" />
         </div>
         <h2 className="text-[16px] font-display font-semibold text-text-1 mb-1">No project selected</h2>
-        <p className="text-text-2 text-[13px] mb-6">Open a project from the Dashboard, or start from a template.</p>
+        <p className="text-text-2 text-[13px] mb-6">Open a project from Website Studio, or start from a template.</p>
 
         <button
-          onClick={() => window.location.assign('/dashboard')}
+          onClick={() => window.location.assign('/dashboard/studio')}
           className="px-5 py-2 rounded-xl bg-green text-black text-[13px] font-semibold hover:bg-green-dim active:scale-[0.97] transition-all mb-6"
         >
-          Go to Dashboard
+          Go to Website Studio
         </button>
 
         <div className="grid grid-cols-2 gap-2 w-full">
@@ -198,11 +229,59 @@ function EditorEmptyState() {
   )
 }
 
+function MobileEditorDrawer() {
+  const mobilePanel = useEditorStore((s) => s.mobilePanel)
+  const setMobilePanel = useEditorStore((s) => s.setMobilePanel)
+  const [isMobileViewport, setIsMobileViewport] = useState(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(max-width: 767px)')
+    const sync = () => setIsMobileViewport(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
+
+  if (!mobilePanel || !isMobileViewport) return null
+
+  const activeLabel = MOBILE_TABS.find((t) => t.id === mobilePanel)?.label ?? 'Tools'
+
+  return (
+    <div className="md:hidden absolute inset-0 z-40 flex flex-col bg-bg-1" role="dialog" aria-label={`Mobile ${activeLabel} panel`}>
+      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-border-default shrink-0">
+        <span className="text-xs font-semibold text-text-0">{activeLabel}</span>
+        <button
+          type="button"
+          onClick={() => setMobilePanel(null)}
+          aria-label="Close panel"
+          className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-text-2 hover:bg-bg-3 hover:text-text-0"
+        >
+          <X size={14} /> Done
+        </button>
+      </div>
+      <div className="flex-1 flex flex-col overflow-y-auto">
+        {mobilePanel === 'agent' ? (
+          <AgentPanel />
+        ) : mobilePanel === 'layers' ? (
+          <LayersPanel />
+        ) : mobilePanel === 'components' ? (
+          <ComponentsPanel onAdded={() => setMobilePanel('properties')} />
+        ) : (
+          <RightSidebarContent tab={mobilePanel} />
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function EditorLayout() {
   useAutoSaveToProject()
   useGenerationOrchestration()
   const previewMode = useEditorStore((s) => s.previewMode)
   const activeProjectId = useEditorStore((s) => s.activeProjectId)
+  const mobilePanel = useEditorStore((s) => s.mobilePanel)
+  const setMobilePanel = useEditorStore((s) => s.setMobilePanel)
 
   if (!activeProjectId) {
     return <EditorEmptyState />
@@ -210,7 +289,7 @@ export function EditorLayout() {
 
   return (
     <div className="h-full flex flex-col relative">
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden relative">
         {!previewMode && <LeftSidebar />}
         <div className="flex-1 flex flex-col min-w-0 relative">
           <CanvasToolbar />
@@ -218,7 +297,35 @@ export function EditorLayout() {
             <Canvas />
             <JsonDrawer />
             <GenerationOverlay />
+            {!previewMode && <MobileEditorDrawer />}
           </div>
+          {/* Mobile responsive studio control bar */}
+          {!previewMode && (
+            <nav
+              aria-label="Mobile editor tools"
+              className="md:hidden flex items-center gap-1 overflow-x-auto border-t border-border-default bg-bg-1 px-2 py-1.5 shrink-0"
+            >
+              {MOBILE_TABS.map(({ id, label, icon: Icon }) => {
+                const active = mobilePanel === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setMobilePanel(active ? null : id)}
+                    aria-pressed={active}
+                    className={`shrink-0 inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+                      active
+                        ? 'bg-green text-black font-semibold'
+                        : 'bg-bg-2 text-text-1 hover:text-text-0'
+                    }`}
+                  >
+                    <Icon size={12} />
+                    <span>{label}</span>
+                  </button>
+                )
+              })}
+            </nav>
+          )}
         </div>
         {!previewMode && <RightSidebar />}
       </div>

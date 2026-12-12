@@ -33,8 +33,11 @@ export async function GET(req: Request) {
     const tasks = await listFollowUpTasks(businessId, status);
     return NextResponse.json({ businessId, tasks });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to load follow-up tasks.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/ai/followups GET] Failed to load follow-up tasks:", err);
+    return NextResponse.json(
+      { error: "Unable to load follow-up tasks. Please try again." },
+      { status: 500 },
+    );
   }
 }
 
@@ -117,7 +120,10 @@ export async function POST(req: Request) {
       { status: created.idempotent ? 200 : 201 },
     );
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Follow-up operation failed.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/ai/followups POST] Follow-up operation failed:", err);
+    return NextResponse.json(
+      { error: "Unable to complete follow-up operation. Please try again." },
+      { status: 500 },
+    );
   }
 }

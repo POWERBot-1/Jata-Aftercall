@@ -13,6 +13,9 @@ import {
   Download,
   Loader2,
   ExternalLink,
+  Sparkles,
+  Image as ImageIcon,
+  CreditCard,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useEditorStore, type Viewport } from '@openpage/store/editorStore'
@@ -160,7 +163,11 @@ function PageTab({ page, isActive, onClick, onRename, onDelete, canDelete }: {
 }
 
 export function CanvasToolbar() {
-  const { viewport, setViewport, toggleJsonDrawer, jsonDrawerOpen, toggleHistory, togglePreview, toggleShortcutsModal, previewMode, activeProjectId } = useEditorStore()
+  const {
+    viewport, setViewport, toggleJsonDrawer, jsonDrawerOpen, toggleHistory,
+    togglePreview, toggleShortcutsModal, previewMode, activeProjectId,
+    setLeftTab, setRightTab, setMobilePanel,
+  } = useEditorStore()
   const { undo, redo, canUndo, canRedo } = useConfigStore()
   const undoStack = useConfigStore((s) => s.undoStack)
   const redoStack = useConfigStore((s) => s.redoStack)
@@ -334,6 +341,37 @@ export function CanvasToolbar() {
 
         <div className="w-px h-5 bg-border-default mx-1" />
 
+        {/* Quick Studio Actions: AI Build, Images, Payments */}
+        <button
+          type="button"
+          onClick={() => { setLeftTab('agent'); setMobilePanel('agent') }}
+          className="h-7 px-2 rounded flex items-center gap-1 text-[11px] font-medium text-green hover:bg-green/10 transition-all"
+          title="Describe your ideal website and let JATA build or refine it"
+        >
+          <Sparkles size={12} />
+          <span className="hidden sm:inline">AI Build</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => { setRightTab('media'); setMobilePanel('media') }}
+          className="h-7 px-2 rounded flex items-center gap-1 text-[11px] text-text-2 hover:text-text-0 hover:bg-bg-3 transition-all"
+          title="Generate images or upload your own pictures"
+        >
+          <ImageIcon size={12} />
+          <span className="hidden lg:inline">Images</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => { setRightTab('payments'); setMobilePanel('payments') }}
+          className="h-7 px-2 rounded flex items-center gap-1 text-[11px] text-text-2 hover:text-text-0 hover:bg-bg-3 transition-all"
+          title="Configure customer M-Pesa, Bank & Paystack payments"
+        >
+          <CreditCard size={12} />
+          <span className="hidden lg:inline">Payments</span>
+        </button>
+
+        <div className="w-px h-5 bg-border-default mx-1" />
+
         {/* Preview toggle */}
         <button
           onClick={togglePreview}
@@ -392,16 +430,29 @@ export function CanvasToolbar() {
           {isSaving ? 'Saving…' : isDirty ? 'Unsaved' : draftVersion > 0 ? `Saved v${draftVersion}` : 'New draft'}
         </span>
 
-        {publicUrl && (isPublished || draftVersion > 0) ? (
+        {publicUrl && draftVersion > 0 ? (
           <a
-            href={isPublished ? publicUrl : `${publicUrl}?preview=draft`}
+            href={`${publicUrl}?preview=draft`}
             target="_blank"
             rel="noopener noreferrer"
             className="h-7 px-2 rounded flex items-center gap-1 text-[11px] text-text-2 hover:text-text-0 hover:bg-bg-3 transition-all"
-            title={isPublished ? `Open published site at ${publicUrl}` : `Preview saved draft at ${publicUrl}?preview=draft`}
+            title={`Preview saved draft privately at ${publicUrl}?preview=draft`}
           >
             <ExternalLink size={12} />
-            <span>{isPublished ? 'View live' : 'Draft URL'}</span>
+            <span>Draft URL</span>
+          </a>
+        ) : null}
+
+        {publicUrl && isPublished && publishedVersion > 0 ? (
+          <a
+            href={publicUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="h-7 px-2 rounded flex items-center gap-1 text-[11px] text-green hover:bg-green/10 transition-all"
+            title={`Open live published website at ${publicUrl}`}
+          >
+            <ExternalLink size={12} />
+            <span>View live</span>
           </a>
         ) : null}
 

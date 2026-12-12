@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { loadWorkspace } from "@/lib/experience/workspace";
 import { businessSummary, emptySummary } from "@/lib/experience/insights";
 import { StudioTabs } from "@/components/dashboard/StudioTabs";
@@ -12,7 +12,6 @@ export default async function InsightsPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const workspace = await loadWorkspace(id);
   if (!workspace) notFound();
-  if (!workspace.experience) redirect(`/dashboard/businesses/${id}`);
 
   let summary = emptySummary();
   try {

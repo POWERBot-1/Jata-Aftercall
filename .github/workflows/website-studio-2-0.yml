@@ -9,14 +9,28 @@ on:
       - arena/website-studio-2-0-p1-tenant-foundation
     paths:
       - "app/api/studio/websites/**"
+      - "app/api/studio/openpage/**"
+      - "app/api/orchestration/**"
+      - "app/api/public/enquiry/**"
+      - "app/api/storefront/booking/**"
+      - "app/dashboard/studio/**"
+      - "app/dashboard/businesses/**"
+      - "app/products/website-studio/**"
+      - "app/openpage-editor.css"
       - "lib/experience/**"
+      - "lib/openpage/**"
+      - "lib/orchestration/**"
       - "lib/db.ts"
       - "prisma/schema.prisma"
       - "prisma/migrations/**"
+      - "vendor/openpage/**"
       - "tests/integration/website-studio-*.test.ts"
       - "tests/integration/storefront-per-site-publication-postgres.test.ts"
       - "tests/integration/studio-publication-state-machine-postgres.test.ts"
       - "tests/unit/website-studio-*.test.ts"
+      - "tests/unit/openpage-*.test.ts"
+      - "tests/unit/openpage-*.test.tsx"
+      - "tests/unit/master-orchestration-*.test.ts"
       # The prompt-to-website journey's own wiring test: a change to it can weaken or
       # disable the acceptance step, so it must run the acceptance.
       - "tests/unit/prompt-to-website-journey-wiring.test.ts"
@@ -33,8 +47,6 @@ on:
       - "docs/WEBSITE_STUDIO_2_0_IMPLEMENTATION_PLAN.md"
       - "scripts/browser/studio-authenticated.check.mjs"
       - "scripts/browser/studio-journey-safety.mjs"
-      - "scripts/browser/website-studio-openpage.check.mjs"
-      - "app/dev/website-studio-preview/**"
       - "components/studio/**"
       - ".github/workflows/website-studio-2-0.yml"
   workflow_dispatch:

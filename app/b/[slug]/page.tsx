@@ -160,10 +160,21 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   });
   if (native && (!native.isPreview ? (await getInteractiveEntitlement(business.id)).entitled : true)) {
     const siteName = typeof native.config.name === "string" ? native.config.name : business.name;
+    const siteSeo = (native.config as { seo?: { title?: string; description?: string; ogImage?: string } }).seo;
+    const homePage = ((native.config as { pages?: Array<{ path?: string; seo?: { title?: string; description?: string; ogImage?: string } }> }).pages ?? [])
+      .find((entry) => !entry.path || entry.path === "/");
+    const seoTitle = homePage?.seo?.title?.trim() || siteSeo?.title?.trim() || `${siteName} | ${business.name}`;
+    const seoDescription = homePage?.seo?.description?.trim() || siteSeo?.description?.trim() || business.description || `${siteName} — ${business.location || business.category}.`;
+    const seoImage = homePage?.seo?.ogImage?.trim() || siteSeo?.ogImage?.trim() || undefined;
     return {
-      title: `${siteName} | ${business.name}`,
-      description: business.description || `${siteName} — ${business.location || business.category}.`,
+      title: seoTitle,
+      description: seoDescription,
       alternates: { canonical: `/b/${business.slug}` },
+      openGraph: {
+        title: seoTitle,
+        description: seoDescription,
+        ...(seoImage ? { images: [{ url: seoImage }] } : {}),
+      },
       robots: native.isPreview ? { index: false, follow: false } : undefined,
     };
   }
@@ -238,12 +249,16 @@ export default async function PublicBusinessPage({ params, searchParams }: Props
   });
   if (native) {
     if (!native.isPreview && !(await getInteractiveEntitlement(business.id)).entitled) notFound();
+    const aiPub = native.isPreview
+      ? { publiclyOperational: false }
+      : await getAIFrontDeskPublication(business.id).catch(() => ({ publiclyOperational: false }));
     return (
       <OpenPagePublicSite
         config={native.config as unknown as SiteConfig}
         pagePath="/"
         basePath={`/b/${business.slug}`}
         preview={native.isPreview}
+        aiFrontDeskLive={aiPub.publiclyOperational}
       />
     );
   }

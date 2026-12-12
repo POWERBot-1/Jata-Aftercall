@@ -1,12 +1,16 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { WorkspacePanel } from "@/components/workspace/WorkspaceUI";
+import { formatDateTime } from "@/lib/format";
 import {
+  Activity,
   Bot,
   CalendarClock,
   CheckCircle2,
+  Globe,
   Loader2,
   MessageSquare,
   Radio,
@@ -21,7 +25,7 @@ import {
   XCircle,
 } from "lucide-react";
 
-type OperationsSection = "handoff" | "agent_channels" | "memory_followups" | "improvements";
+type OperationsSection = "orchestration" | "handoff" | "agent_channels" | "memory_followups" | "improvements";
 
 function channelBadgeTone(status: string): "success" | "warning" | "neutral" | "danger" {
   if (status === "ACTIVE") return "success";
@@ -91,12 +95,22 @@ export default function AIFrontDeskOperationsCenter({
   const [newPropQuestion, setNewPropQuestion] = useState("");
   const [newPropAnswer, setNewPropAnswer] = useState("");
 
+  // Master Orchestration state
+  const [orchContext, setOrchContext] = useState<any>(null);
+
   const loadSection = useCallback(async () => {
     if (!businessId) return;
     setLoading(true);
     setError(null);
     try {
-      if (section === "handoff") {
+      if (section === "orchestration") {
+        const res = await fetch(`/api/orchestration?businessId=${encodeURIComponent(businessId)}`, {
+          cache: "no-store",
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Could not load Master Orchestration status.");
+        setOrchContext(data.context ?? null);
+      } else if (section === "handoff") {
         const res = await fetch(
           `/api/ai/conversations?businessId=${encodeURIComponent(businessId)}&status=${encodeURIComponent(convFilter)}`,
           { cache: "no-store" },
@@ -1196,6 +1210,244 @@ export default function AIFrontDeskOperationsCenter({
                         </button>
                       ) : null}
                     </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </WorkspacePanel>
+        </div>
+      ) : null}
+
+      {section === "orchestration" ? (
+        <div className="ws-stack" data-master-orchestration-panel="true">
+          <div className="grid gap-4 md:grid-cols-3">
+            <WorkspacePanel
+              title="Website Studio Bridge"
+              meta="OpenPage builder & live intake"
+              action={
+                orchContext?.websiteStudio?.editorUrl ? (
+                  <Link href={orchContext.websiteStudio.editorUrl} className="jata-btn jata-btn-secondary jata-btn-sm">
+                    <Globe size={13} aria-hidden="true" /> Open Studio
+                  </Link>
+                ) : null
+              }
+            >
+              <div className="space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="ws-muted">Entitlement</span>
+                  <StatusPill tone={orchContext?.entitlements?.websiteStudio?.entitled ? "success" : "warning"}>
+                    {orchContext?.entitlements?.websiteStudio?.entitled ? "Website Studio (KES 999)" : "Business Page (KES 149)"}
+                  </StatusPill>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="ws-muted">Site status</span>
+                  <span className="font-semibold">{orchContext?.websiteStudio?.status || "NONE"}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="ws-muted">Published version</span>
+                  <span className="font-semibold">
+                    {orchContext?.websiteStudio?.publishedVersion ? `v${orchContext.websiteStudio.publishedVersion}` : "Not published"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="ws-muted">Shared brain pages</span>
+                  <span className="font-semibold">{orchContext?.websiteStudio?.publishedWebsite?.pages?.length ?? 0}</span>
+                </div>
+              </div>
+            </WorkspacePanel>
+
+            <WorkspacePanel title="AI Front Desk Brain" meta="Shared business context & channels">
+              <div className="space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="ws-muted">Operational status</span>
+                  <StatusPill tone={orchContext?.entitlements?.aiFrontDesk?.publiclyOperational ? "success" : "warning"}>
+                    {orchContext?.entitlements?.aiFrontDesk?.state || "NOT_ENTITLED"}
+                  </StatusPill>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="ws-muted">Grounded catalogue</span>
+                  <span className="font-semibold">
+                    {orchContext?.aiFrontDesk?.productsCount ?? 0} products · {orchContext?.aiFrontDesk?.servicesCount ?? 0} services
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="ws-muted">Merchant payments</span>
+                  <StatusPill tone={orchContext?.aiFrontDesk?.merchantPaymentConfigured ? "success" : "neutral"}>
+                    {orchContext?.aiFrontDesk?.merchantPaymentConfigured ? "Configured (separate from JATA billing)" : "Not configured"}
+                  </StatusPill>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="ws-muted">Human handoff queue</span>
+                  <span className="font-semibold">{orchContext?.aiFrontDesk?.waitingForHumanCount ?? 0} open</span>
+                </div>
+              </div>
+            </WorkspacePanel>
+
+            <WorkspacePanel title="Orchestrated Intake & Actions" meta="Website → AI Front Desk workflows">
+              <div className="space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="ws-muted">Website enquiries</span>
+                  <span className="font-semibold">{orchContext?.customerIntake?.totalEnquiries ?? 0}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="ws-muted">Website bookings</span>
+                  <span className="font-semibold">{orchContext?.customerIntake?.totalBookings ?? 0}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="ws-muted">Pending follow-ups</span>
+                  <span className="font-semibold">{orchContext?.aiFrontDesk?.pendingFollowUpsCount ?? 0}</span>
+                </div>
+                <div className="pt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setError(null);
+                      setNotice(null);
+                      try {
+                        const res = await fetch("/api/orchestration", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            businessId,
+                            capability: "frontdesk.run_followups",
+                            payload: { limit: 10 },
+                          }),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) throw new Error(data.error?.message || data.error || "Could not run follow-ups.");
+                        setNotice(`Master Orchestration drained due follow-ups (correlation: ${data.correlationId}).`);
+                        await loadSection();
+                        onMutated?.();
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : "Could not run follow-ups.");
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="jata-btn jata-btn-primary jata-btn-sm"
+                  >
+                    <Activity size={13} aria-hidden="true" /> Run Due Follow-Ups
+                  </button>
+                  {orchContext?.websiteStudio?.websiteId && orchContext?.websiteStudio?.publishedVersion > 0 ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        setError(null);
+                        setNotice(null);
+                        try {
+                          const res = await fetch("/api/orchestration", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              businessId,
+                              capability: "website.publish_sync",
+                              idempotencyKey: `manual_sync_${businessId}_${Date.now()}`,
+                              payload: {
+                                websiteId: orchContext.websiteStudio.websiteId,
+                                publishedVersion: orchContext.websiteStudio.publishedVersion,
+                                slug: orchContext.business?.slug || "",
+                              },
+                            }),
+                          });
+                          const data = await res.json().catch(() => ({}));
+                          if (!res.ok) throw new Error(data.error?.message || data.error || "Could not sync website context.");
+                          setNotice(`Shared Business Brain refreshed from Website Studio (${data.correlationId}).`);
+                          await loadSection();
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : "Could not sync website context.");
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                      className="jata-btn jata-btn-secondary jata-btn-sm"
+                    >
+                      <RefreshCw size={13} aria-hidden="true" /> Sync Website Context
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </WorkspacePanel>
+          </div>
+
+          <WorkspacePanel
+            title="Registered Master Orchestration Capabilities"
+            meta={`${(orchContext?.capabilities || []).length} authoritative cross-product handlers`}
+          >
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {(orchContext?.capabilities || []).map((cap: any) => (
+                <div
+                  key={cap.name}
+                  className="rounded-lg border p-3 text-xs"
+                  style={{ borderColor: "var(--ws-line)" }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold">{cap.name}</span>
+                    <StatusPill tone="neutral">{cap.sourceProduct} → {cap.targetProduct}</StatusPill>
+                  </div>
+                  <p className="mt-1.5 ws-muted leading-relaxed">{cap.description}</p>
+                </div>
+              ))}
+            </div>
+          </WorkspacePanel>
+
+          <WorkspacePanel
+            title="Tenant-Isolated Cross-Product Audit Trail"
+            meta="Durable PostgreSQL AuditEvent records correlated across Website Studio & AI Front Desk"
+          >
+            {(orchContext?.recentTraces || []).length === 0 ? (
+              <p className="ws-small ws-muted">
+                No Master Orchestration executions recorded for this business yet. Publishing a website, receiving a website enquiry or booking, or running orchestrated actions creates traceable records here.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {(orchContext?.recentTraces || []).map((trace: any) => (
+                  <div
+                    key={trace.id}
+                    data-orchestration-trace={trace.capability}
+                    className="rounded-lg border p-3 text-xs"
+                    style={{ borderColor: "var(--ws-line)" }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-bold">{trace.capability}</span>
+                        <StatusPill
+                          tone={
+                            trace.outcome === "COMPLETED"
+                              ? "success"
+                              : trace.outcome === "DENIED" || trace.outcome === "FAILED"
+                                ? "danger"
+                                : "warning"
+                          }
+                        >
+                          {trace.outcome}
+                        </StatusPill>
+                        {trace.escalatedToHuman ? <StatusPill tone="warning">Human escalation</StatusPill> : null}
+                      </div>
+                      <span className="ws-tiny ws-muted">{formatDateTime(trace.at)}</span>
+                    </div>
+                    <p className="mt-1 ws-tiny ws-muted">
+                      {trace.sourceProduct} → {trace.targetProduct}
+                      {trace.correlationId ? ` · corr: ${trace.correlationId}` : ""}
+                      {trace.subjectType && trace.subjectId ? ` · ${trace.subjectType}:${trace.subjectId}` : ""}
+                      {trace.recoveryAction ? ` · recovery: ${trace.recoveryAction}` : ""}
+                    </p>
+                    {Array.isArray(trace.effects) && trace.effects.length > 0 ? (
+                      <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                        {trace.effects.map((ef: any, idx: number) => (
+                          <li
+                            key={`${trace.id}-${idx}`}
+                            className="rounded-full border px-2 py-0.5 text-[10px]"
+                            style={{ borderColor: "var(--ws-line)" }}
+                          >
+                            {ef.resource}: {ef.data?.summary || ef.resourceId}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </div>
                 ))}
               </div>

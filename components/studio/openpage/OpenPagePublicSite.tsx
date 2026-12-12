@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { MessageSquare } from "lucide-react";
 import { Toaster as SonnerToaster } from "sonner";
 import { RenderBlock } from "@/vendor/openpage/src/blocks/registry";
 import {
@@ -25,6 +26,7 @@ export function OpenPagePublicSite({
   preview = false,
   showcaseNotice = null,
   businessSlug,
+  aiFrontDeskLive = false,
 }: {
   config: SiteConfig;
   pagePath?: string;
@@ -32,6 +34,7 @@ export function OpenPagePublicSite({
   preview?: boolean;
   showcaseNotice?: string | null;
   businessSlug?: string;
+  aiFrontDeskLive?: boolean;
 }) {
   const pages = config.pages ?? [];
   const normalizedCurrent = normalizeSitePath(pagePath);
@@ -145,6 +148,20 @@ export function OpenPagePublicSite({
             <RenderBlock block={block} />
           </div>
         ))}
+        {aiFrontDeskLive && !preview && resolvedBusinessSlug && !showcaseNotice ? (
+          <Link
+            href={`/b/${resolvedBusinessSlug}/ai`}
+            data-openpage-frontdesk-launcher="true"
+            className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold shadow-lg transition-transform hover:scale-[1.02]"
+            style={{
+              backgroundColor: theme.accent,
+              color: "#09090b",
+            }}
+          >
+            <MessageSquare className="h-4 w-4" aria-hidden="true" />
+            <span>Ask AI Front Desk</span>
+          </Link>
+        ) : null}
         <SonnerToaster
           position="bottom-right"
           closeButton

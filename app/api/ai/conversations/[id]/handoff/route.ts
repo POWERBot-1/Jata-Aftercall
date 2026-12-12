@@ -39,8 +39,11 @@ export async function GET(
 
     return NextResponse.json({ conversation });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to load conversation.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/ai/conversations/[id]/handoff GET] Failed to load conversation:", err);
+    return NextResponse.json(
+      { error: "Unable to load conversation. Please try again." },
+      { status: 500 },
+    );
   }
 }
 
@@ -117,7 +120,10 @@ export async function POST(
 
     return NextResponse.json({ conversation: result.conversation });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to apply handoff action.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/ai/conversations/[id]/handoff POST] Failed to apply handoff action:", err);
+    return NextResponse.json(
+      { error: "Unable to apply handoff action. Please try again." },
+      { status: 500 },
+    );
   }
 }

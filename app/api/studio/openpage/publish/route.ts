@@ -145,12 +145,31 @@ export async function POST(request: Request) {
     if (!published) return NextResponse.json({ error: "The draft changed during publication. Reload and try again.", code: "openpage_publish_conflict" }, { status: 409 });
 
     await logAudit({ actorId: session.userId, action: "OPENPAGE_WEBSITE_PUBLISHED", targetType: "STUDIO_WEBSITE", targetId: websiteId, metadata: { businessId: business.id, websiteId, version: nextVersion, slug: website.slug } });
+
+    // Notify unified Master Orchestration so website.published outbox event & shared Business Brain stay synchronized (fail-soft).
+    let orchestrationCorrelationId: string | null = null;
+    try {
+      const { orchestrateTask } = await import("@/lib/orchestration/masterOrchestrator");
+      const sync = await orchestrateTask({
+        capability: "website.publish_sync",
+        tenantId: business.id,
+        actorId: session.userId,
+        actorRole: session.role === "ADMIN" ? "ADMIN" : "OWNER",
+        sourceProduct: "website_studio",
+        payload: { websiteId, publishedVersion: nextVersion, slug: website.slug },
+      });
+      if (sync.ok) orchestrationCorrelationId = sync.correlationId;
+    } catch {
+      orchestrationCorrelationId = null;
+    }
+
     return NextResponse.json({
       published: true,
       websiteId,
       version: nextVersion,
       publishedAt,
       url: website.isDefault ? `/b/${business.slug}` : `/b/${business.slug}/${website.slug}`,
+      ...(orchestrationCorrelationId ? { orchestrationCorrelationId } : {}),
     });
   } catch (error) {
     if (error instanceof StudioPublicationRefused) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });

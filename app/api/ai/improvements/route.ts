@@ -42,8 +42,11 @@ export async function GET(req: Request) {
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to load improvement proposals.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/ai/improvements GET] Failed to load improvement proposals:", err);
+    return NextResponse.json(
+      { error: "Unable to load improvement proposals. Please try again." },
+      { status: 500 },
+    );
   }
 }
 
@@ -160,7 +163,10 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Improvement operation failed.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/ai/improvements POST] Improvement operation failed:", err);
+    return NextResponse.json(
+      { error: "Unable to complete improvement operation. Please try again." },
+      { status: 500 },
+    );
   }
 }

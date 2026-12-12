@@ -12,6 +12,7 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import prisma from "@/lib/db";
+import { normalizeKePhone } from "@/lib/phone";
 import { authorizeAIFrontDeskOperation, getAIFrontDeskPublication } from "@/lib/ai-publication";
 import {
   AI_FRONT_DESK_PRO_KEY,
@@ -241,6 +242,318 @@ export function verifyChannelWebhookHmac(rawBody: Buffer | string, signatureHead
   const a = Buffer.from(cleaned.toLowerCase(), "utf8");
   const b = Buffer.from(expected.toLowerCase(), "utf8");
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * Normalize a WhatsApp/SMS channel number into an exact canonical E.164 string (`+<digits>`).
+ * Never falls back to trailing-digit substring matching:
+ *  - Kenyan numbers normalize via `normalizeKePhone` (`07...` / `7...` / `+2547...` -> `+2547...`).
+ *  - Non-Kenyan numbers require a full international E.164 digit sequence (10..15 digits,
+ *    cannot start with `0`).
+ *  - Malformed or partial numbers return `null`.
+ */
+export function normalizeChannelE164(input: string | null | undefined): string | null {
+  if (!input || typeof input !== "string") return null;
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+
+  const ke = normalizeKePhone(trimmed);
+  if (ke) return `+${ke}`;
+
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length < 10 || digits.length > 15 || digits.startsWith("0")) {
+    return null;
+  }
+  // Reject partial/invalid 254 numbers that failed strict Kenyan normalization
+  if (digits.startsWith("254") && digits.length !== 12) {
+    return null;
+  }
+  return `+${digits}`;
+}
+
+export type WhatsAppTenantBindingResult =
+  | {
+      ok: true;
+      businessId: string;
+      resolvedVia: "phone_number_id" | "exact_whatsapp_e164" | "explicit_verified";
+    }
+  | {
+      ok: false;
+      statusCode: 400 | 403 | 404 | 409 | 503;
+      code:
+        | "INVALID_CHANNEL_RECIPIENT"
+        | "AMBIGUOUS_CHANNEL_TENANT_MAPPING"
+        | "CHANNEL_TENANT_MISMATCH"
+        | "CHANNEL_TENANT_UNBOUND"
+        | "CHANNEL_LOOKUP_UNAVAILABLE";
+      error: string;
+    };
+
+/**
+ * Fail-closed, exact, uniquely bound tenant resolver for inbound WhatsApp webhooks (R-04).
+ *
+ * Security invariants:
+ *  1. NEVER uses trailing-digit substring queries (`contains: digits.slice(-9)`) or `findFirst`.
+ *  2. Resolves `phoneNumberId` against exact verified `MsgChannelConnection` WHATSAPP config bindings.
+ *  3. Resolves `recipientPhone` against exact canonical E.164 matches across `Business.whatsapp`.
+ *  4. Rejects any ambiguous mapping (>1 matching tenant, or conflicting `phoneNumberId` vs
+ *     `recipientPhone`) with `409 AMBIGUOUS_CHANNEL_TENANT_MAPPING`.
+ *  5. Rejects cross-tenant mismatch when explicit `businessId` conflicts with bound channel
+ *     metadata with `403 CHANNEL_TENANT_MISMATCH`.
+ *  6. Rejects unbound recipients or unknown businesses with `404 CHANNEL_TENANT_UNBOUND`.
+ */
+export async function resolveWhatsAppTenantBinding(params: {
+  explicitBusinessId?: string | null;
+  phoneNumberId?: string | null;
+  recipientPhone?: string | null;
+}): Promise<WhatsAppTenantBindingResult> {
+  const explicitBusinessId = params.explicitBusinessId?.trim() || "";
+  const phoneNumberId = params.phoneNumberId?.trim() || "";
+  const rawRecipient = params.recipientPhone?.trim() || "";
+
+  let canonicalRecipient: string | null = null;
+  if (rawRecipient) {
+    canonicalRecipient = normalizeChannelE164(rawRecipient);
+    if (!canonicalRecipient) {
+      return {
+        ok: false,
+        statusCode: 400,
+        code: "INVALID_CHANNEL_RECIPIENT",
+        error: "Recipient WhatsApp number is not a valid E.164 channel identifier.",
+      };
+    }
+  }
+
+  let resolvedByPhoneNumberId: string | null = null;
+  if (phoneNumberId && prisma.msgChannelConnection?.findMany) {
+    let connections: Array<{ businessId: string; status: string; configJson: string }>;
+    try {
+      connections = await prisma.msgChannelConnection.findMany({
+        where: {
+          channel: "WHATSAPP",
+          status: { notIn: ["NOT_CONNECTED", "DISABLED", "REVOKED"] },
+        },
+        select: { businessId: true, status: true, configJson: true },
+      });
+    } catch (err) {
+      console.error("[frontdesk/whatsapp] Failed to query MsgChannelConnection bindings:", err);
+      return {
+        ok: false,
+        statusCode: 503,
+        code: "CHANNEL_LOOKUP_UNAVAILABLE",
+        error: "WhatsApp channel binding lookup is temporarily unavailable.",
+      };
+    }
+
+    const matchedBusinessIds = new Set<string>();
+    for (const conn of connections) {
+      try {
+        const cfg = JSON.parse(conn.configJson || "{}") as Record<string, unknown>;
+        const boundId =
+          typeof cfg.phoneNumberId === "string"
+            ? cfg.phoneNumberId.trim()
+            : typeof cfg.whatsappPhoneNumberId === "string"
+              ? cfg.whatsappPhoneNumberId.trim()
+              : "";
+        if (boundId && boundId === phoneNumberId) {
+          matchedBusinessIds.add(conn.businessId);
+        }
+      } catch {
+        // Ignore malformed connection config; fail closed if no exact unique binding exists
+      }
+    }
+
+    if (matchedBusinessIds.size > 1) {
+      platformAudit.record({
+        source: "ai_front_desk",
+        action: "channel.whatsapp.tenant_binding_denied",
+        outcome: "DENIED",
+        tenantId: explicitBusinessId || "unassigned",
+        actorRole: "SYSTEM",
+        actorId: null,
+        correlationId: `wa_bind_${Date.now()}`,
+        subjectType: "MsgChannelConnection",
+        subjectId: phoneNumberId,
+        metadata: { code: "AMBIGUOUS_CHANNEL_TENANT_MAPPING", matchCount: matchedBusinessIds.size },
+      });
+      return {
+        ok: false,
+        statusCode: 409,
+        code: "AMBIGUOUS_CHANNEL_TENANT_MAPPING",
+        error: "WhatsApp channel identifier maps to multiple businesses; message rejected fail-closed.",
+      };
+    }
+    if (matchedBusinessIds.size === 1) {
+      resolvedByPhoneNumberId = Array.from(matchedBusinessIds)[0];
+    }
+  }
+
+  let resolvedByPhone: string | null = null;
+  if (canonicalRecipient && prisma.business?.findMany) {
+    let candidates: Array<{ id: string; whatsapp: string | null }>;
+    try {
+      candidates = await prisma.business.findMany({
+        where: { whatsapp: { not: null } },
+        select: { id: true, whatsapp: true },
+      });
+    } catch (err) {
+      console.error("[frontdesk/whatsapp] Failed to query Business WhatsApp bindings:", err);
+      return {
+        ok: false,
+        statusCode: 503,
+        code: "CHANNEL_LOOKUP_UNAVAILABLE",
+        error: "WhatsApp channel binding lookup is temporarily unavailable.",
+      };
+    }
+
+    const exactMatches = candidates
+      .filter((b) => normalizeChannelE164(b.whatsapp) === canonicalRecipient)
+      .map((b) => b.id);
+    const uniqueMatches = Array.from(new Set(exactMatches));
+
+    if (uniqueMatches.length > 1) {
+      platformAudit.record({
+        source: "ai_front_desk",
+        action: "channel.whatsapp.tenant_binding_denied",
+        outcome: "DENIED",
+        tenantId: explicitBusinessId || "unassigned",
+        actorRole: "SYSTEM",
+        actorId: null,
+        correlationId: `wa_bind_${Date.now()}`,
+        subjectType: "Business",
+        subjectId: "whatsapp_channel",
+        metadata: { code: "AMBIGUOUS_CHANNEL_TENANT_MAPPING", matchCount: uniqueMatches.length },
+      });
+      return {
+        ok: false,
+        statusCode: 409,
+        code: "AMBIGUOUS_CHANNEL_TENANT_MAPPING",
+        error: "Multiple businesses share this WhatsApp number; ambiguous channel mapping rejected.",
+      };
+    }
+    if (uniqueMatches.length === 1) {
+      resolvedByPhone = uniqueMatches[0];
+    }
+  }
+
+  if (resolvedByPhoneNumberId && resolvedByPhone && resolvedByPhoneNumberId !== resolvedByPhone) {
+    platformAudit.record({
+      source: "ai_front_desk",
+      action: "channel.whatsapp.tenant_binding_denied",
+      outcome: "DENIED",
+      tenantId: explicitBusinessId || resolvedByPhoneNumberId,
+      actorRole: "SYSTEM",
+      actorId: null,
+      correlationId: `wa_bind_${Date.now()}`,
+      subjectType: "Business",
+      subjectId: phoneNumberId,
+      metadata: { code: "AMBIGUOUS_CHANNEL_TENANT_MAPPING", reason: "phone_number_id_vs_display_phone_conflict" },
+    });
+    return {
+      ok: false,
+      statusCode: 409,
+      code: "AMBIGUOUS_CHANNEL_TENANT_MAPPING",
+      error: "WhatsApp phone_number_id and display number resolve to different tenants; message rejected.",
+    };
+  }
+
+  const boundTenant = resolvedByPhoneNumberId || resolvedByPhone;
+
+  if (explicitBusinessId) {
+    if (boundTenant && boundTenant !== explicitBusinessId) {
+      platformAudit.record({
+        source: "ai_front_desk",
+        action: "channel.whatsapp.tenant_binding_denied",
+        outcome: "DENIED",
+        tenantId: explicitBusinessId,
+        actorRole: "SYSTEM",
+        actorId: null,
+        correlationId: `wa_bind_${Date.now()}`,
+        subjectType: "Business",
+        subjectId: explicitBusinessId,
+        metadata: { code: "CHANNEL_TENANT_MISMATCH" },
+      });
+      return {
+        ok: false,
+        statusCode: 403,
+        code: "CHANNEL_TENANT_MISMATCH",
+        error: "Requested businessId does not match the uniquely bound WhatsApp channel.",
+      };
+    }
+
+    if (prisma.business?.findUnique) {
+      let business: { id: string; whatsapp: string | null } | null = null;
+      try {
+        business = await prisma.business.findUnique({
+          where: { id: explicitBusinessId },
+          select: { id: true, whatsapp: true },
+        });
+      } catch (err) {
+        console.error("[frontdesk/whatsapp] Failed to verify explicit businessId:", err);
+        return {
+          ok: false,
+          statusCode: 503,
+          code: "CHANNEL_LOOKUP_UNAVAILABLE",
+          error: "WhatsApp channel binding lookup is temporarily unavailable.",
+        };
+      }
+      if (!business) {
+        return {
+          ok: false,
+          statusCode: 404,
+          code: "CHANNEL_TENANT_UNBOUND",
+          error: "Unable to resolve a bound business tenant for this WhatsApp channel.",
+        };
+      }
+      if (canonicalRecipient) {
+        const businessCanonical = normalizeChannelE164(business.whatsapp);
+        if (!businessCanonical || businessCanonical !== canonicalRecipient) {
+          platformAudit.record({
+            source: "ai_front_desk",
+            action: "channel.whatsapp.tenant_binding_denied",
+            outcome: "DENIED",
+            tenantId: explicitBusinessId,
+            actorRole: "SYSTEM",
+            actorId: null,
+            correlationId: `wa_bind_${Date.now()}`,
+            subjectType: "Business",
+            subjectId: explicitBusinessId,
+            metadata: { code: "CHANNEL_TENANT_MISMATCH", reason: "recipient_phone_unbound_for_tenant" },
+          });
+          return {
+            ok: false,
+            statusCode: 403,
+            code: "CHANNEL_TENANT_MISMATCH",
+            error: "Recipient WhatsApp number is not uniquely bound to the requested business.",
+          };
+        }
+      }
+    }
+
+    return {
+      ok: true,
+      businessId: explicitBusinessId,
+      resolvedVia: resolvedByPhoneNumberId
+        ? "phone_number_id"
+        : resolvedByPhone
+          ? "exact_whatsapp_e164"
+          : "explicit_verified",
+    };
+  }
+
+  if (resolvedByPhoneNumberId) {
+    return { ok: true, businessId: resolvedByPhoneNumberId, resolvedVia: "phone_number_id" };
+  }
+  if (resolvedByPhone) {
+    return { ok: true, businessId: resolvedByPhone, resolvedVia: "exact_whatsapp_e164" };
+  }
+
+  return {
+    ok: false,
+    statusCode: 404,
+    code: "CHANNEL_TENANT_UNBOUND",
+    error: "Unable to resolve a uniquely bound business tenant for this inbound WhatsApp message.",
+  };
 }
 
 /**

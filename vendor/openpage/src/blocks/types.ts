@@ -57,11 +57,18 @@ export interface ThemeConfig {
   radiusLg: number
 }
 
+export interface PageSeo {
+  title?: string
+  description?: string
+  ogImage?: string
+}
+
 export interface PageConfig {
   id: string
   name: string
   path: string
   blocks: BlockConfig[]
+  seo?: PageSeo
 }
 
 export interface SiteConfig {
@@ -69,4 +76,5 @@ export interface SiteConfig {
   pages?: PageConfig[]
   blocks: BlockConfig[]
   theme?: Partial<ThemeConfig>
+  seo?: PageSeo
 }

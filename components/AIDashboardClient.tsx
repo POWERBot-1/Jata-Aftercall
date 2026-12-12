@@ -25,6 +25,7 @@ import {
 
 type SectionTab =
   | "overview"
+  | "orchestration"
   | "conversations"
   | "handoff"
   | "agent_channels"
@@ -38,6 +39,7 @@ type SectionTab =
 
 const TABS: Array<{ id: SectionTab; label: string }> = [
   { id: "overview", label: "Overview" },
+  { id: "orchestration", label: "Master Orchestration" },
   { id: "handoff", label: "Human handoff" },
   { id: "agent_channels", label: "Agent & channels" },
   { id: "memory_followups", label: "Memory & follow-ups" },
@@ -716,7 +718,8 @@ export default function AIDashboardClient({
         </WorkspacePanel>
       ) : null}
 
-      {activeTab === "handoff" ||
+      {activeTab === "orchestration" ||
+      activeTab === "handoff" ||
       activeTab === "agent_channels" ||
       activeTab === "memory_followups" ||
       activeTab === "improvements" ? (

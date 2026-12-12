@@ -12,10 +12,25 @@ const BLOCK_TYPES = new Set([
   "banner", "content", "image", "video", "gallery",
 ]);
 
+function validateSeo(seo: unknown): boolean {
+  if (seo === undefined) return true;
+  if (!seo || typeof seo !== "object" || Array.isArray(seo)) return false;
+  const item = seo as Record<string, unknown>;
+  if (item.title !== undefined && (typeof item.title !== "string" || item.title.length > 160)) return false;
+  if (item.description !== undefined && (typeof item.description !== "string" || item.description.length > 360)) return false;
+  if (item.ogImage !== undefined) {
+    if (typeof item.ogImage !== "string" || item.ogImage.length > 2048) return false;
+    const trimmed = item.ogImage.trim();
+    if (trimmed && !(/^https?:\/\//i.test(trimmed) || (trimmed.startsWith("/") && !trimmed.startsWith("//")))) return false;
+  }
+  return true;
+}
+
 function validateSiteConfig(input: unknown): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
   if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, error: "A valid OpenPage site configuration is required." };
   const value = input as Record<string, unknown>;
   if (typeof value.name !== "string" || !value.name.trim() || value.name.length > 160) return { ok: false, error: "The site name is missing or too long." };
+  if (!validateSeo(value.seo)) return { ok: false, error: "The site SEO metadata is invalid." };
   if (!Array.isArray(value.blocks)) return { ok: false, error: "The OpenPage blocks array is required." };
   if (value.blocks.length > 250) return { ok: false, error: "This site contains too many blocks." };
   const validateBlocks = (blocks: unknown[]) => blocks.every((block) => {
@@ -32,7 +47,7 @@ function validateSiteConfig(input: unknown): { ok: true; value: Record<string, u
     for (const page of value.pages) {
       if (!page || typeof page !== "object" || Array.isArray(page)) return { ok: false, error: "An OpenPage page is invalid." };
       const item = page as Record<string, unknown>;
-      if (typeof item.id !== "string" || typeof item.name !== "string" || typeof item.path !== "string" || !Array.isArray(item.blocks) || item.blocks.length > 250 || !validateBlocks(item.blocks)) {
+      if (typeof item.id !== "string" || typeof item.name !== "string" || typeof item.path !== "string" || !Array.isArray(item.blocks) || item.blocks.length > 250 || !validateBlocks(item.blocks) || !validateSeo(item.seo)) {
         return { ok: false, error: "An OpenPage page or its blocks are invalid." };
       }
     }

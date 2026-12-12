@@ -81,8 +81,11 @@ export async function GET(req: Request) {
       grantableTools: nonHighRiskToolNames(),
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to load AI Front Desk agent settings.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/ai/agent GET] Failed to load AI Front Desk agent settings:", err);
+    return NextResponse.json(
+      { error: "Unable to load AI Front Desk agent settings. Please try again." },
+      { status: 500 },
+    );
   }
 }
 
@@ -146,7 +149,10 @@ export async function PUT(req: Request) {
 
     return NextResponse.json({ agent: saved.agent });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to save AI Front Desk agent settings.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/ai/agent PUT] Failed to save AI Front Desk agent settings:", err);
+    return NextResponse.json(
+      { error: "Unable to save AI Front Desk agent settings. Please try again." },
+      { status: 500 },
+    );
   }
 }

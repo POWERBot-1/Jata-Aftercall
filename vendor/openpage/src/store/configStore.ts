@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { produce } from 'immer'
-import type { BlockConfig, SiteConfig, ThemeConfig, PageConfig } from '@openpage/blocks/types'
+import type { BlockConfig, SiteConfig, ThemeConfig, PageConfig, PageSeo } from '@openpage/blocks/types'
 
 function ensurePages(config: SiteConfig): PageConfig[] {
   if (config.pages && config.pages.length > 0) return config.pages
@@ -38,6 +38,9 @@ interface ConfigState {
   addPage: (name: string, path: string) => string
   removePage: (id: string) => void
   renamePage: (id: string, name: string) => void
+  updateSiteName: (name: string) => void
+  updateSiteSeo: (seo: Partial<PageSeo>) => void
+  updatePageSeo: (pageId: string, seo: Partial<PageSeo>) => void
   setTheme: (theme: Partial<ThemeConfig>) => void
   updateTheme: (partial: Partial<ThemeConfig>) => void
   previewTheme: (partial: Partial<ThemeConfig>) => void
@@ -272,6 +275,27 @@ export const useConfigStore = create<ConfigState>()((set, get) => ({
           config: produce(withPages(state.config), (draft) => {
             const page = draft.pages!.find((p) => p.id === id)
             if (page) page.name = name
+          }),
+        })),
+
+      updateSiteName: (name) =>
+        set((state) => ({
+          ...pushUndo(state, 'Update site name'),
+          config: { ...state.config, name },
+        })),
+
+      updateSiteSeo: (seo) =>
+        set((state) => ({
+          ...pushUndo(state, 'Update site SEO'),
+          config: { ...state.config, seo: { ...state.config.seo, ...seo } },
+        })),
+
+      updatePageSeo: (pageId, seo) =>
+        set((state) => ({
+          ...pushUndo(state, 'Update page SEO'),
+          config: produce(withPages(state.config), (draft) => {
+            const page = draft.pages!.find((p) => p.id === pageId)
+            if (page) page.seo = { ...page.seo, ...seo }
           }),
         })),
 

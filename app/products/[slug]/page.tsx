@@ -74,16 +74,20 @@ const PRODUCTS: Record<string, ProductPage> = {
   "website-studio": {
     key: "INTERACTIVE_BUSINESS",
     eyebrow: "Website Studio",
-    title: "A visual multi-page website studio, built right into JATA.",
-    intro: "Compose multi-page business websites with 19 responsive visual blocks, curated theme presets, private draft previews, immutable version history, and one-click publishing to /b/<slug>.",
+    title: "DESCRIBE YOUR IDEAL WEBSITE. LET JATA BUILD IT.",
+    intro: "Powered exclusively by OpenPage inside JATA AFTERCALL. Describe your business in plain language to generate a multi-page draft, customise all 19 responsive blocks and 10 curated themes visually, upload or generate images, configure SEO metadata and customer M-Pesa/Bank/Paystack payment options, preview privately, and publish to /b/<slug> with immutable version rollback.",
     sections: [
-      { heading: "How it works", body: [
-        "Open Website Studio from your business dashboard to drag, reorder, and configure Hero, Features, Pricing, Testimonials, Stats, FAQ, Gallery, and Contact blocks.",
-        "Add multiple pages (such as Home, Menu, Pricing, or Contact) and inspect mobile, tablet, and desktop layouts before publishing.",
-        "Preview unpublished drafts privately as an authorized business owner. Publishing saves an immutable server-verified snapshot to /b/<slug> with one-click rollback.",
+      { heading: "Prompt-first creation & full visual editing", body: [
+        "Start from a natural-language brief (for example, a Kenyan restaurant with Nyama Choma, coastal dishes, reservations, menu showcase, photography, WhatsApp contact, and M-Pesa / card payments) or assemble visually block by block.",
+        "Edit every page, navigation link, hero, menu/catalogue, pricing, gallery, testimonials, FAQ, enquiry form, CTA, footer, theme palette, typography, and per-page SEO title, meta description, and OpenGraph image.",
+        "Upload your own business, logo, product, team, and gallery pictures or use JATA image generation where durable media storage and AI image providers are active.",
+      ] },
+      { heading: "Commercial & customer payment controls", body: [
+        "Configure how your customers pay your business (M-Pesa Paybill, M-Pesa Buy Goods Till, Pochi la Biashara, Bank Transfer, Payment Link, Cash on Delivery, plus KES Paystack checkout for catalogue orders and booking deposits) directly inside Website Studio — clearly separated from your own JATA AFTERCALL subscription.",
       ] },
       { heading: "Entitlement and price", body: [
-        "Website Studio — KES 999 / 30 days. A confirmed server-side entitlement is required to open the editor and publish live websites.",
+        "Website Studio — KES 999 / 30 days (plan key INTERACTIVE_BUSINESS). Public Business Page plans (KES 149 / 30 days Monthly or KES 999 / 365 days Annual) cover the single profile page only and do not unlock Website Studio.",
+        "Drafts stay private in Preview Website until you explicitly publish to View Live Website on /b/<slug>.",
       ] },
     ],
     actions: [

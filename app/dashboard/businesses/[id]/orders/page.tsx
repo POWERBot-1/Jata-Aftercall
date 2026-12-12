@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import prisma from "@/lib/db";
 import { loadWorkspace } from "@/lib/experience/workspace";
 import { orderStagesFor, orderStatusToStage } from "@/lib/experience/orders";
@@ -13,8 +13,6 @@ export default async function OrdersPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const workspace = await loadWorkspace(id);
   if (!workspace) notFound();
-  if (!workspace.experience) redirect(`/dashboard/businesses/${id}`);
-  if (!workspace.profile.capabilities.includes("commerce")) redirect(`/dashboard/businesses/${id}`);
 
   // Tenant-scoped: ownership was verified in loadWorkspace before this read (§37).
   const orders = await prisma.order.findMany({

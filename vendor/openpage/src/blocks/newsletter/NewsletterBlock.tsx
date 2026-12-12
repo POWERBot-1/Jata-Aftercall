@@ -17,10 +17,11 @@ export function NewsletterBlock({ block }: { block: BlockConfig }) {
   const props = block.props as unknown as NewsletterProps
   const interaction = useSiteInteraction()
   const [email, setEmail] = useState('')
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!interaction.interactive) return
     const trimmed = email.trim()
@@ -30,11 +31,54 @@ export function NewsletterBlock({ block }: { block: BlockConfig }) {
       return
     }
     setError(null)
+    setStatusMessage(null)
+
+    if (interaction.siteMode === 'business' && !interaction.preview && interaction.businessSlug) {
+      setBusy(true)
+      try {
+        const requestKey =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `nl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+        const response = await fetch('/api/public/enquiry', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            slug: interaction.businessSlug,
+            requestKey,
+            website: '',
+            customerName: 'Website Subscriber',
+            contactMethod: 'EMAIL',
+            contactValue: trimmed,
+            subject: 'Newsletter & Updates Signup',
+            message: `Subscribed via website newsletter form (${trimmed}).`,
+          }),
+        })
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) {
+          const msg = typeof data.error === 'string' ? data.error : 'Could not record your signup. Please try again.'
+          setError(msg)
+          toast.error(msg)
+          return
+        }
+        const refText = typeof data.reference === 'string' && data.reference ? ` (${data.reference})` : ''
+        const msg = `You're subscribed!${refText}`
+        setStatusMessage(msg)
+        toast.success(msg)
+        setEmail('')
+      } catch {
+        const msg = 'Unable to reach the server right now. Please try again.'
+        setError(msg)
+        toast.error(msg)
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
+
     const msg = interaction.preview
-      ? 'Draft preview — subscription form validated.'
-      : interaction.siteMode === 'showcase'
-        ? 'Sample subscription recorded (illustrative demo — no email was stored).'
-        : "You're subscribed!"
+      ? 'Draft preview — subscription form validated. Once published, signups save to your Business Hub.'
+      : 'Sample subscription recorded (illustrative demo — no email was stored).'
     setStatusMessage(msg)
     toast.success(msg)
     setEmail('')
@@ -64,9 +108,10 @@ export function NewsletterBlock({ block }: { block: BlockConfig }) {
           />
           <button
             type="submit"
-            className="px-5 py-2.5 rounded-lg bg-green text-black text-sm font-semibold hover:bg-green-dim transition-all shrink-0"
+            disabled={busy}
+            className="px-5 py-2.5 rounded-lg bg-green text-black text-sm font-semibold hover:bg-green-dim transition-all shrink-0 disabled:opacity-60"
           >
-            {props.buttonText || 'Subscribe'}
+            {busy ? 'Saving…' : (props.buttonText || 'Subscribe')}
           </button>
         </form>
 

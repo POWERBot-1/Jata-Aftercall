@@ -188,8 +188,8 @@ export async function getBusinessBrain(businessId: string) {
   }
 
   // Load additive authoritative records safely (variants, offer/promotions, public payment info,
-  // resolved unanswered questions, nominated notification recipients).
-  const [variants, offer, merchantPayment, resolvedQuestions, notificationRecipients] = await Promise.all([
+  // resolved unanswered questions, nominated notification recipients, published Website Studio site).
+  const [variants, offer, merchantPayment, resolvedQuestions, notificationRecipients, publishedStudioSite] = await Promise.all([
     prisma.productVariant?.findMany?.({
       where: { businessId },
       select: { id: true, productId: true, label: true, options: true, priceKES: true, sku: true, stockStatus: true },
@@ -210,7 +210,84 @@ export async function getBusinessBrain(businessId: string) {
       where: { businessId, isActive: true },
       select: { id: true, label: true, phone: true, email: true, whatsappEnabled: true, smsEnabled: true, emailEnabled: true },
     }).catch(() => []) ?? [],
+    prisma.studioWebsite?.findFirst?.({
+      where: { businessId, status: "PUBLISHED" },
+      orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }],
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        status: true,
+        openPageDocument: {
+          select: {
+            publishedJson: true,
+            publishedVersion: true,
+            publishedAt: true,
+          },
+        },
+      },
+    }).catch(() => null) ?? null,
   ]);
+
+  // Extract structured published Website Studio summary (read-only grounding context; structured
+  // catalogue/pricing/inventory records always take precedence over website copy per §7).
+  let publishedWebsite: {
+    websiteId: string;
+    slug: string;
+    name: string;
+    publishedVersion: number;
+    publishedAt: string | null;
+    publicUrl: string;
+    pages: Array<{ name: string; path: string; seoTitle: string | null }>;
+    summaryText: string;
+  } | null = null;
+  if (publishedStudioSite?.openPageDocument?.publishedJson) {
+    try {
+      const parsed = JSON.parse(publishedStudioSite.openPageDocument.publishedJson) as {
+        name?: string;
+        pages?: Array<{
+          name?: string;
+          path?: string;
+          seo?: { title?: string; description?: string };
+          blocks?: Array<{ type?: string; props?: Record<string, unknown> }>;
+        }>;
+        blocks?: Array<{ type?: string; props?: Record<string, unknown> }>;
+      };
+      const rawPages = Array.isArray(parsed.pages) && parsed.pages.length > 0
+        ? parsed.pages
+        : [{ name: "Home", path: "/", blocks: Array.isArray(parsed.blocks) ? parsed.blocks : [] }];
+      const snippets: string[] = [];
+      for (const page of rawPages.slice(0, 8)) {
+        for (const block of (page.blocks ?? []).slice(0, 12)) {
+          const props = block?.props ?? {};
+          for (const key of ["headline", "subheadline", "title", "subtitle", "description"]) {
+            const val = props[key];
+            if (typeof val === "string" && val.trim().length >= 4 && snippets.length < 10) {
+              snippets.push(val.trim().slice(0, 160));
+            }
+          }
+        }
+      }
+      publishedWebsite = {
+        websiteId: publishedStudioSite.id,
+        slug: publishedStudioSite.slug,
+        name: (typeof parsed.name === "string" && parsed.name.trim()) || publishedStudioSite.name,
+        publishedVersion: Number(publishedStudioSite.openPageDocument.publishedVersion ?? 1),
+        publishedAt: publishedStudioSite.openPageDocument.publishedAt
+          ? new Date(publishedStudioSite.openPageDocument.publishedAt).toISOString()
+          : null,
+        publicUrl: `/b/${business.slug}`,
+        pages: rawPages.slice(0, 12).map((p) => ({
+          name: typeof p.name === "string" && p.name.trim() ? p.name.trim() : "Page",
+          path: typeof p.path === "string" && p.path.trim() ? p.path.trim() : "/",
+          seoTitle: typeof p.seo?.title === "string" && p.seo.title.trim() ? p.seo.title.trim() : null,
+        })),
+        summaryText: snippets.join(" · ").slice(0, 600),
+      };
+    } catch {
+      publishedWebsite = null;
+    }
+  }
 
   const extendedConfig: ExtendedAIConfig = await getExtendedAIConfig(businessId, aiConfig, business.category);
 
@@ -268,6 +345,7 @@ export async function getBusinessBrain(businessId: string) {
         ? { publicInfo: merchantPayment.publicInfo, isConfigured: Boolean(merchantPayment.publicInfo) }
         : { publicInfo: null, isConfigured: false },
     notificationRecipients: Array.isArray(notificationRecipients) ? notificationRecipients : [],
+    publishedWebsite,
     conflicts,
     knowledgeVersion: extendedConfig.publishedVersion || extendedConfig.draftVersion || 1,
   };

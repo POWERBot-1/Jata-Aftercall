@@ -28,6 +28,7 @@ type Status = {
   presets: Array<{ key: string; label: string; description: string; placement: string }>;
   styles: Array<{ key: string; label: string }>;
   provider: { image: { key: string; label: string; photorealistic: boolean; configured: boolean }; vendorConnected: boolean; note: string };
+  storage?: { durableConfigured: boolean; providerId: string | null; reason: string | null };
   editor: { key: string; label: string } | null;
   quota: { remainingImages: number; remainingEnhances: number; imagesPerMonth: number; planLabel: string; summary: string };
 };
@@ -302,6 +303,13 @@ export function PhotoLab({
             Close
           </button>
         </div>
+
+        {status?.storage && !status.storage.durableConfigured ? (
+          <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-950" role="status">
+            <p className="font-semibold">Durable media storage is not active in this environment</p>
+            <p className="mt-1 leading-relaxed">{status.storage.reason}</p>
+          </div>
+        ) : null}
 
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1 text-sm" role="tablist" aria-label="Photo lab modes">
           {([

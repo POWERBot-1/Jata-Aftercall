@@ -65,6 +65,55 @@ export async function POST(req: Request) {
         sessionHash: hashSession({ ip, userAgent: req.headers.get("user-agent") }),
       }).catch(() => undefined);
     }
+
+    // Route committed website enquiry through unified Master Orchestration -> AI Front Desk
+    // (strictly fail-soft: customer's committed enquiry never fails if orchestration degrades).
+    let orchestration: {
+      correlationId: string;
+      outcome: string;
+      conversationId: string | null;
+      escalatedToHuman: boolean;
+      assistantReply: string | null;
+    } | null = null;
+    if (!idempotent) {
+      try {
+        const { orchestrateTask } = await import("@/lib/orchestration/masterOrchestrator");
+        const optionalPhone =
+          typeof raw.customerPhone === "string" && raw.customerPhone.trim()
+            ? raw.customerPhone.trim().slice(0, 30)
+            : typeof raw.phone === "string" && raw.phone.trim()
+              ? raw.phone.trim().slice(0, 30)
+              : null;
+        const orch = await orchestrateTask({
+          capability: "website.enquiry_intake",
+          tenantId: business.id,
+          actorRole: "CUSTOMER",
+          sourceProduct: "website_studio",
+          payload: {
+            enquiryId: record.id,
+            reference: record.reference,
+            customerName: parsed.value.customerName,
+            contactMethod: parsed.value.contactMethod,
+            contactValue: parsed.value.contactValue,
+            customerPhone: optionalPhone,
+            subject: parsed.value.subject,
+            message: parsed.value.message,
+            websiteSlug: slug,
+          },
+        });
+        const data = (orch.data ?? {}) as Record<string, unknown>;
+        orchestration = {
+          correlationId: orch.correlationId,
+          outcome: orch.outcome,
+          conversationId: typeof data.conversationId === "string" ? data.conversationId : null,
+          escalatedToHuman: orch.escalatedToHuman,
+          assistantReply: typeof data.assistantReply === "string" ? data.assistantReply : null,
+        };
+      } catch {
+        orchestration = null;
+      }
+    }
+
     return reply(
       {
         received: true,
@@ -72,6 +121,7 @@ export async function POST(req: Request) {
         reference: record.reference,
         status: record.status,
         message: "Enquiry sent. The business will reply directly. Nothing has been booked or paid for.",
+        ...(orchestration ? { orchestration } : {}),
       },
       idempotent ? 200 : 201,
     );
