@@ -77,4 +77,6 @@ export interface SiteConfig {
   blocks: BlockConfig[]
   theme?: Partial<ThemeConfig>
   seo?: PageSeo
+  motionPreference?: 'auto' | 'motion' | 'lite'
+  templateFamily?: string
 }

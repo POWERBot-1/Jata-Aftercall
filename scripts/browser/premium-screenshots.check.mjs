@@ -613,23 +613,16 @@ if (loginOk) {
     await ixPage.screenshot({ path: `${shotDir}/1366x768__contact-editor-saved.jpg`, type: "jpeg", quality: 74, fullPage: false });
     await ixPage.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
 
-    // The Photos starter gallery only renders once a website draft exists. Create the disposable
-    // demo business's draft through the same authenticated API the Studio UI uses.
-    interaction.step = "ensure experience draft";
-    const draft = await ixPage.evaluate(async (href) => {
-      const businessId = href.split("/").filter(Boolean).pop();
-      const response = await fetch("/api/experience", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ businessId, categoryKey: "food" }),
-      });
-      return { status: response.status, body: await response.json().catch(() => ({})) };
-    }, businessHref);
-    interaction.media.draft = { status: draft.status, code: draft.body.code ?? null };
+    // Open canonical Website Studio so the disposable demo business's default Website Studio
+    // record is initialized through the same authenticated route owners use.
+    interaction.step = "ensure website studio workspace";
+    const studioResp = await ixPage.goto(`${base}${businessHref}/studio`, { waitUntil: "load", timeout: 45000 });
+    const studioStatus = studioResp?.status() ?? 0;
+    interaction.media.draft = { status: studioStatus, route: `${businessHref}/studio` };
     record(
-      draft.status === 201 || draft.status === 428,
-      "experience draft exists for the gallery (created 201, or already present 428)",
-      `status=${draft.status} code=${draft.body.code ?? "-"}`,
+      studioStatus === 200 || studioStatus === 304,
+      "Website Studio workspace opens cleanly before opening the gallery (HTTP 200)",
+      `status=${studioStatus}`,
     );
 
     // ---- Gallery: fallback imagery, honest storage gate, metadata replace/remove -------------

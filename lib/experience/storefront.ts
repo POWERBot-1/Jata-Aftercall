@@ -8,12 +8,86 @@
 
 import prisma from "../db";
 import { requestCache } from "../request-cache";
-import { getExperienceProfile } from "./categories";
+import { getExperienceProfile, isCategoryKey, resolveExperienceProfile } from "./categories";
 import { createExperienceDocument, normalizeExperienceDocument, themeOf } from "./document";
+import { seedBusinessRecipe } from "./businessRecipes";
+import { TEMPLATE_FAMILIES, type ArtDirection, type DesignGoal } from "./templateFamilies";
+import { isRenderPreference, type RenderPreference } from "./renderMode";
 import { resolveExperienceTheme, type ExperienceTheme } from "./themes";
-import type { ExperienceDocument } from "./types";
+import type { CategoryKey, ExperienceDocument } from "./types";
 import { displayPriceKES } from "../sale-pricing";
 import { describeSitePublication, resolvePublicDocument } from "./publication-state";
+
+function defaultGoalForCategory(categoryKey: CategoryKey): DesignGoal {
+  if (categoryKey === "salon" || categoryKey === "beauty" || categoryKey === "fitness") return "book";
+  if (categoryKey === "professional" || categoryKey === "technical") return "enquire";
+  return "sell";
+}
+
+function defaultArtDirectionForCategory(categoryKey: CategoryKey): ArtDirection {
+  const family =
+    TEMPLATE_FAMILIES.find((entry) => entry.categories.includes(categoryKey) && entry.motion !== "none") ??
+    TEMPLATE_FAMILIES.find((entry) => entry.categories.includes(categoryKey)) ??
+    TEMPLATE_FAMILIES[0];
+  return {
+    version: 1,
+    family: family.key,
+    goal: defaultGoalForCategory(categoryKey),
+    personality: family.personality,
+    audience: family.audience,
+    density: family.density,
+  };
+}
+
+function readOpenPageMotionPreference(rawJson: string | null | undefined): RenderPreference | undefined {
+  if (!rawJson) return undefined;
+  try {
+    const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+    if (isRenderPreference(parsed?.motionPreference) && parsed.motionPreference !== "auto") {
+      return parsed.motionPreference;
+    }
+  } catch {
+    /* ignore malformed optional preference */
+  }
+  return undefined;
+}
+
+/**
+ * Pure, read-only synthesis of a v2 ExperienceDocument with its registered business recipe
+ * for tenants whose storefront is backed by canonical Website Studio (`OpenPageSiteDocument`)
+ * without a legacy `BusinessExperience` row. Never writes to the database.
+ */
+export function buildNativeStorefrontDocument(
+  business: {
+    name: string;
+    category: string | null | undefined;
+    description?: string | null;
+    phone?: string | null;
+    whatsapp?: string | null;
+    location?: string | null;
+  },
+  openPageJson?: string | null,
+): ExperienceDocument {
+  const profile = isCategoryKey(business.category)
+    ? getExperienceProfile(business.category)
+    : resolveExperienceProfile(business.category);
+  const base = createExperienceDocument({
+    businessName: business.name,
+    categoryKey: profile.key,
+    description: business.description ?? undefined,
+    phone: business.phone ?? undefined,
+    whatsapp: business.whatsapp ?? undefined,
+    location: business.location ?? undefined,
+  });
+  const motionPreference = readOpenPageMotionPreference(openPageJson);
+  const v2: ExperienceDocument = {
+    ...base,
+    version: 2,
+    artDirection: defaultArtDirectionForCategory(profile.key),
+    ...(motionPreference ? { renderPreference: motionPreference } : {}),
+  };
+  return seedBusinessRecipe(v2);
+}
 
 export type StorefrontVariant = { id: string; label: string; priceKES: number | null; stockStatus: string; options: Record<string, string> };
 export type StorefrontAddOn = { id: string; name: string; priceKES: number };
@@ -341,25 +415,11 @@ async function loadStorefrontImpl(slug: string, allowDraft: boolean, preferDraft
       allowDraft &&
       Boolean(studioWebsite.openPageDocument.draftJson);
     if (canServeNativeDraft && (preferDraft || !canServeNativeLive)) {
-      json = JSON.stringify(createExperienceDocument({
-        businessName: business.name,
-        categoryKey: business.category,
-        description: business.description ?? undefined,
-        phone: business.phone ?? undefined,
-        whatsapp: business.whatsapp ?? undefined,
-        location: business.location ?? undefined,
-      }));
+      json = JSON.stringify(buildNativeStorefrontDocument(business, studioWebsite.openPageDocument.draftJson));
       usingDraft = true;
       nativeOpenPageVersion = 0;
     } else if (canServeNativeLive) {
-      json = JSON.stringify(createExperienceDocument({
-        businessName: business.name,
-        categoryKey: business.category,
-        description: business.description ?? undefined,
-        phone: business.phone ?? undefined,
-        whatsapp: business.whatsapp ?? undefined,
-        location: business.location ?? undefined,
-      }));
+      json = JSON.stringify(buildNativeStorefrontDocument(business, studioWebsite.openPageDocument.publishedJson));
       usingDraft = false;
       nativeOpenPageVersion = studioWebsite.openPageDocument.publishedVersion;
     }

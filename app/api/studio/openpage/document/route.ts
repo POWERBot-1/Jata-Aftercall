@@ -31,6 +31,12 @@ function validateSiteConfig(input: unknown): { ok: true; value: Record<string, u
   if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, error: "A valid Website Studio configuration is required." };
   const value = input as Record<string, unknown>;
   if (typeof value.name !== "string" || !value.name.trim() || value.name.length > 160) return { ok: false, error: "The site name is missing or too long." };
+  if (value.motionPreference !== undefined && value.motionPreference !== "auto" && value.motionPreference !== "motion" && value.motionPreference !== "lite") {
+    return { ok: false, error: "The motion preference is invalid." };
+  }
+  if (value.templateFamily !== undefined && (typeof value.templateFamily !== "string" || !/^[a-z0-9-]{1,40}$/i.test(value.templateFamily))) {
+    return { ok: false, error: "The theme preset identifier is invalid." };
+  }
   if (!validateSeo(value.seo)) return { ok: false, error: "The site SEO metadata is invalid." };
   if (!Array.isArray(value.blocks)) return { ok: false, error: "The website blocks array is required." };
   if (value.blocks.length > 250) return { ok: false, error: "This site contains too many blocks." };

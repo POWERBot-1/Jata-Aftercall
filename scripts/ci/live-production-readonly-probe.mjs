@@ -15,12 +15,39 @@
 
 import { existsSync, mkdirSync, writeFileSync, appendFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const BASE_URL = (process.env.LIVE_BASE_URL || "https://jataaftercall.co.ke").replace(/\/+$/, "");
 const OUT_DIR = resolve(process.env.LIVE_PROBE_OUT_DIR || ".cache/live-production-readonly");
 const SKIP_SCREENSHOTS = process.env.SKIP_SCREENSHOTS === "1";
 
-mkdirSync(OUT_DIR, { recursive: true });
+/**
+ * Resolve retired-route assertion mode:
+ *   - "post-deploy" (default, used on workflow_dispatch & post-merge): strictly requires HTTP 404.
+ *   - "pre-deploy" (explicitly set ONLY on pull_request before merge/deploy): accepts live main's
+ *     fail-closed HTTP 401 (JSON error with zero tenant payload) OR post-retirement HTTP 404.
+ *     Candidate-build unconditional HTTP 404 is enforced separately in the PG16 acceptance job.
+ */
+export function resolveRetiredRouteMode(value = process.env.LIVE_PROBE_RETIRED_ROUTES_MODE) {
+  return value === "pre-deploy" ? "pre-deploy" : "post-deploy";
+}
+
+export function evaluateRetiredRouteProbe(r, mode = resolveRetiredRouteMode()) {
+  if (!r || typeof r.status !== "number") return false;
+  if (r.status === 404) return true;
+  if (mode === "pre-deploy") {
+    return (
+      r.status === 401 &&
+      Boolean(r.json?.error) &&
+      !r.json?.document &&
+      !r.json?.experience &&
+      !r.json?.websites
+    );
+  }
+  return false;
+}
+
+const RETIRED_ROUTES_MODE = resolveRetiredRouteMode();
 
 async function httpProbe(path, { method = "GET", body, headers = {} } = {}) {
   const reqHeaders = {
@@ -92,8 +119,8 @@ const probes = [
 
   // Unauthenticated API Boundaries (Studio, Automation, AI, Admin/Control)
   { id: "LIVE-24", label: "GET /api/studio/openpage/document?websiteId=x", method: "GET", path: "/api/studio/openpage/document?websiteId=x", expect: (r) => r.status === 401 && Boolean(r.json?.error) },
-  { id: "LIVE-25", label: "GET /api/studio/health?businessId=x (retired legacy)", method: "GET", path: "/api/studio/health?businessId=x", expect: (r) => r.status === 404 },
-  { id: "LIVE-25B", label: "GET /api/experience?businessId=x (retired legacy)", method: "GET", path: "/api/experience?businessId=x", expect: (r) => r.status === 404 },
+  { id: "LIVE-25", label: `GET /api/studio/health?businessId=x (retired legacy — ${RETIRED_ROUTES_MODE})`, method: "GET", path: "/api/studio/health?businessId=x", expect: (r) => evaluateRetiredRouteProbe(r, RETIRED_ROUTES_MODE) },
+  { id: "LIVE-25B", label: `GET /api/experience?businessId=x (retired legacy — ${RETIRED_ROUTES_MODE})`, method: "GET", path: "/api/experience?businessId=x", expect: (r) => evaluateRetiredRouteProbe(r, RETIRED_ROUTES_MODE) },
   { id: "LIVE-26", label: "GET /api/automation/workflows?businessId=x", method: "GET", path: "/api/automation/workflows?businessId=x", expect: (r) => r.status === 401 && Boolean(r.json?.error) },
   { id: "LIVE-27", label: "GET /api/automation/catalogue", method: "GET", path: "/api/automation/catalogue", expect: (r) => r.status === 401 && Boolean(r.json?.error) },
   { id: "LIVE-28", label: "GET /api/automation/templates", method: "GET", path: "/api/automation/templates", expect: (r) => r.status === 401 && Boolean(r.json?.error) },
@@ -165,7 +192,8 @@ async function capturePublicScreenshots() {
 }
 
 async function main() {
-  console.log(`[live-probe] Executing ${probes.length} strictly read-only live checks against ${BASE_URL}...`);
+  mkdirSync(OUT_DIR, { recursive: true });
+  console.log(`[live-probe] Executing ${probes.length} strictly read-only live checks against ${BASE_URL} (retired-routes mode: ${RETIRED_ROUTES_MODE})...`);
   const results = [];
   let failed = 0;
 
@@ -197,6 +225,7 @@ async function main() {
   const payload = {
     timestamp: new Date().toISOString(),
     baseUrl: BASE_URL,
+    retiredRoutesMode: RETIRED_ROUTES_MODE,
     totalProbes: results.length,
     passed: results.length - failed,
     failed,
@@ -213,6 +242,7 @@ async function main() {
         `### Live Production Read-Only Probe (\`${BASE_URL}\`)`,
         "",
         `- **Timestamp:** \`${payload.timestamp}\``,
+        `- **Retired-Routes Mode:** \`${RETIRED_ROUTES_MODE}\``,
         `- **Result:** **${payload.passed} / ${payload.totalProbes} PASS** (${failed} failed)`,
         `- **Live Public Screenshots Captured:** ${screenshots.length}`,
         "",
@@ -228,7 +258,10 @@ async function main() {
   if (failed > 0) process.exit(1);
 }
 
-main().catch((err) => {
-  console.error("LIVE PROBE ERROR:", err);
-  process.exit(1);
-});
+const isEntrypoint = Boolean(process.argv[1]) && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isEntrypoint) {
+  main().catch((err) => {
+    console.error("LIVE PROBE ERROR:", err);
+    process.exit(1);
+  });
+}

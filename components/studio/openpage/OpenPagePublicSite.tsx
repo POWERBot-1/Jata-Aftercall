@@ -12,6 +12,8 @@ import {
 import { resolveTheme, themeToCSS } from "@/vendor/openpage/src/lib/theme-presets";
 import type { SiteConfig } from "@/vendor/openpage/src/blocks/types";
 import { useGoogleFonts } from "@/vendor/openpage/src/lib/useGoogleFonts";
+import { RenderModeProbe } from "@/components/storefront/RenderModeProbe";
+import type { RenderPreference } from "@/lib/experience/renderMode";
 
 function extractBusinessSlug(basePath: string | undefined): string | undefined {
   if (!basePath) return undefined;
@@ -58,6 +60,15 @@ export function OpenPagePublicSite({
     return preview ? `${joined}?preview=draft` : joined;
   };
 
+  const motionPreference: RenderPreference =
+    config.motionPreference === "lite" || config.motionPreference === "motion"
+      ? config.motionPreference
+      : "auto";
+  const templateFamily =
+    typeof config.templateFamily === "string" && /^[a-z0-9-]{1,40}$/i.test(config.templateFamily)
+      ? config.templateFamily
+      : undefined;
+
   return (
     <SiteInteractionProvider
       mode="public"
@@ -73,7 +84,9 @@ export function OpenPagePublicSite({
         className="openpage-public-root @container min-h-screen w-full"
         style={style}
         data-openpage-public="true"
+        data-template-family={templateFamily}
       >
+        <RenderModeProbe preference={motionPreference} />
         {preview ? (
           <div role="note" className="sticky top-0 z-50 bg-amber-300 px-4 py-2 text-center text-xs font-semibold text-amber-950">
             Draft preview — only authorized business members can see this page.
@@ -143,6 +156,15 @@ export function OpenPagePublicSite({
             key={block.id}
             id={blockAnchorId(block, index)}
             data-openpage-block={block.type}
+            data-motion-recipe={
+              block.type === "navbar" || block.type === "hero" || block.type === "footer"
+                ? undefined
+                : block.type === "gallery" || block.type === "image"
+                  ? "scale"
+                  : block.type === "contact" || block.type === "cta"
+                    ? "fade"
+                    : "slide"
+            }
             className="scroll-mt-12"
           >
             <RenderBlock block={block} />

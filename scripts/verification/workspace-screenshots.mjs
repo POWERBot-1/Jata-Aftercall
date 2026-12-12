@@ -248,9 +248,8 @@ async function main() {
   await capture(studioPage, "dashboard-ai-unentitled", "/dashboard/ai");
   await capture(studioPage, "dashboard-pos-unentitled", "/dashboard/pos");
   for (const [name, suffix] of [["business", ""], ["business-insights", "/insights"], ["business-items", "/items"],
-    ["business-orders", "/orders"], ["business-bookings", "/bookings"], ["business-canvas", "/canvas"],
-    ["business-design", "/design"], ["business-photos", "/photos"], ["business-preview", "/preview"],
-    ["business-sections", "/sections"], ["business-theme", "/theme"]]) {
+    ["business-orders", "/orders"], ["business-bookings", "/bookings"], ["business-studio", "/studio"],
+    ["business-photos", "/photos"], ["business-preview", "/preview"]]) {
     await capture(studioPage, name, `/dashboard/businesses/${studioOwner.businessId}${suffix}`);
   }
 
@@ -405,11 +404,10 @@ async function provision(visitorPage, spec) {
   }
 
   if (spec.website) {
-    // Create the draft website through the app's own create path, then edit and publish it. The
-    // publish call is the application's real entitlement-gated publication, including the
-    // expectedDraftVersion precondition — nothing here writes the experience row directly.
-    const createdDoc = await api("/api/experience", "POST", { businessId: business.id, categoryKey: spec.website.categoryKey });
-    seedLog.push(`${spec.label}: website create ${createdDoc.status} ${createdDoc.status >= 400 ? JSON.stringify(createdDoc.body).slice(0, 160) : ""}`);
+    // Open canonical Website Studio to initialize default StudioWebsite, then generate, save,
+    // and publish through the canonical entitlement-gated Website Studio endpoints.
+    await page.goto(`${origin}/dashboard/businesses/${business.id}/studio`, { waitUntil: "domcontentloaded" });
+    const site = await prisma.studioWebsite.findFirst({ where: { businessId: business.id, isDefault: true }, select: { id: true } });
     // A published site needs a primary visual. The media upload pipeline needs a storage provider,
     // which this provider-free harness refuses; the fixture therefore stores a first-party image
     // reference directly and the report says so. The upload pipeline itself is NOT verified here.
@@ -418,13 +416,30 @@ async function provision(visitorPage, spec) {
       data: { logoUrl: "/workspace/hero-workspace.jpg", coverUrl: "/workspace/hero-workspace.jpg" },
     });
     seedLog.push(`${spec.label}: fixture logo/cover set to a first-party asset (upload pipeline not exercised)`);
-    const row = await prisma.businessExperience.findUnique({ where: { businessId: business.id }, select: { draftVersion: true } });
-    if (row) {
-      const edited = await api("/api/experience", "PATCH", { businessId: business.id, expectedDraftVersion: row.draftVersion, ...spec.website.patch });
-      seedLog.push(`${spec.label}: website edit ${edited.status} ${edited.status >= 400 ? JSON.stringify(edited.body).slice(0, 160) : ""}`);
-      const current = await prisma.businessExperience.findUnique({ where: { businessId: business.id }, select: { draftVersion: true } });
-      const published = await api("/api/experience/publish", "POST", { businessId: business.id, expectedDraftVersion: current?.draftVersion });
-      seedLog.push(`${spec.label}: website publish ${published.status} ${JSON.stringify(published.body).slice(0, 200)}`);
+    if (site) {
+      const generated = await api("/api/studio/openpage/native-generate", "POST", {
+        websiteId: site.id,
+        prompt: `${business.name} — ${spec.website.categoryKey} business website`,
+        mode: "generate",
+      });
+      seedLog.push(`${spec.label}: website generate ${generated.status}`);
+      if (generated.status === 200 && generated.body?.config) {
+        const saved = await api("/api/studio/openpage/document", "PUT", {
+          websiteId: site.id,
+          expectedDraftVersion: 0,
+          config: generated.body.config,
+          source: "workspace_screenshot_seed",
+        });
+        seedLog.push(`${spec.label}: website save ${saved.status}`);
+        if (saved.status === 200) {
+          const published = await api("/api/studio/openpage/publish", "POST", {
+            websiteId: site.id,
+            expectedDraftVersion: saved.body.draftVersion,
+            expectedPublishedVersion: 0,
+          });
+          seedLog.push(`${spec.label}: website publish ${published.status} ${JSON.stringify(published.body).slice(0, 200)}`);
+        }
+      }
     }
   }
 
