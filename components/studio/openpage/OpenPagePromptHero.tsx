@@ -90,13 +90,13 @@ export function OpenPagePromptHero({
     <section
       aria-label="Website Studio AI Brief Builder"
       data-openpage-prompt-hero="true"
-      className={`rounded-2xl border border-[#2a2a2f] bg-[#0f0f12] text-[#fafafa] shadow-lg ${
-        compact ? "p-4 sm:p-5" : "p-5 sm:p-7"
+      className={`overflow-x-hidden rounded-2xl border border-[#2a2a2f] bg-[#0f0f12] text-[#fafafa] shadow-lg ${
+        compact ? "p-4 sm:p-5" : "p-4 sm:p-7"
       }`}
     >
-      <div className="mx-auto max-w-3xl space-y-4">
+      <div className="mx-auto max-w-3xl min-w-0 space-y-4">
         <div className="space-y-2 text-center">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#22c55e]/35 bg-[#22c55e]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#22c55e]">
+          <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-full border border-[#22c55e]/35 bg-[#22c55e]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#22c55e]">
             <Sparkles size={12} aria-hidden="true" /> Website Studio · Powered by OpenPage
           </div>
           <h2
@@ -111,9 +111,9 @@ export function OpenPagePromptHero({
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="min-w-0 space-y-3">
           {mode === "hub" && businesses.length > 1 ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs">
               <label htmlFor="studio-hub-business-select" className="font-medium text-[#a1a1aa]">
                 Build website for:
               </label>
@@ -121,7 +121,7 @@ export function OpenPagePromptHero({
                 id="studio-hub-business-select"
                 value={selectedBusinessId}
                 onChange={(e) => setSelectedBusinessId(e.target.value)}
-                className="rounded-lg border border-[#2a2a2f] bg-[#18181b] px-3 py-1.5 text-xs text-[#fafafa] outline-hidden focus:border-[#22c55e]"
+                className="w-full max-w-full min-w-0 sm:w-auto sm:max-w-[320px] rounded-lg border border-[#2a2a2f] bg-[#18181b] px-3 py-1.5 text-xs text-[#fafafa] outline-hidden focus:border-[#22c55e]"
               >
                 {businesses.map((biz) => (
                   <option key={biz.id} value={biz.id}>
