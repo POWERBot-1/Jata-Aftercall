@@ -98,7 +98,7 @@ function GeneralPanel({ settings }: { settings: ReturnType<typeof useSettingsSta
 }
 
 function SeoPanel({ settings }: { settings: ReturnType<typeof useSettingsState> }) {
-  const title = settings.data.seoTitle || 'My Website - Build with OpenPage'
+  const title = settings.data.seoTitle || 'My Website — Website Studio'
   const description = settings.data.seoDescription || 'A beautiful website built with structured JSON config.'
   const domain = settings.data.customDomain || 'mywebsite.com'
 

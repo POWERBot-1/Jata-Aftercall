@@ -14,10 +14,10 @@ interface FaqProps {
 }
 
 const defaultFaqs: FaqItem[] = [
-  { question: 'What is OpenPage?', answer: 'OpenPage is a visual website builder that uses structured JSON config as the source of truth. Both humans and AI agents can edit the same config to build beautiful websites.' },
-  { question: 'How does the JSON config work?', answer: 'Every website is represented as a JSON document with blocks, styles, and content. The visual editor reads and writes this JSON, and agents can make surgical edits via the API.' },
-  { question: 'Can I use my own components?', answer: 'Yes! OpenPage supports custom components. You can build your own blocks following our component schema and register them in the block registry.' },
-  { question: 'Is it free to use?', answer: 'OpenPage offers a free tier for personal projects with up to 5 blocks. Pro and Team plans unlock unlimited blocks, custom domains, and priority support.' },
+  { question: 'How can customers reach our business?', answer: 'Customers can message you on WhatsApp, call directly, submit an enquiry form, or browse your products and services online.' },
+  { question: 'Can I update my website anytime?', answer: 'Yes! Edit your text, photos, pages, and theme visually in Website Studio, preview your changes privately, and publish when ready.' },
+  { question: 'How do customer payments work?', answer: 'Configure your M-Pesa Paybill, Till, Pochi la Biashara, Bank Transfer, Payment Link, or Paystack checkout directly inside Website Studio.' },
+  { question: 'Does editing a draft change my live site?', answer: 'No. Draft changes stay private in Preview Website until you explicitly click Publish.' },
 ]
 
 function AccordionItem({ item, isOpen, onToggle }: { item: FaqItem; isOpen: boolean; onToggle: () => void }) {

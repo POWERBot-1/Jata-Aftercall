@@ -848,7 +848,7 @@ export function refineNativeOpenPageSite(params: {
   next.blocks = home.blocks;
 
   const reply = changes.length > 0
-    ? `Updated your OpenPage draft: ${changes.join("; ")}. Changes auto-save to your draft and never go live until you click Publish.`
+    ? `Updated your Website Studio draft: ${changes.join("; ")}. Changes auto-save to your draft and never go live until you click Publish.`
     : "I did not detect a specific section, page, or theme edit in that message. Try asking to add a gallery, pricing, FAQ, payment section, a new page (e.g. 'Add an About page'), change the theme ('Make it lighter/warmer/darker'), or use 'Build full website from brief' to generate a fresh multi-page layout.";
 
   return {

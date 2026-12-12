@@ -19,7 +19,7 @@ import { WorkspaceEmpty, WorkspaceHero, WorkspacePanel } from "@/components/work
 import { WorkspaceDoor } from "@/components/workspace/WorkspaceDoor";
 import { OpenPagePromptHero, WEBSITE_STUDIO_HERO_HEADLINE } from "@/components/studio/openpage/OpenPagePromptHero";
 import { WORKSPACE_HERO_PHOTO, WORKSPACE_PHOTOS, categoryLabel, photoForCategory } from "@/lib/workspaceImagery";
-import { ArrowRight, ExternalLink, Eye, Globe, Image as ImageIcon, Lock, ShoppingBag, Wand2 } from "lucide-react";
+import { ArrowRight, ExternalLink, Eye, Globe, Image as ImageIcon, ShoppingBag, Wand2 } from "lucide-react";
 
 export const metadata: Metadata = { title: "Website Studio" };
 export const dynamic = "force-dynamic";
@@ -124,7 +124,7 @@ export default async function StudioIndexPage() {
             {WEBSITE_STUDIO_HERO_HEADLINE}
           </>
         }
-        subtitle="Describe your business in plain language or compose visually with OpenPage blocks, multi-page layouts, your own photos, and customer M-Pesa & card payment options. Drafts stay private until you publish."
+        subtitle="Describe your business in plain language or compose visually with Website Studio blocks, multi-page layouts, your own photos, and customer M-Pesa & card payment options. Drafts stay private until you publish."
         photo={WORKSPACE_HERO_PHOTO}
         actions={
           <>
@@ -206,8 +206,8 @@ export default async function StudioIndexPage() {
                       {state.label !== (siteIsLive ? "Live" : "Draft") ? (
                         <StatusPill tone={state.tone}>{state.label}</StatusPill>
                       ) : null}
-                      <StatusPill tone={isEntitled ? "success" : "warning"}>
-                        {isEntitled ? "Website Studio: Active" : "Website Studio: Upgrade required"}
+                      <StatusPill tone={isEntitled ? "success" : "neutral"}>
+                        {isEntitled ? "Website Studio: Active" : "Free Draft & Preview"}
                       </StatusPill>
                       {hasUnpublishedChanges ? <StatusPill tone="warning">Unpublished changes</StatusPill> : null}
                       {publishedVersion > 0 ? <StatusPill tone="neutral">Version {publishedVersion}</StatusPill> : null}
@@ -218,8 +218,8 @@ export default async function StudioIndexPage() {
                       <p className="ws-muted ws-tiny">
                         {!isEntitled
                           ? currentPlan?.key === "MONTHLY" || currentPlan?.key === "ANNUAL"
-                            ? `Current plan: ${currentPlanLabel} (Public Business Page only). Website Studio is a separate plan (KES 999 / 30 days) that unlocks the OpenPage visual builder and multi-page publishing.`
-                            : entitlement?.reason || "Activate Website Studio (KES 999 / 30 days) to edit and publish multi-page websites."
+                            ? `Current plan: ${currentPlanLabel} (Public Business Page). You can build, edit, and privately preview your Website Studio draft for free — activate Website Studio (KES 999 / 30 days) when ready to publish live.`
+                            : "Build, edit, and privately preview your website draft for free. Activate Website Studio (KES 999 / 30 days) when you are ready to publish live."
                           : hasUnpublishedChanges
                             ? "You have saved draft changes customers cannot see yet. Use Preview Website to check them before publishing."
                             : siteIsLive
@@ -231,8 +231,8 @@ export default async function StudioIndexPage() {
                   actions={
                     <>
                       <Link className="jata-btn jata-btn-primary" href={`/dashboard/businesses/${business.id}/studio`}>
-                        {isEntitled ? <Wand2 size={15} aria-hidden="true" /> : <Lock size={15} aria-hidden="true" />}
-                        {isEntitled ? "Create / Edit Website" : "Open Website Studio"}
+                        <Wand2 size={15} aria-hidden="true" />
+                        Create / Edit Website
                         <ArrowRight size={15} aria-hidden="true" />
                       </Link>
                       <Link className="jata-btn jata-btn-secondary" href={`/dashboard/businesses/${business.id}/preview`}>
@@ -258,7 +258,7 @@ export default async function StudioIndexPage() {
                       )}
                       {!isEntitled ? (
                         <Link className="jata-btn jata-btn-ghost" href={`/dashboard/subscription?businessId=${business.id}`}>
-                          Activate Website Studio
+                          Activate to Publish
                         </Link>
                       ) : null}
                       <Link className="jata-btn jata-btn-ghost" href={`/dashboard/businesses/${business.id}/photos`}>
@@ -279,18 +279,18 @@ export default async function StudioIndexPage() {
               <div className="rounded-xl border border-[color:var(--ws-line)] bg-[color:var(--ws-paper)] p-3 text-xs space-y-1">
                 <p className="font-bold text-[color:var(--ws-text)]">Public Business Page — KES 149 / 30 days (Monthly)</p>
                 <p className="ws-muted">
-                  One mobile-first business profile page at <span className="font-mono">/b/&lt;slug&gt;</span> with WhatsApp, Call, Directions, Share, services, and offers. Does not include the OpenPage multi-page editor.
+                  One mobile-first business profile page at <span className="font-mono">/b/&lt;slug&gt;</span> with WhatsApp, Call, Directions, Share, services, and offers. Does not include the Website Studio multi-page editor.
                 </p>
               </div>
               <div className="rounded-xl border border-emerald-500/40 bg-[color:var(--ws-paper)] p-3 text-xs space-y-1">
                 <p className="font-bold text-[color:var(--ws-text)]">Website Studio — KES 999 / 30 days</p>
                 <p className="ws-muted">
-                  Full OpenPage visual multi-page website builder, prompt-to-website generation, image upload &amp; generation workflow, SEO controls, customer payment configuration, private draft preview, and one-click publishing with rollback.
+                  Full visual multi-page website builder, prompt-to-website generation, image upload &amp; generation workflow, SEO controls, customer payment configuration, private draft preview, and one-click publishing with rollback.
                 </p>
               </div>
             </div>
             <ol className="grid gap-2 sm:grid-cols-3">
-              <Step n={1} title="Create / Edit Website" text="Describe your ideal website or build visually with OpenPage blocks, pages, media, SEO, and customer payments." />
+              <Step n={1} title="Create / Edit Website" text="Describe your ideal website or build visually with Website Studio blocks, pages, media, SEO, and customer payments." />
               <Step n={2} title="Preview Website" text="Inspect your private draft across mobile, tablet, and desktop widths before customers ever see it." />
               <Step n={3} title="View Live Website" text="Publish when ready. Only published versions appear at /b/<slug>, with immutable version rollback." />
             </ol>

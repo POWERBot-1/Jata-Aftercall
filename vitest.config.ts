@@ -17,9 +17,7 @@ export default defineConfig({
     // The dedicated postgres config opts in with WEBSITE_STUDIO_POSTGRES_TESTS=1.
     exclude: websiteStudioPostgresTests ? [] : [
       "tests/integration/website-studio-tenant-postgres.test.ts",
-      "tests/integration/website-studio-multisite-api.test.ts",
       "tests/integration/storefront-per-site-publication-postgres.test.ts",
-      "tests/integration/studio-publication-state-machine-postgres.test.ts",
       // The D5 rollback suite drives a real destructive rollback. It never runs in a default
       // sweep; it has its own config and script (test:db:rollback-gate) so it can only ever be
       // pointed at a disposable database named by DISPOSABLE_POSTGRES_URL.

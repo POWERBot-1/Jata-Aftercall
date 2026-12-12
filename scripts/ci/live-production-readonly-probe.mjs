@@ -86,13 +86,14 @@ const probes = [
   { id: "LIVE-18", label: "GET /dashboard/autopilot (unauth redirect)", method: "GET", path: "/dashboard/autopilot", expect: (r) => [302, 307].includes(r.status) && String(r.location || "").includes("/login") },
   { id: "LIVE-19", label: "GET /dashboard/ai (unauth redirect)", method: "GET", path: "/dashboard/ai", expect: (r) => [302, 307].includes(r.status) && String(r.location || "").includes("/login") },
   { id: "LIVE-20", label: "GET /dashboard/businesses/synthetic-check-id/studio (unauth redirect)", method: "GET", path: "/dashboard/businesses/synthetic-check-id/studio", expect: (r) => [302, 307].includes(r.status) && String(r.location || "").includes("/login") },
-  { id: "LIVE-21", label: "GET /dashboard/businesses/synthetic-check-id/canvas (unauth redirect)", method: "GET", path: "/dashboard/businesses/synthetic-check-id/canvas", expect: (r) => [302, 307].includes(r.status) && String(r.location || "").includes("/login") },
+  { id: "LIVE-21", label: "GET /dashboard/businesses/synthetic-check-id/preview (unauth redirect)", method: "GET", path: "/dashboard/businesses/synthetic-check-id/preview", expect: (r) => [302, 307].includes(r.status) && String(r.location || "").includes("/login") },
   { id: "LIVE-22", label: "GET /dashboard/erp/synthetic-check-id/workflows (unauth redirect)", method: "GET", path: "/dashboard/erp/synthetic-check-id/workflows", expect: (r) => [302, 307].includes(r.status) && String(r.location || "").includes("/login") },
   { id: "LIVE-23", label: "GET /admin (unauth redirect)", method: "GET", path: "/admin", expect: (r) => [302, 307].includes(r.status) && String(r.location || "").includes("/login") },
 
   // Unauthenticated API Boundaries (Studio, Automation, AI, Admin/Control)
-  { id: "LIVE-24", label: "GET /api/studio/websites?businessId=x", method: "GET", path: "/api/studio/websites?businessId=x", expect: (r) => r.status === 401 && Boolean(r.json?.error) },
-  { id: "LIVE-25", label: "GET /api/studio/health?businessId=x", method: "GET", path: "/api/studio/health?businessId=x", expect: (r) => r.status === 401 && Boolean(r.json?.error) },
+  { id: "LIVE-24", label: "GET /api/studio/openpage/document?websiteId=x", method: "GET", path: "/api/studio/openpage/document?websiteId=x", expect: (r) => r.status === 401 && Boolean(r.json?.error) },
+  { id: "LIVE-25", label: "GET /api/studio/health?businessId=x (retired legacy)", method: "GET", path: "/api/studio/health?businessId=x", expect: (r) => r.status === 404 },
+  { id: "LIVE-25B", label: "GET /api/experience?businessId=x (retired legacy)", method: "GET", path: "/api/experience?businessId=x", expect: (r) => r.status === 404 },
   { id: "LIVE-26", label: "GET /api/automation/workflows?businessId=x", method: "GET", path: "/api/automation/workflows?businessId=x", expect: (r) => r.status === 401 && Boolean(r.json?.error) },
   { id: "LIVE-27", label: "GET /api/automation/catalogue", method: "GET", path: "/api/automation/catalogue", expect: (r) => r.status === 401 && Boolean(r.json?.error) },
   { id: "LIVE-28", label: "GET /api/automation/templates", method: "GET", path: "/api/automation/templates", expect: (r) => r.status === 401 && Boolean(r.json?.error) },

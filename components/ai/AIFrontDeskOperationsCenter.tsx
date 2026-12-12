@@ -1223,7 +1223,7 @@ export default function AIFrontDeskOperationsCenter({
           <div className="grid gap-4 md:grid-cols-3">
             <WorkspacePanel
               title="Website Studio Bridge"
-              meta="OpenPage builder & live intake"
+              meta="Website Studio builder & live intake"
               action={
                 orchContext?.websiteStudio?.editorUrl ? (
                   <Link href={orchContext.websiteStudio.editorUrl} className="jata-btn jata-btn-secondary jata-btn-sm">

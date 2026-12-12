@@ -82,7 +82,7 @@ export function AgentPanel() {
         {
           id: `assistant-${Date.now()}`,
           role: 'assistant',
-          text: result.reply || 'Updated your OpenPage website draft.',
+          text: result.reply || 'Updated your Website Studio draft.',
           changes: result.changes,
         },
       ])
@@ -143,7 +143,7 @@ export function AgentPanel() {
       {lastBuildSummary ? (
         <div className="px-3 py-2 border-b border-border-subtle bg-green/5 space-y-1 text-[10.5px]">
           <p className="font-semibold text-green flex items-center gap-1">
-            <CheckCircle2 size={11} /> Built ({lastBuildSummary.interpretedStyle || 'OpenPage draft'})
+            <CheckCircle2 size={11} /> Built ({lastBuildSummary.interpretedStyle || 'Website Studio draft'})
           </p>
           {lastBuildSummary.pagesCreated && lastBuildSummary.pagesCreated.length > 0 ? (
             <p className="text-text-2">Pages: {lastBuildSummary.pagesCreated.join(' · ')}</p>

@@ -9,7 +9,7 @@ import {
 export const metadata: Metadata = {
   title: "Website Studio Live Showcase — JATA AFTERCALL",
   description:
-    "Explore a live multi-page illustrative website rendered by JATA AFTERCALL's Website Studio (OpenPage visual block engine).",
+    "Explore a live multi-page illustrative website rendered by JATA AFTERCALL Website Studio.",
   alternates: { canonical: OPENPAGE_SHOWCASE_BASE_PATH },
 };
 

@@ -3,11 +3,26 @@ import { ChevronLeft, ChevronRight, Star, Quote } from 'lucide-react'
 import type { BlockConfig } from '../types'
 
 interface Testimonial {
-  name: string
-  role: string
+  name?: string
+  author?: string
+  role?: string
   quote: string
   rating?: number
   avatar?: string
+}
+
+function getTestimonialName(item: Testimonial): string {
+  const raw = (item.name || item.author || '').trim()
+  return raw || 'Customer'
+}
+
+function getInitials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('') || 'C'
 }
 
 interface TestimonialsProps {
@@ -17,9 +32,9 @@ interface TestimonialsProps {
 }
 
 const defaultTestimonials: Testimonial[] = [
-  { name: 'Sarah Chen', role: 'CEO at TechCorp', quote: 'OpenPage completely changed how we build landing pages. The JSON config approach is genius.', rating: 5 },
-  { name: 'Marcus Johnson', role: 'Lead Developer', quote: 'Finally, a tool where both designers and AI agents can work together seamlessly.', rating: 5 },
-  { name: 'Emma Wilson', role: 'Product Manager', quote: 'We shipped our marketing site in half the time. The component library is incredible.', rating: 4 },
+  { name: 'Amina Hassan', role: 'Verified Customer', quote: 'Fast service, clear pricing, and effortless ordering from start to finish.', rating: 5 },
+  { name: 'David Kamau', role: 'Returning Client', quote: 'Everything we needed was easy to find online and the team responded right away.', rating: 5 },
+  { name: 'Grace Wanjiku', role: 'Local Customer', quote: 'Reliable quality every single time. Highly recommended.', rating: 5 },
 ]
 
 function StarRating({ rating }: { rating: number }) {
@@ -51,31 +66,34 @@ function TestimonialsCards({ props }: { props: TestimonialsProps }) {
       </div>
 
       <div className="grid grid-cols-1 @2xl:grid-cols-3 gap-4">
-        {items.map((item, i) => (
-          <div
-            key={i}
-            className={`reveal-fade-up reveal-d${Math.min(i + 2, 8)} bg-bg-2 border border-border-default rounded-xl p-5 transition-all hover:border-border-hover`}
-          >
-            <Quote size={20} className="text-green/30 mb-3" />
-            <p className="text-[13px] text-text-1 leading-relaxed mb-4 italic">
-              "{item.quote}"
-            </p>
-            {item.rating && <StarRating rating={item.rating} />}
-            <div className="flex items-center gap-3 mt-4 pt-4 border-t border-border-subtle">
-              {item.avatar ? (
-                <img src={item.avatar} alt={item.name} className="w-9 h-9 rounded-full object-cover border border-border-default" />
-              ) : (
-                <div className="w-9 h-9 rounded-full bg-bg-4 border border-border-default flex items-center justify-center text-[11px] font-semibold text-text-2">
-                  {item.name.split(' ').map(n => n[0]).join('')}
+        {items.map((item, i) => {
+          const displayName = getTestimonialName(item)
+          return (
+            <div
+              key={i}
+              className={`reveal-fade-up reveal-d${Math.min(i + 2, 8)} bg-bg-2 border border-border-default rounded-xl p-5 transition-all hover:border-border-hover`}
+            >
+              <Quote size={20} className="text-green/30 mb-3" />
+              <p className="text-[13px] text-text-1 leading-relaxed mb-4 italic">
+                "{item.quote}"
+              </p>
+              {item.rating && <StarRating rating={item.rating} />}
+              <div className="flex items-center gap-3 mt-4 pt-4 border-t border-border-subtle">
+                {item.avatar ? (
+                  <img src={item.avatar} alt={displayName} className="w-9 h-9 rounded-full object-cover border border-border-default" />
+                ) : (
+                  <div className="w-9 h-9 rounded-full bg-bg-4 border border-border-default flex items-center justify-center text-[11px] font-semibold text-text-2">
+                    {getInitials(displayName)}
+                  </div>
+                )}
+                <div>
+                  <div className="text-[12.5px] font-semibold">{displayName}</div>
+                  {item.role && <div className="text-[11px] text-text-3">{item.role}</div>}
                 </div>
-              )}
-              <div>
-                <div className="text-[12.5px] font-semibold">{item.name}</div>
-                <div className="text-[11px] text-text-3">{item.role}</div>
               </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
     </section>
   )
@@ -92,6 +110,7 @@ function TestimonialsCarousel({ props }: { props: TestimonialsProps }) {
   if (items.length === 0) return null
   const safeIndex = Math.min(activeIndex, items.length - 1)
   const item = items[safeIndex]
+  const displayName = getTestimonialName(item)
 
   return (
     <section className="px-6 @md:px-10 py-16 @md:py-20">
@@ -114,15 +133,15 @@ function TestimonialsCarousel({ props }: { props: TestimonialsProps }) {
           )}
           <div className="flex items-center justify-center gap-3">
             {item.avatar ? (
-              <img src={item.avatar} alt={item.name} className="w-10 h-10 rounded-full object-cover border border-border-default" />
+              <img src={item.avatar} alt={displayName} className="w-10 h-10 rounded-full object-cover border border-border-default" />
             ) : (
               <div className="w-10 h-10 rounded-full bg-bg-4 border border-border-default flex items-center justify-center text-xs font-semibold text-text-2">
-                {item.name.split(' ').map(n => n[0]).join('')}
+                {getInitials(displayName)}
               </div>
             )}
             <div className="text-left">
-              <div className="text-sm font-semibold">{item.name}</div>
-              <div className="text-[11px] text-text-3">{item.role}</div>
+              <div className="text-sm font-semibold">{displayName}</div>
+              {item.role && <div className="text-[11px] text-text-3">{item.role}</div>}
             </div>
           </div>
 
@@ -162,6 +181,7 @@ function TestimonialsSpotlight({ props }: { props: TestimonialsProps }) {
   const items = props.items || defaultTestimonials
   const item = items[0]
   if (!item) return null
+  const displayName = getTestimonialName(item)
 
   return (
     <section className="px-6 @md:px-10 py-16 @md:py-24">
@@ -177,11 +197,11 @@ function TestimonialsSpotlight({ props }: { props: TestimonialsProps }) {
         )}
         <div className="flex items-center justify-center gap-3">
           <div className="w-12 h-12 rounded-full bg-bg-4 border border-border-default flex items-center justify-center text-sm font-semibold text-text-2">
-            {item.name.split(' ').map(n => n[0]).join('')}
+            {getInitials(displayName)}
           </div>
           <div className="text-left">
-            <div className="text-sm font-semibold">{item.name}</div>
-            <div className="text-[12px] text-text-3">{item.role}</div>
+            <div className="text-sm font-semibold">{displayName}</div>
+            {item.role && <div className="text-[12px] text-text-3">{item.role}</div>}
           </div>
         </div>
       </div>

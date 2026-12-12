@@ -183,18 +183,55 @@ export function CanvasToolbar() {
   const [showAddPage, setShowAddPage] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [publishing, setPublishing] = useState(false)
-  const { websiteId, publicUrl, draftVersion, publishedVersion, websiteStatus, isDirty, isSaving, setPublishedVersion, setWebsiteStatus } = useOpenPagePersistence()
+  const [openingPreview, setOpeningPreview] = useState(false)
+  const {
+    websiteId, businessId, publicUrl, entitled, upgradeUrl,
+    draftVersion, publishedVersion, websiteStatus, isDirty, isSaving,
+    setPublishedVersion, setWebsiteStatus, saveNow,
+  } = useOpenPagePersistence()
   const isPublished = websiteStatus === 'PUBLISHED'
   const hasUnpublishedChanges = isPublished && draftVersion > publishedVersion
 
   const activeProject = activeProjectId ? projects.find((p) => p.id === activeProjectId) : null
   const projectName = activeProject?.name || configName
 
+  async function handleOpenDraftPreview(openInNewTab = false) {
+    setOpeningPreview(true)
+    try {
+      const saved = await saveNow()
+      if (!saved.ok) return
+      const target = openInNewTab
+        ? `${publicUrl}?preview=draft`
+        : `/dashboard/businesses/${encodeURIComponent(businessId)}/preview`
+      if (openInNewTab) {
+        window.open(target, '_blank', 'noopener,noreferrer')
+      } else {
+        window.location.assign(target)
+      }
+    } finally {
+      setOpeningPreview(false)
+    }
+  }
+
   async function handlePublish(requestedAction?: 'publish' | 'unpublish') {
     const action = requestedAction ?? (isPublished ? 'unpublish' : 'publish')
-    if (action === 'publish' && (isDirty || isSaving || draftVersion < 1)) {
-      toast.error('Wait for the latest draft to save before publishing.')
+    if (action === 'publish' && !entitled) {
+      toast.error('Activate Website Studio (KES 999 / 30 days) to publish your website live.', {
+        action: {
+          label: 'Activate plan',
+          onClick: () => window.location.assign(upgradeUrl),
+        },
+      })
       return
+    }
+    let currentDraftVersion = draftVersion
+    if (action === 'publish' && (isDirty || isSaving || draftVersion < 1)) {
+      const saved = await saveNow()
+      if (!saved.ok || saved.draftVersion < 1) {
+        toast.error('Save your draft before publishing.')
+        return
+      }
+      currentDraftVersion = saved.draftVersion
     }
     setPublishing(true)
     try {
@@ -203,13 +240,22 @@ export function CanvasToolbar() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           websiteId,
-          expectedDraftVersion: draftVersion,
+          expectedDraftVersion: currentDraftVersion,
           expectedPublishedVersion: publishedVersion,
           action,
         }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
+        if (response.status === 403 && typeof data.upgradeUrl === 'string') {
+          toast.error(typeof data.error === 'string' ? data.error : 'Activate Website Studio to publish.', {
+            action: {
+              label: 'Activate plan',
+              onClick: () => window.location.assign(data.upgradeUrl),
+            },
+          })
+          return
+        }
         toast.error(typeof data.error === 'string' ? data.error : 'The website publication could not be changed.')
         return
       }
@@ -430,17 +476,17 @@ export function CanvasToolbar() {
           {isSaving ? 'Saving…' : isDirty ? 'Unsaved' : draftVersion > 0 ? `Saved v${draftVersion}` : 'New draft'}
         </span>
 
-        {publicUrl && draftVersion > 0 ? (
-          <a
-            href={`${publicUrl}?preview=draft`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="h-7 px-2 rounded flex items-center gap-1 text-[11px] text-text-2 hover:text-text-0 hover:bg-bg-3 transition-all"
-            title={`Preview saved draft privately at ${publicUrl}?preview=draft`}
+        {publicUrl ? (
+          <button
+            type="button"
+            disabled={openingPreview || isSaving}
+            onClick={() => void handleOpenDraftPreview(true)}
+            className="h-7 px-2 rounded flex items-center gap-1 text-[11px] text-text-2 hover:text-text-0 hover:bg-bg-3 transition-all disabled:opacity-50"
+            title={`Save and preview draft privately at ${publicUrl}?preview=draft`}
           >
-            <ExternalLink size={12} />
+            {openingPreview ? <Loader2 size={12} className="animate-spin" /> : <ExternalLink size={12} />}
             <span>Draft URL</span>
-          </a>
+          </button>
         ) : null}
 
         {publicUrl && isPublished && publishedVersion > 0 ? (
@@ -459,22 +505,28 @@ export function CanvasToolbar() {
         {hasUnpublishedChanges ? (
           <button
             onClick={() => void handlePublish('publish')}
-            disabled={publishing || isDirty || isSaving || draftVersion < 1}
+            disabled={publishing || isSaving}
             className="h-7 px-2.5 rounded-lg bg-green/20 border border-green/50 text-green text-[11.5px] font-semibold hover:bg-green-glow transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
-            title={`Publish saved draft v${draftVersion} to ${publicUrl}`}
+            title={entitled ? `Publish saved draft v${draftVersion} to ${publicUrl}` : 'Activate Website Studio to publish live'}
           >
-            <span>Publish v{draftVersion}</span>
+            <span>{entitled ? `Publish v${draftVersion}` : 'Activate to Publish'}</span>
           </button>
         ) : null}
 
         <button
           onClick={() => void handlePublish()}
-          disabled={publishing || (!isPublished && (isDirty || isSaving || draftVersion < 1))}
+          disabled={publishing || (!isPublished && entitled && isSaving)}
           className="h-7 px-3 rounded-lg border border-green/40 text-green text-[11.5px] font-semibold hover:bg-green-glow transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
-          title={isPublished ? `Published version ${publishedVersion}. Click to unpublish.` : 'Publish the latest saved draft'}
+          title={
+            isPublished
+              ? `Published version ${publishedVersion}. Click to unpublish.`
+              : entitled
+                ? 'Publish the latest saved draft'
+                : 'Activate Website Studio (KES 999 / 30 days) to publish live'
+          }
         >
           {publishing ? <Loader2 size={12} className="animate-spin" /> : null}
-          <span>{publishing ? 'Working…' : isPublished ? 'Unpublish' : 'Publish'}</span>
+          <span>{publishing ? 'Working…' : isPublished ? 'Unpublish' : entitled ? 'Publish' : 'Activate to Publish'}</span>
         </button>
         <button
           onClick={handleExport}

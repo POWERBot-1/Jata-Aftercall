@@ -144,7 +144,7 @@ export function MediaLibrary({ businessId, heroImageUrl }: { businessId: string;
   async function suggestAlt(asset: Asset) {
     setBusy(`suggest-${asset.id}`);
     try {
-      const response = await fetch("/api/experience/assist", {
+      const response = await fetch("/api/studio/ai/assist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ businessId, kind: "IMAGE_ALT", name: asset.alt || "photo" }),

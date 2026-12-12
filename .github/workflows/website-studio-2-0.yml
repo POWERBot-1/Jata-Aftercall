@@ -8,8 +8,8 @@ on:
       - main
       - arena/website-studio-2-0-p1-tenant-foundation
     paths:
-      - "app/api/studio/websites/**"
       - "app/api/studio/openpage/**"
+      - "app/api/studio/ai/**"
       - "app/api/orchestration/**"
       - "app/api/public/enquiry/**"
       - "app/api/storefront/booking/**"
@@ -24,9 +24,11 @@ on:
       - "prisma/schema.prisma"
       - "prisma/migrations/**"
       - "vendor/openpage/**"
+      - "scripts/migrate-legacy-studio-to-openpage.ts"
       - "tests/integration/website-studio-*.test.ts"
       - "tests/integration/storefront-per-site-publication-postgres.test.ts"
-      - "tests/integration/studio-publication-state-machine-postgres.test.ts"
+      - "tests/unit/legacy-migration-to-openpage.test.ts"
+      - "tests/unit/preview-before-payment-contract.test.ts"
       - "tests/unit/website-studio-*.test.ts"
       - "tests/unit/openpage-*.test.ts"
       - "tests/unit/openpage-*.test.tsx"
@@ -110,9 +112,7 @@ jobs:
           set -o pipefail
           npx vitest run --exclude tests/e2e \
             --exclude tests/integration/website-studio-tenant-postgres.test.ts \
-            --exclude tests/integration/website-studio-multisite-api.test.ts \
             --exclude tests/integration/storefront-per-site-publication-postgres.test.ts \
-            --exclude tests/integration/studio-publication-state-machine-postgres.test.ts \
             2>&1 | tee /tmp/website-studio-vitest.log
           WEBSITE_STUDIO_POSTGRES_TESTS=1 npx vitest run --config vitest.website-studio-postgres.config.ts 2>&1 | tee -a /tmp/website-studio-vitest.log
           plain="$(sed -e 's/\\x1b\\[[0-9;]*m//g' /tmp/website-studio-vitest.log)"

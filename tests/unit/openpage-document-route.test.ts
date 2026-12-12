@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   assertStudioWebsiteAccess: vi.fn(),
   getInteractiveEntitlement: vi.fn(),
+  resolveLegacySiteAsOpenPageConfig: vi.fn(),
   websiteFindUnique: vi.fn(),
   documentFindUnique: vi.fn(),
   transaction: vi.fn(),
@@ -19,6 +20,9 @@ vi.mock("@/lib/experience/tenant", () => ({
 }));
 vi.mock("@/lib/experience/entitlement", () => ({
   getInteractiveEntitlement: mocks.getInteractiveEntitlement,
+}));
+vi.mock("@/lib/openpage/migrate-legacy", () => ({
+  resolveLegacySiteAsOpenPageConfig: mocks.resolveLegacySiteAsOpenPageConfig,
 }));
 vi.mock("@/lib/db", () => ({
   default: {
@@ -72,6 +76,7 @@ describe("OpenPage native document API", () => {
     mocks.getSession.mockResolvedValue(session);
     mocks.assertStudioWebsiteAccess.mockResolvedValue(access);
     mocks.getInteractiveEntitlement.mockResolvedValue({ entitled: true, reason: "Active" });
+    mocks.resolveLegacySiteAsOpenPageConfig.mockResolvedValue(null);
     mocks.websiteFindUnique.mockResolvedValue({ status: "DRAFT" });
     mocks.documentFindUnique.mockResolvedValue(null);
     mocks.documentCreate.mockResolvedValue({ draftVersion: 1 });
@@ -151,11 +156,13 @@ describe("OpenPage native document API", () => {
     });
   });
 
-  it("refuses writes when Website Studio entitlement is inactive", async () => {
-    mocks.getInteractiveEntitlement.mockResolvedValue({ entitled: false, reason: "Renew Website Studio." });
+  it("allows authenticated authorized owners to save private drafts BEFORE payment (preview-before-payment)", async () => {
+    mocks.getInteractiveEntitlement.mockResolvedValue({ entitled: false, reason: "Activate Website Studio." });
+    transactionWith(null);
     const response = await PUT(putRequest({ websiteId: "site-1", expectedDraftVersion: 0, config }));
-    expect(response.status).toBe(402);
-    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ saved: true, websiteId: "site-1", draftVersion: 1 });
+    expect(mocks.transaction).toHaveBeenCalled();
   });
 
   it("rejects inline image payloads rather than persisting base64 media", async () => {
@@ -167,5 +174,28 @@ describe("OpenPage native document API", () => {
     expect(response.status).toBe(422);
     expect(mocks.assertStudioWebsiteAccess).not.toHaveBeenCalled();
     expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("performs ZERO database writes on GET and returns read-only legacy fallback cleanly when unmigrated", async () => {
+    mocks.documentFindUnique.mockResolvedValue(null);
+    mocks.resolveLegacySiteAsOpenPageConfig.mockResolvedValue({
+      config,
+      isPreview: true,
+      publishedVersion: 1,
+    });
+    const response = await GET(getRequest());
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.document).toMatchObject({
+      config,
+      draftVersion: 0,
+      publishedVersion: 1,
+      revisions: [],
+      publications: [],
+    });
+    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.documentCreate).not.toHaveBeenCalled();
+    expect(mocks.documentUpdateMany).not.toHaveBeenCalled();
+    expect(mocks.revisionCreate).not.toHaveBeenCalled();
   });
 });

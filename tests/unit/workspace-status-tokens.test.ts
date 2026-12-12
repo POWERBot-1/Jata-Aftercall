@@ -67,16 +67,13 @@ describe("hard-coded colours are removed from the AI Front Desk flow", () => {
 });
 
 describe("workspace success/warning message text is theme-aware", () => {
-  const publishPanel = readFileSync(path.join(root, "components/dashboard/PublishPanel.tsx"), "utf8");
-  const websiteHealth = readFileSync(path.join(root, "components/dashboard/WebsiteHealth.tsx"), "utf8");
+  const entitlementBanner = readFileSync(path.join(root, "components/dashboard/EntitlementBanner.tsx"), "utf8");
 
   it("uses the jade/amber tokens instead of fixed Tailwind palette classes", () => {
-    for (const source of [publishPanel, websiteHealth]) {
-      expect(source).not.toMatch(/text-emerald-\d00/);
-      expect(source).not.toMatch(/text-amber-\d00/);
-      expect(source).toContain("var(--ws-jade)");
-      expect(source).toContain("var(--ws-amber-deep)");
-    }
+    expect(entitlementBanner).not.toMatch(/text-emerald-\d00/);
+    expect(entitlementBanner).not.toMatch(/text-amber-\d00/);
+    expect(entitlementBanner).toContain("var(--ws-jade)");
+    expect(entitlementBanner).toContain("var(--ws-amber-deep)");
   });
 });
 

@@ -68,11 +68,21 @@ function readJson(raw: string | null | undefined): unknown {
   }
 }
 
+function safeNormalizeExperience(raw: unknown, categoryHint?: string | null): ExperienceDocument | null {
+  if (!raw) return null;
+  try {
+    return normalizeExperienceDocument(raw, categoryHint);
+  } catch {
+    return null;
+  }
+}
+
 function hasUnpublishedChanges(draftJson: string | null | undefined, publishedJson: string | null | undefined): boolean {
   if (!draftJson) return false;
   if (!publishedJson) return true;
-  const draft = normalizeExperienceDocument(readJson(draftJson), undefined);
-  const published = normalizeExperienceDocument(readJson(publishedJson), undefined);
+  const draft = safeNormalizeExperience(readJson(draftJson), undefined);
+  const published = safeNormalizeExperience(readJson(publishedJson), undefined);
+  if (!draft || !published) return draftJson !== publishedJson;
   return JSON.stringify(draft) !== JSON.stringify(published);
 }
 
@@ -128,8 +138,8 @@ async function loadWorkspaceImpl(businessId: string): Promise<Workspace | null> 
 
   const draftJson = readJson(experience?.draftJson);
   const publishedJson = readJson(experience?.publishedJson);
-  const draft = draftJson ? normalizeExperienceDocument(draftJson, experience?.categoryKey ?? business.category) : null;
-  const published = publishedJson ? normalizeExperienceDocument(publishedJson, experience?.categoryKey ?? business.category) : null;
+  const draft = safeNormalizeExperience(draftJson, experience?.categoryKey ?? business.category);
+  const published = safeNormalizeExperience(publishedJson, experience?.categoryKey ?? business.category);
   const categoryKey = categoryForRead(
     business.category,
     experience?.categoryKey || (draft?.categoryKey as string) || null,
@@ -145,7 +155,6 @@ async function loadWorkspaceImpl(businessId: string): Promise<Workspace | null> 
       phone: business.phone,
       whatsapp: business.whatsapp,
       location: business.location,
-      themeKey: experience?.themeKey,
     });
 
   const validation = validateForPublication({

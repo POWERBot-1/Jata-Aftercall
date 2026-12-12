@@ -52,15 +52,31 @@ export async function POST(req: Request) {
   if (!process.env.DATABASE_URL) return reply({ error: "We couldn't save your enquiry. Please retry or contact the business directly." }, 503);
   const { input } = parsed;
   try {
-    const business = await prisma.business.findUnique({ where: { slug: input.slug }, select: { id: true, isPublished: true, status: true } });
+    const business = await prisma.business.findUnique({ where: { slug: input.slug }, select: { id: true, isPublished: true, status: true, category: true } });
     if (!business || !business.isPublished || business.status === "SUSPENDED") return reply({ error: "This business is not accepting enquiries right now." }, 404);
-    // A DRAFT or missing experience must refuse before any document parsing: the published
-    // document alone determines the public tenant surface. Never write a ledger row on refusal.
-    const experience = await prisma.businessExperience.findUnique({ where: { businessId: business.id }, select: { status: true, publishedJson: true, categoryKey: true } });
-    if (!experience || experience.status !== "PUBLISHED") return reply({ error: "This business is not accepting enquiries right now." }, 404);
-    const validated = validateExperienceJson(experience.publishedJson || "", experience.categoryKey);
-    if (!validated.ok || !usesServiceEnquiries(validated.document.categoryKey)) {
+    // Support both canonical published OpenPage StudioWebsite sites and published legacy BusinessExperience sites.
+    const [studioSite, experience] = await Promise.all([
+      prisma.studioWebsite?.findFirst
+        ? prisma.studioWebsite
+            .findFirst({
+              where: { businessId: business.id, isDefault: true, status: "PUBLISHED" },
+              select: { status: true, openPageDocument: { select: { publishedVersion: true } } },
+            })
+            .catch(() => null)
+        : Promise.resolve(null),
+      prisma.businessExperience.findUnique({ where: { businessId: business.id }, select: { status: true, publishedJson: true, categoryKey: true } }),
+    ]);
+    const hasPublishedOpenPage =
+      studioSite?.status === "PUBLISHED" && (studioSite.openPageDocument?.publishedVersion ?? 0) > 0;
+    const hasPublishedLegacy = Boolean(experience && experience.status === "PUBLISHED");
+    if (!hasPublishedOpenPage && !hasPublishedLegacy) {
       return reply({ error: "This business is not accepting enquiries right now." }, 404);
+    }
+    if (!hasPublishedOpenPage && experience) {
+      const validated = validateExperienceJson(experience.publishedJson || "", experience.categoryKey);
+      if (!validated.ok || !usesServiceEnquiries(validated.document.categoryKey)) {
+        return reply({ error: "This business is not accepting enquiries right now." }, 404);
+      }
     }
     const service = await prisma.service.findFirst({ where: { id: input.serviceId, businessId: business.id, isActive: true }, select: { id: true, title: true } });
     if (!service) return reply({ error: "Choose an available service from this business." }, 404);

@@ -9,7 +9,7 @@
 import prisma from "../db";
 import { requestCache } from "../request-cache";
 import { getExperienceProfile } from "./categories";
-import { normalizeExperienceDocument, themeOf } from "./document";
+import { createExperienceDocument, normalizeExperienceDocument, themeOf } from "./document";
 import { resolveExperienceTheme, type ExperienceTheme } from "./themes";
 import type { ExperienceDocument } from "./types";
 import { displayPriceKES } from "../sale-pricing";
@@ -292,7 +292,7 @@ async function loadStorefrontImpl(slug: string, allowDraft: boolean, preferDraft
         id: true,
         status: true,
         content: { select: { draftJson: true, publishedJson: true, draftVersion: true, publishedVersion: true } },
-        openPageDocument: { select: { publishedVersion: true } },
+        openPageDocument: { select: { draftJson: true, publishedJson: true, publishedVersion: true } },
       },
     }),
     prisma.businessExperience.findUnique({
@@ -328,9 +328,42 @@ async function loadStorefrontImpl(slug: string, allowDraft: boolean, preferDraft
   // preview, and it tags that selection "draft" so the preview banner, the preview notice
   // and the noindex rule apply to it exactly as they do to a site's own draft. Keeping a
   // second fallback path here is what previously let legacy draft content render as live.
-  const json = decision.json;
-  const usingDraft = decision.source === "draft";
-  const usePreferredDraft = usingDraft && preferDraft;
+  let json = decision.json;
+  let usingDraft = decision.source === "draft";
+  let nativeOpenPageVersion: number | null = null;
+  if (!json && studioWebsite?.openPageDocument && studioWebsite.status !== "SUSPENDED") {
+    const canServeNativeLive =
+      studioWebsite.status === "PUBLISHED" &&
+      Boolean(studioWebsite.openPageDocument.publishedJson) &&
+      business.isPublished &&
+      business.status !== "SUSPENDED";
+    const canServeNativeDraft =
+      allowDraft &&
+      Boolean(studioWebsite.openPageDocument.draftJson);
+    if (canServeNativeDraft && (preferDraft || !canServeNativeLive)) {
+      json = JSON.stringify(createExperienceDocument({
+        businessName: business.name,
+        categoryKey: business.category,
+        description: business.description ?? undefined,
+        phone: business.phone ?? undefined,
+        whatsapp: business.whatsapp ?? undefined,
+        location: business.location ?? undefined,
+      }));
+      usingDraft = true;
+      nativeOpenPageVersion = 0;
+    } else if (canServeNativeLive) {
+      json = JSON.stringify(createExperienceDocument({
+        businessName: business.name,
+        categoryKey: business.category,
+        description: business.description ?? undefined,
+        phone: business.phone ?? undefined,
+        whatsapp: business.whatsapp ?? undefined,
+        location: business.location ?? undefined,
+      }));
+      usingDraft = false;
+      nativeOpenPageVersion = studioWebsite.openPageDocument.publishedVersion;
+    }
+  }
   if (!json) return null;
 
   let document: ExperienceDocument;
@@ -387,11 +420,13 @@ async function loadStorefrontImpl(slug: string, allowDraft: boolean, preferDraft
     isPreview: usingDraft,
     // The version of what is actually being rendered: the site's own publication when
     // the site published, otherwise the legacy row that stood in for it.
-    publishedVersion: decision.source === "published"
-      ? describeSitePublication(studioWebsite, { isDefaultRoute }).publishedVersion
-      : decision.source === "legacy"
-        ? Number(experience?.publishedVersion ?? 0)
-        : 0,
+    publishedVersion: nativeOpenPageVersion !== null
+      ? nativeOpenPageVersion
+      : decision.source === "published"
+        ? describeSitePublication(studioWebsite, { isDefaultRoute }).publishedVersion
+        : decision.source === "legacy"
+          ? Number(experience?.publishedVersion ?? 0)
+          : 0,
   };
 }
 

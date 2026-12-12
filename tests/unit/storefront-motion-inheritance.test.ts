@@ -30,7 +30,7 @@ describe("storefront motion integration contract (SSR, not browser evidence)", (
     const root = "app/b/[slug]";
     const exceptions: Record<string, string[]> = {
       "app/b/[slug]/page.tsx": [
-        "ExperienceSite",
+        "resolveLegacySiteAsOpenPageConfig",
         "BusinessPage",
         "OpenPagePublicSite",
         "getDefaultOpenPageSite",

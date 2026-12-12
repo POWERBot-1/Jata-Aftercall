@@ -75,7 +75,7 @@ const PRODUCTS: Record<string, ProductPage> = {
     key: "INTERACTIVE_BUSINESS",
     eyebrow: "Website Studio",
     title: "DESCRIBE YOUR IDEAL WEBSITE. LET JATA BUILD IT.",
-    intro: "Powered exclusively by OpenPage inside JATA AFTERCALL. Describe your business in plain language to generate a multi-page draft, customise all 19 responsive blocks and 10 curated themes visually, upload or generate images, configure SEO metadata and customer M-Pesa/Bank/Paystack payment options, preview privately, and publish to /b/<slug> with immutable version rollback.",
+    intro: "Build a complete, multi-page business website inside JATA AFTERCALL Website Studio. Describe your business in plain language to generate a multi-page draft, customise all 19 responsive blocks and 10 curated themes visually, upload or generate images, configure SEO metadata and customer M-Pesa/Bank/Paystack payment options, preview privately before paying, and publish to /b/<slug> with immutable version rollback.",
     sections: [
       { heading: "Prompt-first creation & full visual editing", body: [
         "Start from a natural-language brief (for example, a Kenyan restaurant with Nyama Choma, coastal dishes, reservations, menu showcase, photography, WhatsApp contact, and M-Pesa / card payments) or assemble visually block by block.",
@@ -86,7 +86,7 @@ const PRODUCTS: Record<string, ProductPage> = {
         "Configure how your customers pay your business (M-Pesa Paybill, M-Pesa Buy Goods Till, Pochi la Biashara, Bank Transfer, Payment Link, Cash on Delivery, plus KES Paystack checkout for catalogue orders and booking deposits) directly inside Website Studio — clearly separated from your own JATA AFTERCALL subscription.",
       ] },
       { heading: "Entitlement and price", body: [
-        "Website Studio — KES 999 / 30 days (plan key INTERACTIVE_BUSINESS). Public Business Page plans (KES 149 / 30 days Monthly or KES 999 / 365 days Annual) cover the single profile page only and do not unlock Website Studio.",
+        "Website Studio — KES 999 / 30 days. You can create, edit, and privately preview your unpublished website draft before paying; activate Website Studio when you are ready to publish live. Public Business Page plans (KES 149 / 30 days Monthly or KES 999 / 365 days Annual) cover the single profile page only.",
         "Drafts stay private in Preview Website until you explicitly publish to View Live Website on /b/<slug>.",
       ] },
     ],

@@ -16,6 +16,25 @@ export async function ensureDefaultStudioWebsite(
 ) {
   await assertBusinessOwnership(businessId, session);
 
+  // Pure read-only fast path: if the default StudioWebsite and this user's active membership
+  // already exist, return immediately with ZERO database writes.
+  const existingSite = await prisma.studioWebsite.findUnique({
+    where: { businessId_slug: { businessId, slug: "default" } },
+    select: {
+      id: true,
+      workspaceId: true,
+      members: {
+        where: { userId: session.userId, status: "ACTIVE" },
+        select: { id: true },
+        take: 1,
+      },
+    },
+  });
+  if (existingSite && existingSite.members.length > 0) {
+    await assertStudioWebsiteAccess(existingSite.id, session, "read");
+    return { websiteId: existingSite.id, workspaceId: existingSite.workspaceId, businessId };
+  }
+
   const business = await prisma.business.findUnique({
     where: { id: businessId },
     select: { id: true, ownerId: true, name: true },

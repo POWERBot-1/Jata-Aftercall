@@ -97,7 +97,7 @@ export function OpenPagePromptHero({
       <div className="mx-auto max-w-3xl min-w-0 space-y-4">
         <div className="space-y-2 text-center">
           <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-full border border-[#22c55e]/35 bg-[#22c55e]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#22c55e]">
-            <Sparkles size={12} aria-hidden="true" /> Website Studio · Powered by OpenPage
+            <Sparkles size={12} aria-hidden="true" /> JATA Website Studio
           </div>
           <h2
             className={`font-bold tracking-tight text-[#fafafa] ${
@@ -107,7 +107,7 @@ export function OpenPagePromptHero({
             {WEBSITE_STUDIO_HERO_HEADLINE}
           </h2>
           <p className="mx-auto max-w-2xl text-xs sm:text-sm text-[#a1a1aa] leading-relaxed">
-            Describe your business, pages, visual mood, photos, and customer payment options in plain language. JATA builds a real multi-page OpenPage draft grounded in your business record — ready for visual editing, private preview, and publishing.
+            Describe your business, pages, visual mood, photos, and customer payment options in plain language. JATA builds a real multi-page website draft grounded in your business record — ready for visual editing, private preview, and publishing.
           </p>
         </div>
 
@@ -125,7 +125,7 @@ export function OpenPagePromptHero({
               >
                 {businesses.map((biz) => (
                   <option key={biz.id} value={biz.id}>
-                    {biz.name} {biz.entitled ? "(Website Studio Active)" : "(Upgrade Required)"}
+                    {biz.name} {biz.entitled ? "(Ready to Publish)" : "(Free Draft & Preview)"}
                   </option>
                 ))}
               </select>
@@ -169,7 +169,7 @@ export function OpenPagePromptHero({
                 {busy
                   ? "Building your website…"
                   : mode === "hub" && selectedBusiness && !selectedBusiness.entitled
-                    ? "Continue to Website Studio"
+                    ? "Build & Preview Draft"
                     : "Build My Website"}
                 <ArrowRight size={13} aria-hidden="true" />
               </button>

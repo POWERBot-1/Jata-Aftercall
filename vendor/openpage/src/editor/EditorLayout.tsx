@@ -54,9 +54,16 @@ function useAutoSaveToProject() {
   const updateProjectConfig = useProjectsStore((s) => s.updateProjectConfig)
   const {
     websiteId, draftVersion, setDraftVersion, ready,
-    setIsDirty, setIsSaving,
+    setIsDirty, setIsSaving, registerSaveNow,
   } = useOpenPagePersistence()
   const loadedConfigRef = useRef<string | null>(null)
+  const draftVersionRef = useRef(draftVersion)
+  const inFlightSaveRef = useRef<Promise<{ ok: boolean; draftVersion: number; error?: string }> | null>(null)
+  const timerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    draftVersionRef.current = draftVersion
+  }, [draftVersion])
 
   useEffect(() => {
     loadedConfigRef.current = JSON.stringify(config)
@@ -64,41 +71,118 @@ function useAutoSaveToProject() {
   }, [activeProjectId, websiteId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    registerSaveNow(async () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+      if (inFlightSaveRef.current) {
+        return inFlightSaveRef.current
+      }
+      const latestConfig = useConfigStore.getState().config
+      const serialized = JSON.stringify(latestConfig)
+      if (serialized === loadedConfigRef.current && draftVersionRef.current > 0) {
+        return { ok: true, draftVersion: draftVersionRef.current }
+      }
+      const savePromise = (async () => {
+        setIsSaving(true)
+        try {
+          const response = await fetch('/api/studio/openpage/document', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              websiteId,
+              expectedDraftVersion: draftVersionRef.current,
+              config: latestConfig,
+            }),
+          })
+          const data = await response.json().catch(() => ({}))
+          if (!response.ok) {
+            const errorMsg =
+              response.status === 401
+                ? 'Your session expired. Sign in again to save and preview your draft.'
+                : response.status === 409
+                  ? 'This website changed in another session. Reload before continuing.'
+                  : typeof data.error === 'string'
+                    ? data.error
+                    : 'Website Studio could not save this draft.'
+            toast.error(errorMsg)
+            return { ok: false, draftVersion: draftVersionRef.current, error: errorMsg }
+          }
+          loadedConfigRef.current = serialized
+          draftVersionRef.current = data.draftVersion
+          setDraftVersion(data.draftVersion)
+          if (activeProjectId) updateProjectConfig(activeProjectId, latestConfig)
+          setIsDirty(JSON.stringify(useConfigStore.getState().config) !== serialized)
+          toast.success('Draft saved to JATA')
+          return { ok: true, draftVersion: data.draftVersion as number }
+        } catch {
+          const errorMsg = 'Network error. Your latest changes are not yet saved.'
+          toast.error(errorMsg)
+          return { ok: false, draftVersion: draftVersionRef.current, error: errorMsg }
+        } finally {
+          setIsSaving(false)
+          inFlightSaveRef.current = null
+        }
+      })()
+      inFlightSaveRef.current = savePromise
+      return savePromise
+    })
+  }, [registerSaveNow, websiteId, activeProjectId, setDraftVersion, setIsDirty, setIsSaving, updateProjectConfig])
+
+  useEffect(() => {
     if (!ready || !activeProjectId || activeProjectId !== websiteId) return
     const serialized = JSON.stringify(config)
     if (serialized === loadedConfigRef.current) return
 
     setIsDirty(true)
-    const timeout = window.setTimeout(async () => {
+    timerRef.current = window.setTimeout(async () => {
+      timerRef.current = null
+      if (inFlightSaveRef.current) return
       setIsSaving(true)
-      try {
-        const response = await fetch('/api/studio/openpage/document', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ websiteId, expectedDraftVersion: draftVersion, config }),
-        })
-        const data = await response.json().catch(() => ({}))
-        if (!response.ok) {
-          if (response.status === 409) {
-            toast.error('This website changed in another session. Reload before continuing.')
-          } else {
-            toast.error(typeof data.error === 'string' ? data.error : 'OpenPage could not save this draft.')
+      const savePromise = (async () => {
+        try {
+          const response = await fetch('/api/studio/openpage/document', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ websiteId, expectedDraftVersion: draftVersionRef.current, config }),
+          })
+          const data = await response.json().catch(() => ({}))
+          if (!response.ok) {
+            if (response.status === 401) {
+              toast.error('Your session expired. Sign in again to save and preview your draft.')
+            } else if (response.status === 409) {
+              toast.error('This website changed in another session. Reload before continuing.')
+            } else {
+              toast.error(typeof data.error === 'string' ? data.error : 'Website Studio could not save this draft.')
+            }
+            return { ok: false, draftVersion: draftVersionRef.current }
           }
-          return
+          loadedConfigRef.current = serialized
+          draftVersionRef.current = data.draftVersion
+          setDraftVersion(data.draftVersion)
+          updateProjectConfig(activeProjectId, config)
+          setIsDirty(JSON.stringify(useConfigStore.getState().config) !== serialized)
+          toast.success('Draft saved to JATA')
+          return { ok: true, draftVersion: data.draftVersion as number }
+        } catch {
+          toast.error('Network error. Your latest changes are not yet saved.')
+          return { ok: false, draftVersion: draftVersionRef.current }
+        } finally {
+          setIsSaving(false)
+          inFlightSaveRef.current = null
         }
-        loadedConfigRef.current = serialized
-        setDraftVersion(data.draftVersion)
-        updateProjectConfig(activeProjectId, config)
-        setIsDirty(JSON.stringify(useConfigStore.getState().config) !== serialized)
-        toast.success('Draft saved to JATA')
-      } catch {
-        toast.error('Network error. Your latest changes are not yet saved.')
-      } finally {
-        setIsSaving(false)
-      }
+      })()
+      inFlightSaveRef.current = savePromise
+      await savePromise
     }, 700)
 
-    return () => window.clearTimeout(timeout)
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+    }
   }, [config, activeProjectId, websiteId, ready, draftVersion, setDraftVersion, setIsDirty, setIsSaving, updateProjectConfig])
 }
 
