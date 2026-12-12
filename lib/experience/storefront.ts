@@ -292,6 +292,7 @@ async function loadStorefrontImpl(slug: string, allowDraft: boolean, preferDraft
         id: true,
         status: true,
         content: { select: { draftJson: true, publishedJson: true, draftVersion: true, publishedVersion: true } },
+        openPageDocument: { select: { publishedVersion: true } },
       },
     }),
     prisma.businessExperience.findUnique({
@@ -304,9 +305,19 @@ async function loadStorefrontImpl(slug: string, allowDraft: boolean, preferDraft
   // The site row is loaded WITHOUT a status filter so the state machine can tell
   // "never published" (DRAFT, legacy fallback allowed) apart from "explicitly taken
   // down" (UNPUBLISHED/SUSPENDED, no fallback) and "published" (its own snapshot).
+  //
+  // One explicit OpenPage compatibility rule: when the owner published and then
+  // unpublished a native OpenPage document on the default site without ever publishing
+  // legacy StudioWebsiteContent, unpublishing OpenPage leaves any still-published
+  // BusinessExperience live (matching /api/studio/openpage/publish unpublish semantics).
   const isDefaultRoute = websiteSlug === null;
+  const unpublishedOpenPageOverlay =
+    isDefaultRoute &&
+    studioWebsite?.status === "UNPUBLISHED" &&
+    !studioWebsite.content?.publishedJson &&
+    Boolean(studioWebsite.openPageDocument && studioWebsite.openPageDocument.publishedVersion > 0);
   const decision = resolvePublicDocument({
-    site: studioWebsite,
+    site: unpublishedOpenPageOverlay ? null : studioWebsite,
     isDefaultRoute,
     legacy: experience,
     allowDraft,

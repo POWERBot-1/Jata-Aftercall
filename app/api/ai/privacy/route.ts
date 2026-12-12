@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { assertBusinessRole } from "@/lib/tenant";
 import { deleteCustomerConversationsForBusiness } from "@/lib/ai-conversation";
+import { eraseCustomerMemoryAndHistory } from "@/lib/frontdesk-memory/store";
 import { logAudit } from "@/lib/audit";
 
 export async function DELETE(req: Request) {
@@ -28,19 +29,29 @@ export async function DELETE(req: Request) {
     }
 
     const deletedCount = deleteCustomerConversationsForBusiness(businessId, String(customerPhone));
+    const durableErased = await eraseCustomerMemoryAndHistory({
+      businessId,
+      customerKeyOrPhone: String(customerPhone),
+      actorId: user.id,
+    });
 
     await logAudit({
       actorId: user.id,
       action: "CUSTOMER_DATA_DELETED",
       targetType: "CUSTOMER_PRIVACY",
       targetId: businessId,
-      metadata: { businessId, deletedConversations: deletedCount },
+      metadata: {
+        businessId,
+        deletedConversations: deletedCount + durableErased.deletedConversations,
+        deletedMemories: durableErased.deletedMemories,
+      },
     });
 
     return NextResponse.json({
       ok: true,
       businessId,
-      deletedConversations: deletedCount,
+      deletedConversations: deletedCount + durableErased.deletedConversations,
+      deletedMemories: durableErased.deletedMemories,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to process customer privacy request.";

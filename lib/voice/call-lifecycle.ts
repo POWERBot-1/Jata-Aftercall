@@ -8,6 +8,7 @@
  */
 import { buildMediaStreamUrl, callControlMayAnswer, getCallControlClient, type TelnyxCallControlClient } from "@/lib/telnyx/call-control";
 import { getVoiceReadiness } from "@/lib/telnyx/voice-readiness";
+import { AUDIT_ACTIONS, recordVoiceAuditEvent, type VoiceAuditSink } from "./audit";
 import type { VoiceEventStore } from "./call-events";
 import type { VoiceCallRow } from "./types";
 import { finalizeUsageForCall } from "./metering";
@@ -50,6 +51,8 @@ export type IncomingCallHooks = {
   countActiveCalls?: (businessId: string) => Promise<number>;
   /** Test seam: provider-reported spend for this business since local midnight. */
   todaysSpendMinor?: (businessId: string) => Promise<number>;
+  /** Optional audit sink seam for tests. */
+  auditSink?: VoiceAuditSink;
 };
 
 /**
@@ -62,6 +65,10 @@ export async function handleIncomingCall(call: VoiceCallRow, hooks: IncomingCall
   handled: "ANSWERED" | "REFUSED" | "SKIPPED";
   reason: string;
 }> {
+  if (call.direction === "OUTBOUND") {
+    // Outbound calls are dialed by JATA — never issue an inbound `answer` on an outbound leg.
+    return { handled: "SKIPPED", reason: "OUTBOUND_CALL" };
+  }
   if (call.state === "COMPLETED" || call.state === "FAILED") {
     return { handled: "SKIPPED", reason: "ALREADY_TERMINAL" };
   }
@@ -93,6 +100,17 @@ export async function handleIncomingCall(call: VoiceCallRow, hooks: IncomingCall
       await client.hangup(hooks.store, call.callControlId, `jata:${decision.reason.toLowerCase()}`).catch(() => undefined);
     }
     await hooks.store.updateCall(call.id, { state: "FAILED", failoverReason: decision.reason, endedAt: hooks.now?.() ?? new Date() }).catch(() => undefined);
+    await recordVoiceAuditEvent(
+      {
+        action: AUDIT_ACTIONS.VOICE_INBOUND_CALL_REJECTED,
+        businessId: call.businessId,
+        callControlId: call.callControlId,
+        direction: "INBOUND",
+        reason: decision.reason,
+        metadata: { calledNumber: call.calledNumber },
+      },
+      hooks.auditSink,
+    );
     return { handled: "REFUSED", reason: decision.reason };
   }
   if (entitled === false) {
@@ -100,10 +118,31 @@ export async function handleIncomingCall(call: VoiceCallRow, hooks: IncomingCall
       await client.hangup(hooks.store, call.callControlId, "jata:not_entitled").catch(() => undefined);
     }
     await hooks.store.updateCall(call.id, { state: "FAILED", failoverReason: "NOT_ENTITLED", endedAt: hooks.now?.() ?? new Date() }).catch(() => undefined);
+    await recordVoiceAuditEvent(
+      {
+        action: AUDIT_ACTIONS.VOICE_INBOUND_CALL_REJECTED,
+        businessId: call.businessId,
+        callControlId: call.callControlId,
+        direction: "INBOUND",
+        reason: "NOT_ENTITLED",
+        metadata: { calledNumber: call.calledNumber },
+      },
+      hooks.auditSink,
+    );
     return { handled: "REFUSED", reason: "NOT_ENTITLED" };
   }
   if (!client) {
     await hooks.store.updateCall(call.id, { state: "FAILED", failoverReason: "NO_CLIENT", endedAt: hooks.now?.() ?? new Date() }).catch(() => undefined);
+    await recordVoiceAuditEvent(
+      {
+        action: AUDIT_ACTIONS.VOICE_INBOUND_CALL_REJECTED,
+        businessId: call.businessId,
+        callControlId: call.callControlId,
+        direction: "INBOUND",
+        reason: "NO_CLIENT",
+      },
+      hooks.auditSink,
+    );
     return { handled: "REFUSED", reason: "NO_CLIENT" };
   }
 
@@ -113,6 +152,16 @@ export async function handleIncomingCall(call: VoiceCallRow, hooks: IncomingCall
     // when the provider was not demonstrably told to answer it.
     const reason = answer.outcome === "UNCERTAIN" ? "ANSWER_UNCERTAIN" : "ANSWER_FAILED";
     await hooks.store.updateCall(call.id, { state: "FAILED", failoverReason: reason, endedAt: hooks.now?.() ?? new Date() }).catch(() => undefined);
+    await recordVoiceAuditEvent(
+      {
+        action: AUDIT_ACTIONS.VOICE_INBOUND_CALL_REJECTED,
+        businessId: call.businessId,
+        callControlId: call.callControlId,
+        direction: "INBOUND",
+        reason,
+      },
+      hooks.auditSink,
+    );
     return { handled: "REFUSED", reason };
   }
   const streamBase = env.VOICE_MEDIA_STREAM_URL?.trim();
@@ -123,6 +172,16 @@ export async function handleIncomingCall(call: VoiceCallRow, hooks: IncomingCall
       // whose media endpoint anyone could join.
       await client.hangup(hooks.store, call.callControlId, "jata:media_auth_unconfigured").catch(() => undefined);
       await hooks.store.updateCall(call.id, { state: "FAILED", failoverReason: "MEDIA_AUTH_UNCONFIGURED", endedAt: hooks.now?.() ?? new Date() }).catch(() => undefined);
+      await recordVoiceAuditEvent(
+        {
+          action: AUDIT_ACTIONS.VOICE_INBOUND_CALL_REJECTED,
+          businessId: call.businessId,
+          callControlId: call.callControlId,
+          direction: "INBOUND",
+          reason: "MEDIA_AUTH_UNCONFIGURED",
+        },
+        hooks.auditSink,
+      );
       return { handled: "REFUSED", reason: "MEDIA_AUTH_UNCONFIGURED" };
     }
     const stream = await client.startMediaStream(hooks.store, call.callControlId, streamUrl).catch(() => null);
@@ -131,6 +190,16 @@ export async function handleIncomingCall(call: VoiceCallRow, hooks: IncomingCall
       // clearly rather than leaving the caller with silence.
       await client.hangup(hooks.store, call.callControlId, "jata:media_stream_failed").catch(() => undefined);
       await hooks.store.updateCall(call.id, { state: "FAILED", failoverReason: "MEDIA_STREAM_FAILED", endedAt: hooks.now?.() ?? new Date() }).catch(() => undefined);
+      await recordVoiceAuditEvent(
+        {
+          action: AUDIT_ACTIONS.VOICE_INBOUND_CALL_REJECTED,
+          businessId: call.businessId,
+          callControlId: call.callControlId,
+          direction: "INBOUND",
+          reason: "MEDIA_STREAM_FAILED",
+        },
+        hooks.auditSink,
+      );
       return { handled: "REFUSED", reason: "MEDIA_STREAM_FAILED" };
     }
   }
@@ -138,6 +207,17 @@ export async function handleIncomingCall(call: VoiceCallRow, hooks: IncomingCall
   await hooks.store
     .updateCall(call.id, { state: "ANSWERED", answeredAt: call.answeredAt ?? answeredAt }, { expectedState: call.state })
     .catch(() => undefined);
+  await recordVoiceAuditEvent(
+    {
+      action: AUDIT_ACTIONS.VOICE_INBOUND_CALL_ANSWERED,
+      businessId: call.businessId,
+      callControlId: call.callControlId,
+      direction: "INBOUND",
+      reason: "OK",
+      metadata: { calledNumber: call.calledNumber, mediaStreamAttached: Boolean(streamBase) },
+    },
+    hooks.auditSink,
+  );
   return { handled: "ANSWERED", reason: "OK" };
 }
 
@@ -147,6 +227,7 @@ export async function finalizeCallFromEvent(
   call: VoiceCallRow,
   eventType: string,
   now: () => Date = () => new Date(),
+  auditSink?: VoiceAuditSink,
 ): Promise<void> {
   const terminal = eventType === "call.hangup" || eventType === "call.failed" || eventType === "call.machine.hangup";
   if (!terminal) return;
@@ -158,6 +239,16 @@ export async function finalizeCallFromEvent(
     }).catch(() => undefined);
   }
   await finalizeUsageForCall(store, call).catch(() => undefined);
+  await recordVoiceAuditEvent(
+    {
+      action: AUDIT_ACTIONS.VOICE_CALL_ENDED,
+      businessId: call.businessId,
+      callControlId: call.callControlId,
+      direction: call.direction === "OUTBOUND" ? "OUTBOUND" : "INBOUND",
+      reason: eventType,
+    },
+    auditSink,
+  );
 }
 
 async function countNonTerminalCalls(store: VoiceEventStore, businessId: string): Promise<number> {

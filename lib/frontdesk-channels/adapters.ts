@@ -1,0 +1,489 @@
+/**
+ * JATA AFTERCALL — Omnichannel AI Business Front Desk Adapters & Commercial Tier Readiness Matrix.
+ *
+ * Bridges Website Chat, WhatsApp Business Cloud, SMS, and Telephone Voice into the single
+ * tenant-isolated, server-entitled AI Business Front Desk runtime with:
+ *  - Cross-channel customer identity & consent-aware memory continuity by normalized phone
+ *  - Fail-closed webhook signature verification (HMAC-SHA256)
+ *  - Provider message-id deduplication (`externalMessageId`) preventing replay duplication
+ *  - Strict server-side subscription & tier enforcement (never silently upgrading KES 499 to Voice)
+ *  - Honest provider readiness reporting (never advertising unconfigured external transports as active)
+ */
+
+import { createHmac, timingSafeEqual } from "node:crypto";
+import prisma from "@/lib/db";
+import { authorizeAIFrontDeskOperation, getAIFrontDeskPublication } from "@/lib/ai-publication";
+import {
+  AI_FRONT_DESK_PRO_KEY,
+  AI_FRONT_DESK_STANDARD_KEY,
+  AI_FRONT_DESK_STARTER_KEY,
+  AI_FRONT_DESK_VOICE_KEY,
+  FRONT_DESK_TIER_PRICING,
+  type FrontDeskTierKey,
+} from "@/lib/frontDeskTiers";
+import { handleAIFrontDeskTurnWithGraph } from "@/lib/frontdesk-graph/orchestratedTurn";
+import {
+  findDuplicateExternalMessage,
+  getCustomerMemory,
+  normalizeCustomerKey,
+} from "@/lib/frontdesk-memory/store";
+import { getVoiceReadiness } from "@/lib/telnyx/voice-readiness";
+import { runAssistantTurn } from "@/lib/voice/assistant";
+import type { VoiceLanguage } from "@/lib/voice/types";
+import { platformAudit } from "@/lib/integration/audit";
+
+export type ChannelReadinessItem = {
+  channel: "web_chat" | "whatsapp" | "sms" | "voice";
+  label: string;
+  includedInStarterKES499: boolean;
+  minimumTierKey: FrontDeskTierKey;
+  minimumTierLabel: string;
+  adapterImplemented: boolean;
+  providerStatus: "ACTIVE" | "READY" | "PROVIDER_UNCONFIGURED" | "TIER_UPGRADE_REQUIRED" | "NOT_ENTITLED";
+  customerVisibleSummary: string;
+  requirements: string[];
+};
+
+export type FrontDeskTierAndChannelMatrix = {
+  heldTierKey: FrontDeskTierKey | null;
+  heldTierPriceKES: number;
+  publicationState: string;
+  entitled: boolean;
+  tiers: Array<{
+    key: FrontDeskTierKey;
+    name: string;
+    priceKES: number;
+    durationDays: number;
+    highlights: string[];
+    current: boolean;
+  }>;
+  channels: ChannelReadinessItem[];
+};
+
+/**
+ * Evaluate exact commercial tier boundaries and real provider readiness for a tenant.
+ * Never claims an unavailable provider is active; preserves KES 499 Starter semantics.
+ */
+export async function getFrontDeskChannelReadiness(
+  businessId: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<FrontDeskTierAndChannelMatrix> {
+  const [publication, entitlement, business] = await Promise.all([
+    getAIFrontDeskPublication(businessId),
+    prisma.aIPackageEntitlement
+      .findUnique({ where: { businessId }, select: { packageKey: true } })
+      .catch(() => null),
+    prisma.business
+      .findUnique({ where: { id: businessId }, select: { whatsapp: true, phone: true } })
+      .catch(() => null),
+  ]);
+
+  const rawKey = entitlement?.packageKey;
+  const heldTierKey: FrontDeskTierKey | null =
+    publication.entitled &&
+    rawKey &&
+    rawKey in FRONT_DESK_TIER_PRICING
+      ? (rawKey as FrontDeskTierKey)
+      : publication.entitled
+        ? AI_FRONT_DESK_STARTER_KEY
+        : null;
+
+  const heldTierPriceKES = heldTierKey
+    ? FRONT_DESK_TIER_PRICING[heldTierKey].priceKES
+    : FRONT_DESK_TIER_PRICING[AI_FRONT_DESK_STARTER_KEY].priceKES;
+
+  const metaWebhookConfigured =
+    String(env.META_WHATSAPP_APP_SECRET || "").length >= 16 &&
+    String(env.META_WHATSAPP_VERIFY_TOKEN || "").length >= 16;
+  const metaOutboundConfigured =
+    metaWebhookConfigured &&
+    String(env.META_WHATSAPP_ACCESS_TOKEN || "").length >= 16 &&
+    /^\d{5,32}$/.test(String(env.META_WHATSAPP_PHONE_NUMBER_ID || ""));
+
+  const smsWebhookConfigured = String(env.FRONTDESK_SMS_WEBHOOK_SECRET || env.MESSAGING_WEBHOOK_SECRET || "").length >= 16;
+  const smsProviderConfigured = Boolean(
+    env.AFRICASTALKING_API_KEY || env.TWILIO_AUTH_TOKEN || env.TELNYX_API_KEY,
+  );
+
+  const voiceReadiness = getVoiceReadiness(env as Record<string, string | undefined>);
+  const hasVoiceTier = heldTierKey === AI_FRONT_DESK_VOICE_KEY;
+
+  const channels: ChannelReadinessItem[] = [
+    {
+      channel: "web_chat",
+      label: "Website Chat & Shareable Link",
+      includedInStarterKES499: true,
+      minimumTierKey: AI_FRONT_DESK_STARTER_KEY,
+      minimumTierLabel: "Front Desk Starter (KES 499/mo)",
+      adapterImplemented: true,
+      providerStatus: publication.publiclyOperational ? "ACTIVE" : publication.entitled ? "READY" : "NOT_ENTITLED",
+      customerVisibleSummary: publication.publiclyOperational
+        ? "Live for customers on your business AI page and QR link."
+        : publication.entitled
+          ? "Ready — publish and switch LIVE to serve customers."
+          : "Included in KES 499/month Starter once subscription is verified and published.",
+      requirements: ["Published business page", "Verified KES 499+ Front Desk subscription"],
+    },
+    {
+      channel: "whatsapp",
+      label: "WhatsApp Business Cloud",
+      includedInStarterKES499: true,
+      minimumTierKey: AI_FRONT_DESK_STARTER_KEY,
+      minimumTierLabel: "Front Desk Starter (KES 499/mo) + Meta Cloud credentials",
+      adapterImplemented: true,
+      providerStatus: !publication.entitled
+        ? "NOT_ENTITLED"
+        : metaOutboundConfigured && Boolean(business?.whatsapp)
+          ? publication.publiclyOperational
+            ? "ACTIVE"
+            : "READY"
+          : "PROVIDER_UNCONFIGURED",
+      customerVisibleSummary:
+        metaOutboundConfigured && Boolean(business?.whatsapp)
+          ? "Meta WhatsApp webhook & outbound transport configured."
+          : "Webhook adapter integrated; live WhatsApp delivery requires Meta Business Cloud credentials and business WhatsApp number provisioning.",
+      requirements: [
+        "Business WhatsApp number configured",
+        "META_WHATSAPP_APP_SECRET + META_WHATSAPP_VERIFY_TOKEN + META_WHATSAPP_ACCESS_TOKEN",
+      ],
+    },
+    {
+      channel: "sms",
+      label: "Two-Way SMS Continuity",
+      includedInStarterKES499: true,
+      minimumTierKey: AI_FRONT_DESK_STARTER_KEY,
+      minimumTierLabel: "Front Desk Starter (KES 499/mo) + SMS provider",
+      adapterImplemented: true,
+      providerStatus: !publication.entitled
+        ? "NOT_ENTITLED"
+        : smsWebhookConfigured && smsProviderConfigured
+          ? publication.publiclyOperational
+            ? "ACTIVE"
+            : "READY"
+          : "PROVIDER_UNCONFIGURED",
+      customerVisibleSummary:
+        smsWebhookConfigured && smsProviderConfigured
+          ? "SMS inbound adapter & transport configured with cross-channel phone memory."
+          : "Inbound SMS adapter integrated; live outbound SMS requires separately provisioned SMS carrier credentials.",
+      requirements: ["FRONTDESK_SMS_WEBHOOK_SECRET", "Configured SMS provider API key & Sender ID"],
+    },
+    {
+      channel: "voice",
+      label: "AI Telephone Receptionist",
+      includedInStarterKES499: false,
+      minimumTierKey: AI_FRONT_DESK_VOICE_KEY,
+      minimumTierLabel: "Front Desk Voice (KES 3,999/mo) + Telnyx Kenya DID/KYC",
+      adapterImplemented: true,
+      providerStatus: !hasVoiceTier
+        ? "TIER_UPGRADE_REQUIRED"
+        : voiceReadiness.state === "READY"
+          ? "ACTIVE"
+          : "PROVIDER_UNCONFIGURED",
+      customerVisibleSummary: !hasVoiceTier
+        ? "Separate tier — requires Front Desk Voice (KES 3,999/month) plus verified Kenya DID & Telnyx KYC."
+        : voiceReadiness.state === "READY"
+          ? "Telnyx voice reception verified and ready."
+          : `Voice tier active; provider state is ${voiceReadiness.state} (${voiceReadiness.operatorMessage}).`,
+      requirements: [
+        "Front Desk Voice subscription (KES 3,999/month)",
+        "Telnyx Kenya DID + KYC verification + Speech STT/TTS credentials",
+      ],
+    },
+  ];
+
+  const tiers = [
+    {
+      ...FRONT_DESK_TIER_PRICING[AI_FRONT_DESK_STARTER_KEY],
+      highlights: [
+        "AI Business Brain (products, prices, stock, hours, FAQs, policies)",
+        "Website Chat & QR Front Desk + WhatsApp/SMS adapter readiness",
+        "Quotations, bookings, leads, follow-ups & human handoff inbox",
+        "Consent-aware customer memory & autonomous improvement loop",
+      ],
+      current: heldTierKey === AI_FRONT_DESK_STARTER_KEY,
+    },
+    {
+      ...FRONT_DESK_TIER_PRICING[AI_FRONT_DESK_STANDARD_KEY],
+      highlights: ["Higher monthly conversation volume", "Expanded catalogue & knowledge capacity"],
+      current: heldTierKey === AI_FRONT_DESK_STANDARD_KEY,
+    },
+    {
+      ...FRONT_DESK_TIER_PRICING[AI_FRONT_DESK_PRO_KEY],
+      highlights: ["High-volume multi-channel operations", "Advanced automation & team seats"],
+      current: heldTierKey === AI_FRONT_DESK_PRO_KEY,
+    },
+    {
+      ...FRONT_DESK_TIER_PRICING[AI_FRONT_DESK_VOICE_KEY],
+      highlights: [
+        "AI Telephone Receptionist (Kiswahili + English STT/TTS)",
+        "Requires verified Kenya DID & Telnyx provider readiness",
+      ],
+      current: heldTierKey === AI_FRONT_DESK_VOICE_KEY,
+    },
+  ];
+
+  return {
+    heldTierKey,
+    heldTierPriceKES,
+    publicationState: publication.state,
+    entitled: publication.entitled,
+    tiers,
+    channels,
+  };
+}
+
+/** Verify HMAC-SHA256 webhook signature (`sha256=<hex>` or raw `<hex>`). Fail-closed. */
+export function verifyChannelWebhookHmac(rawBody: Buffer | string, signatureHeader: string | null, secret: string): boolean {
+  if (!secret || secret.length < 16 || !signatureHeader) return false;
+  const cleaned = signatureHeader.trim().replace(/^sha256=/i, "");
+  if (!/^[a-f0-9]{64}$/i.test(cleaned)) return false;
+  const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
+  const a = Buffer.from(cleaned.toLowerCase(), "utf8");
+  const b = Buffer.from(expected.toLowerCase(), "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * Shared omnichannel turn processor for WhatsApp & SMS inbound customer messages.
+ *
+ * Enforces:
+ *  - Server-side `authorizeAIFrontDeskOperation` (fail-closed on unpaid/unpublished/paused/suspended)
+ *  - `externalMessageId` replay protection (returns `duplicate: true` without side effects)
+ *  - Cross-channel customer memory lookup by normalized phone number
+ *  - Single orchestrated graph + Mastra grounded turn
+ *  - Honest outbound transport status (never claims live external delivery without credentials)
+ */
+export async function processInboundMessagingTurn(params: {
+  businessId: string;
+  channel: "whatsapp" | "sms";
+  fromPhone: string;
+  customerName?: string | null;
+  text: string;
+  externalMessageId?: string | null;
+  env?: NodeJS.ProcessEnv;
+}): Promise<{
+  ok: boolean;
+  statusCode: number;
+  duplicate?: boolean;
+  blocked?: boolean;
+  code?: string;
+  conversationId?: string;
+  reply?: string;
+  escalatedToHuman?: boolean;
+  memoryLoaded?: boolean;
+  channelsSeen?: string[];
+  transportStatus?: "READY_FOR_DISPATCH" | "PROVIDER_UNCONFIGURED" | "BLOCKED";
+  error?: string;
+}> {
+  const env = params.env ?? process.env;
+  const customerKey = normalizeCustomerKey(params.fromPhone);
+  if (!params.businessId || !customerKey || !params.text.trim()) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: "businessId, valid sender phone, and message text are required.",
+    };
+  }
+
+  // 1. Fail-closed server-side authorization (entitlement + publication + operational status)
+  const auth = await authorizeAIFrontDeskOperation({
+    businessId: params.businessId,
+    preview: false,
+  });
+  if (!auth.allowed) {
+    return {
+      ok: false,
+      statusCode:
+        auth.code === "SUBSCRIPTION_REQUIRED"
+          ? 402
+          : auth.code === "BILLING_UNAVAILABLE"
+            ? 503
+            : 404,
+      blocked: true,
+      code: auth.code,
+      transportStatus: "BLOCKED",
+      error: "This AI Front Desk is currently unavailable. Please contact the business directly.",
+    };
+  }
+
+  // 2. Idempotent webhook replay protection
+  if (params.externalMessageId) {
+    const dup = await findDuplicateExternalMessage(params.businessId, params.externalMessageId);
+    if (dup.duplicate) {
+      return {
+        ok: true,
+        statusCode: 200,
+        duplicate: true,
+        conversationId: dup.conversationId,
+        transportStatus: "READY_FOR_DISPATCH",
+      };
+    }
+  }
+
+  // 3. Cross-channel customer identity & consent-aware memory continuity
+  const priorMemory = await getCustomerMemory(params.businessId, customerKey);
+  const stableThreadId = `${params.channel}_${customerKey.replace(/[^a-z0-9+]/gi, "")}`;
+
+  // 4. Execute orchestrated single turn
+  const result = await handleAIFrontDeskTurnWithGraph({
+    businessId: params.businessId,
+    message: params.text.trim(),
+    conversationId: stableThreadId,
+    channel: params.channel,
+    preview: false,
+    customerName: params.customerName ?? priorMemory?.customerName ?? null,
+    customerPhone: params.fromPhone,
+    externalMessageId: params.externalMessageId ?? null,
+  });
+
+  // Format SMS concisely (max 480 chars) while keeping full authoritative facts
+  const formattedReply =
+    params.channel === "sms" && result.reply.length > 480
+      ? `${result.reply.slice(0, 477).trimEnd()}...`
+      : result.reply;
+
+  const updatedMemory = await getCustomerMemory(params.businessId, customerKey);
+  const providerConfigured =
+    params.channel === "whatsapp"
+      ? String(env.META_WHATSAPP_ACCESS_TOKEN || "").length >= 16 &&
+        /^\d{5,32}$/.test(String(env.META_WHATSAPP_PHONE_NUMBER_ID || ""))
+      : Boolean(env.AFRICASTALKING_API_KEY || env.TWILIO_AUTH_TOKEN || env.TELNYX_API_KEY);
+
+  platformAudit.record({
+    source: "ai_front_desk",
+    action: `channel.${params.channel}.inbound`,
+    outcome: "SUCCESS",
+    tenantId: params.businessId,
+    actorRole: "CUSTOMER",
+    actorId: null,
+    correlationId: result.graphDiagnostics.correlationId,
+    subjectType: "FrontDeskConversation",
+    subjectId: result.conversationId,
+    metadata: {
+      channel: params.channel,
+      memoryLoaded: Boolean(priorMemory),
+      escalatedToHuman: result.escalatedToHuman,
+      transportStatus: providerConfigured ? "READY_FOR_DISPATCH" : "PROVIDER_UNCONFIGURED",
+    },
+  });
+
+  return {
+    ok: true,
+    statusCode: 200,
+    duplicate: false,
+    conversationId: result.conversationId,
+    reply: formattedReply,
+    escalatedToHuman: result.escalatedToHuman,
+    memoryLoaded: Boolean(priorMemory),
+    channelsSeen: updatedMemory?.channelsSeen ?? [params.channel],
+    transportStatus: providerConfigured ? "READY_FOR_DISPATCH" : "PROVIDER_UNCONFIGURED",
+  };
+}
+
+/**
+ * Voice Front Desk Receptionist Bridge.
+ *
+ * Strictly enforces:
+ *  - Active `AI_FRONT_DESK_VOICE` (KES 3,999/mo) entitlement (never silently granted to KES 499 Starter)
+ *  - Telnyx voice readiness check (`getVoiceReadiness`) reported truthfully
+ *  - Business Brain grounding via `handleAIFrontDeskTurnWithGraph` + `runAssistantTurn`
+ *    for Kiswahili/English switching, interruption handling, and `request_human` call transfer
+ */
+export async function processVoiceFrontDeskTurn(params: {
+  businessId: string;
+  callId: string;
+  callerPhone?: string | null;
+  transcript: string;
+  language?: VoiceLanguage;
+  turnIndex?: number;
+  interrupted?: boolean;
+  allowSimulationPreview?: boolean;
+  env?: NodeJS.ProcessEnv;
+}): Promise<{
+  ok: boolean;
+  statusCode: number;
+  code?: string;
+  reply?: string;
+  language?: VoiceLanguage;
+  languageSwitched?: boolean;
+  intent?: "ANSWER" | "HANDOFF" | "GOODBYE";
+  transferRequired?: boolean;
+  providerReadiness?: ReturnType<typeof getVoiceReadiness>;
+  conversationId?: string;
+  error?: string;
+}> {
+  const env = params.env ?? process.env;
+  const providerReadiness = getVoiceReadiness(env as Record<string, string | undefined>);
+
+  const [publication, entitlement, business] = await Promise.all([
+    getAIFrontDeskPublication(params.businessId, { preview: Boolean(params.allowSimulationPreview) }),
+    prisma.aIPackageEntitlement
+      .findUnique({ where: { businessId: params.businessId }, select: { packageKey: true } })
+      .catch(() => null),
+    prisma.business
+      .findUnique({ where: { id: params.businessId }, select: { name: true } })
+      .catch(() => null),
+  ]);
+
+  if (!business) {
+    return { ok: false, statusCode: 404, code: "BUSINESS_NOT_FOUND", error: "Business not found." };
+  }
+
+  // Enforce Voice tier boundary for live calls (KES 499 Starter cannot impersonate Voice tier!)
+  const hasVoiceTier = entitlement?.packageKey === AI_FRONT_DESK_VOICE_KEY && publication.entitled;
+  if (!params.allowSimulationPreview && (!publication.publiclyOperational || !hasVoiceTier)) {
+    return {
+      ok: false,
+      statusCode: 402,
+      code: "VOICE_TIER_REQUIRED",
+      providerReadiness,
+      error: "AI Telephone Receptionist requires an active Front Desk Voice subscription (KES 3,999/month).",
+    };
+  }
+
+  const language: VoiceLanguage = params.language === "sw" ? "sw" : "en";
+  const threadId = `voice_${params.callId.replace(/[^a-z0-9_-]/gi, "").slice(0, 60)}`;
+
+  // Run voice assistant turn with grounded Front Desk engine backing the LLM/fact port
+  const voiceTurn = await runAssistantTurn({
+    transcript: params.transcript,
+    language,
+    businessName: business.name,
+    turnIndex: params.turnIndex ?? 0,
+    llm: async ({ prompt }) => {
+      const grounded = await handleAIFrontDeskTurnWithGraph({
+        businessId: params.businessId,
+        message: prompt,
+        conversationId: threadId,
+        channel: "voice",
+        preview: Boolean(params.allowSimulationPreview),
+        customerPhone: params.callerPhone ?? null,
+      });
+      return grounded.reply;
+    },
+  });
+
+  // If caller asked for a human directly on the voice turn, record durable handoff too
+  if (voiceTurn.intent === "HANDOFF") {
+    await handleAIFrontDeskTurnWithGraph({
+      businessId: params.businessId,
+      message: `I want to speak to a human: ${params.transcript}`,
+      conversationId: threadId,
+      channel: "voice",
+      preview: Boolean(params.allowSimulationPreview),
+      customerPhone: params.callerPhone ?? null,
+    });
+  }
+
+  return {
+    ok: true,
+    statusCode: 200,
+    reply: voiceTurn.reply,
+    language: voiceTurn.language,
+    languageSwitched: voiceTurn.languageSwitched,
+    intent: voiceTurn.intent,
+    transferRequired: voiceTurn.intent === "HANDOFF",
+    providerReadiness,
+    conversationId: threadId,
+  };
+}

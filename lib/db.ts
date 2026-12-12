@@ -297,6 +297,11 @@ function createFallbackPrisma(): any {
     studioWebsiteVersion: emptyModel(),
     studioWebsiteDraftRevision: emptyModel(),
     studioWebsiteMember: emptyModel(),
+    // Native OpenPage documents and immutable draft/publication snapshots follow the same
+    // fail-closed offline contract; no fallback write may appear to save a real website.
+    openPageSiteDocument: emptyModel(),
+    openPageSiteRevision: emptyModel(),
+    openPageSitePublication: emptyModel(),
     // Automation Engine and Front Desk graph runtime (integration programme). Same offline
     // contract as every other model: reads are empty, writes refuse. Without these entries a
     // build with no generated client throws a TypeError on first touch instead of degrading to
@@ -308,6 +313,11 @@ function createFallbackPrisma(): any {
     automationCredential: emptyModel(),
     frontDeskAgent: emptyModel(),
     frontDeskGraphCheckpoint: emptyModel(),
+    frontDeskConversation: emptyModel(),
+    frontDeskMessage: emptyModel(),
+    frontDeskCustomerMemory: emptyModel(),
+    frontDeskFollowUpTask: emptyModel(),
+    frontDeskKnowledgeProposal: emptyModel(),
     integrationEventRecord: emptyModel(),
     integrationAuditEvent: emptyModel(),
     experienceVersion: {

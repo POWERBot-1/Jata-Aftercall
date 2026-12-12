@@ -173,11 +173,11 @@ export function StudioCopilot({ businessId }: { businessId: string }) {
 
   const hrefFor = (href: string) => {
     const map: Record<string, string> = {
-      overview: `/dashboard/businesses/${businessId}`,
-      sections: `/dashboard/businesses/${businessId}/sections`,
+      overview: `/dashboard/businesses/${businessId}/studio`,
+      sections: `/dashboard/businesses/${businessId}/studio`,
       items: `/dashboard/businesses/${businessId}/items`,
-      theme: `/dashboard/businesses/${businessId}/theme`,
-      design: `/dashboard/businesses/${businessId}/design`,
+      theme: `/dashboard/businesses/${businessId}/studio`,
+      design: `/dashboard/businesses/${businessId}/studio`,
       photos: `/dashboard/businesses/${businessId}/photos`,
       preview: `/dashboard/businesses/${businessId}/preview`,
     };
