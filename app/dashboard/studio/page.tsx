@@ -10,22 +10,25 @@ import Link from "next/link";
 import prisma from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { getBusinessUrl } from "@/lib/url";
-import { entitlementStatusLabel, experienceStatusLabel } from "@/lib/statusLabels";
+import { getInteractiveEntitlement, type EntitlementState } from "@/lib/experience/entitlement";
+import { formatKES } from "@/lib/format";
+import { planDisplayName } from "@/lib/pricing";
+import { experienceStatusLabel } from "@/lib/statusLabels";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { WorkspaceEmpty, WorkspaceHero, WorkspacePanel } from "@/components/workspace/WorkspaceUI";
 import { WorkspaceDoor } from "@/components/workspace/WorkspaceDoor";
+import { OpenPagePromptHero, WEBSITE_STUDIO_HERO_HEADLINE } from "@/components/studio/openpage/OpenPagePromptHero";
 import { WORKSPACE_HERO_PHOTO, WORKSPACE_PHOTOS, categoryLabel, photoForCategory } from "@/lib/workspaceImagery";
-import { ArrowRight, ExternalLink, Globe, Image as ImageIcon, Palette, ShoppingBag, Wand2 } from "lucide-react";
+import { ArrowRight, ExternalLink, Eye, Globe, Image as ImageIcon, Lock, ShoppingBag, Wand2 } from "lucide-react";
 
 export const metadata: Metadata = { title: "Website Studio" };
 export const dynamic = "force-dynamic";
 
 /**
- * Studio index (§15)
+ * Website Studio Hub (OpenPage-powered).
  *
- * The door into each business's interactive website. It shows, at a glance, whether the
- * package is paid for, whether the site is live and what still needs the owner's attention —
- * and each entry is a real link into the existing studio editor, not a mock preview.
+ * Leads directly with the prompt-first OpenPage creation experience and separates
+ * Create / Edit Website, Preview Website (private draft), and View Live Website (published only).
  */
 export default async function StudioIndexPage() {
   const session = await getSession();
@@ -33,7 +36,22 @@ export default async function StudioIndexPage() {
 
   const businesses = await prisma.business.findMany({
     where: session.role === "ADMIN" ? {} : { ownerId: session.userId },
-    select: { id: true, name: true, slug: true, category: true, location: true, coverUrl: true, isPublished: true },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      category: true,
+      location: true,
+      coverUrl: true,
+      isPublished: true,
+      subscription: {
+        select: {
+          status: true,
+          expiresAt: true,
+          plan: { select: { key: true, name: true, priceKES: true, durationDays: true } },
+        },
+      },
+    },
     orderBy: { createdAt: "desc" },
   });
 
@@ -45,23 +63,56 @@ export default async function StudioIndexPage() {
     draftJson: string | null;
     publishedJson: string | null;
   };
-  type EntitlementRow = { businessId: string; status: string };
+  type NativeWebsiteRow = {
+    businessId: string;
+    status: string;
+    openPageDocument: {
+      draftJson: string | null;
+      publishedJson: string | null;
+      draftVersion: number;
+      publishedVersion: number;
+    } | null;
+  };
 
-  const [experiences, entitlements] = await Promise.all([
+  const resolvedEntitlements: Array<readonly [string, EntitlementState]> = await Promise.all(
+    businesses.map(async (business) => [business.id, await getInteractiveEntitlement(business.id)] as const),
+  );
+  const [experiences, nativeWebsites] = await Promise.all([
     prisma.businessExperience
       .findMany({
         where: { businessId: { in: businesses.map((business) => business.id) } },
         select: { businessId: true, status: true, draftVersion: true, publishedVersion: true, draftJson: true, publishedJson: true },
       })
       .catch(() => [] as ExperienceRow[]) as Promise<ExperienceRow[]>,
-    prisma.interactiveBusinessEntitlement
-      .findMany({ where: { businessId: { in: businesses.map((business) => business.id) } }, select: { businessId: true, status: true } })
-      .catch(() => [] as EntitlementRow[]) as Promise<EntitlementRow[]>,
+    prisma.studioWebsite
+      .findMany({
+        where: { businessId: { in: businesses.map((business) => business.id) }, isDefault: true },
+        select: {
+          businessId: true,
+          status: true,
+          openPageDocument: { select: { draftJson: true, publishedJson: true, draftVersion: true, publishedVersion: true } },
+        },
+      })
+      .catch(() => [] as NativeWebsiteRow[]) as Promise<NativeWebsiteRow[]>,
   ]);
 
   const experienceByBusiness = new Map(experiences.map((row) => [row.businessId, row]));
-  const entitlementByBusiness = new Map(entitlements.map((row) => [row.businessId, row.status]));
-  const liveCount = businesses.filter((business) => business.isPublished).length;
+  const nativeByBusiness = new Map(nativeWebsites.map((row) => [row.businessId, row]));
+  const entitlementByBusiness = new Map(resolvedEntitlements);
+
+  const liveCount = businesses.filter((business) => {
+    const native = nativeByBusiness.get(business.id);
+    if (native?.status === "PUBLISHED") return Boolean(native.openPageDocument?.publishedJson);
+    if (native && native.status !== "DRAFT") return false;
+    return business.isPublished;
+  }).length;
+
+  const promptBusinesses = businesses.map((business) => ({
+    id: business.id,
+    name: business.name,
+    slug: business.slug,
+    entitled: Boolean(entitlementByBusiness.get(business.id)?.entitled),
+  }));
 
   return (
     <div className="ws-stack">
@@ -70,30 +121,47 @@ export default async function StudioIndexPage() {
         kicker="Website studio"
         title={
           <>
-            Build the site your <em>customers</em> actually use.
+            {WEBSITE_STUDIO_HERO_HEADLINE}
           </>
         }
-        subtitle="Sections, catalogue, theme, photos and preview — all in one editor. Your public page keeps working while you edit; customers only see a change once you publish it."
+        subtitle="Describe your business in plain language or compose visually with OpenPage blocks, multi-page layouts, your own photos, and customer M-Pesa & card payment options. Drafts stay private until you publish."
         photo={WORKSPACE_HERO_PHOTO}
         actions={
           <>
-            <Link href="/dashboard/subscription" className="ws-btn-amber">
-              <Wand2 size={16} aria-hidden="true" /> Check your plan
+            {businesses[0] ? (
+              <Link href={`/dashboard/businesses/${businesses[0].id}/studio`} className="ws-btn-amber">
+                <Wand2 size={16} aria-hidden="true" /> Create / Edit Website
+              </Link>
+            ) : (
+              <Link href="/onboarding" className="ws-btn-amber">
+                <Wand2 size={16} aria-hidden="true" /> Create your business
+              </Link>
+            )}
+            <Link href="/dashboard/subscription" className="ws-btn-outline">
+              Manage plan
             </Link>
-            <Link href="/dashboard" className="ws-btn-outline">
-              Back to overview
+            <Link href="/products/website-studio/showcase" className="ws-btn-outline">
+              Explore Showcase
             </Link>
           </>
         }
         meta={`${businesses.length} ${businesses.length === 1 ? "business" : "businesses"} · ${liveCount} live ${
           businesses.length === 1 ? "site" : "sites"
-        } · drafts never reach customers`}
+        } · drafts stay private until published`}
       />
+
+      {businesses.length > 0 ? (
+        <OpenPagePromptHero
+          mode="hub"
+          businesses={promptBusinesses}
+          defaultBusinessId={businesses[0]?.id}
+        />
+      ) : null}
 
       {businesses.length === 0 ? (
         <WorkspaceEmpty
           title="No business yet"
-          text="Create your business first, then build its interactive website: sections, catalogue, theme and preview."
+          text="Create your business first, then describe your ideal website in Website Studio."
           photo={WORKSPACE_PHOTOS.professional}
           actions={
             <Link href="/onboarding" className="jata-btn jata-btn-primary">
@@ -106,9 +174,23 @@ export default async function StudioIndexPage() {
           <ul className="ws-stack">
             {businesses.map((business) => {
               const experience = experienceByBusiness.get(business.id) || null;
-              const entitlement = entitlementStatusLabel(entitlementByBusiness.get(business.id) || "NONE");
-              const state = experienceStatusLabel(experience?.status || "DRAFT");
-              const hasUnpublishedChanges = Boolean(experience?.draftJson) && experience?.draftJson !== experience?.publishedJson;
+              const native = nativeByBusiness.get(business.id) || null;
+              const entitlement = entitlementByBusiness.get(business.id);
+              const isEntitled = Boolean(entitlement?.entitled);
+              const currentPlan = business.subscription?.plan ?? null;
+              const currentPlanLabel = currentPlan
+                ? `${planDisplayName(currentPlan)} (${formatKES(Number(currentPlan.priceKES))} / ${currentPlan.durationDays} days)`
+                : null;
+              const state = experienceStatusLabel(native?.status || experience?.status || "DRAFT");
+              const nativePublished = native?.status === "PUBLISHED" && Boolean(native.openPageDocument?.publishedJson);
+              const legacyFallbackLive = (!native || native.status === "DRAFT") && business.isPublished;
+              const siteIsLive = nativePublished || legacyFallbackLive;
+              const hasDraft = Boolean(native?.openPageDocument?.draftJson || experience?.draftJson);
+              const hasUnpublishedChanges = native
+                ? Boolean(native.openPageDocument?.draftJson) && native.openPageDocument?.draftJson !== native.openPageDocument?.publishedJson
+                : Boolean(experience?.draftJson) && experience?.draftJson !== experience?.publishedJson;
+              const publishedVersion = native?.openPageDocument?.publishedVersion ?? experience?.publishedVersion ?? 0;
+
               return (
                 <WorkspaceDoor
                   key={business.id}
@@ -118,48 +200,72 @@ export default async function StudioIndexPage() {
                   meta={`${categoryLabel(business.category)}${business.location ? ` · ${business.location}` : ""} · ${getBusinessUrl(business.slug)}`}
                   pills={
                     <>
-                      <StatusPill tone={business.isPublished ? "success" : "neutral"} icon={<Globe size={11} />}>
-                        {business.isPublished ? "Live" : "Draft"}
+                      <StatusPill tone={siteIsLive ? "success" : "neutral"} icon={<Globe size={11} />}>
+                        {siteIsLive ? "Live" : "Draft"}
                       </StatusPill>
-                      {/* The business pill already says Live/Draft. Render the site-state pill only
-                          when it adds information — a hidden site, or a site state that disagrees
-                          with the business record — never as a second identical "Live". */}
-                      {state.label !== (business.isPublished ? "Live" : "Draft") ? (
+                      {state.label !== (siteIsLive ? "Live" : "Draft") ? (
                         <StatusPill tone={state.tone}>{state.label}</StatusPill>
                       ) : null}
-                      <StatusPill tone={entitlement.tone}>Package: {entitlement.label}</StatusPill>
+                      <StatusPill tone={isEntitled ? "success" : "warning"}>
+                        {isEntitled ? "Website Studio: Active" : "Website Studio: Upgrade required"}
+                      </StatusPill>
                       {hasUnpublishedChanges ? <StatusPill tone="warning">Unpublished changes</StatusPill> : null}
-                      {experience ? <StatusPill tone="neutral">Version {experience.publishedVersion}</StatusPill> : null}
+                      {publishedVersion > 0 ? <StatusPill tone="neutral">Version {publishedVersion}</StatusPill> : null}
                     </>
                   }
                   note={
-                    <p className="ws-muted ws-tiny">
-                      {hasUnpublishedChanges
-                        ? "You have saved changes customers cannot see yet. Open the preview, check them, then publish."
-                        : business.isPublished
-                          ? "Your site is live. Editing here never changes what customers see until you publish."
-                          : "This site is still a draft. Publish it to give customers the full experience."}
-                    </p>
+                    <div className="space-y-1">
+                      <p className="ws-muted ws-tiny">
+                        {!isEntitled
+                          ? currentPlan?.key === "MONTHLY" || currentPlan?.key === "ANNUAL"
+                            ? `Current plan: ${currentPlanLabel} (Public Business Page only). Website Studio is a separate plan (KES 999 / 30 days) that unlocks the OpenPage visual builder and multi-page publishing.`
+                            : entitlement?.reason || "Activate Website Studio (KES 999 / 30 days) to edit and publish multi-page websites."
+                          : hasUnpublishedChanges
+                            ? "You have saved draft changes customers cannot see yet. Use Preview Website to check them before publishing."
+                            : siteIsLive
+                              ? "Your website is live. Edits in Website Studio stay private in your draft until you publish."
+                              : "This website is currently a private draft. Create or edit in Website Studio, preview it privately, then publish when ready."}
+                      </p>
+                    </div>
                   }
                   actions={
                     <>
                       <Link className="jata-btn jata-btn-primary" href={`/dashboard/businesses/${business.id}/studio`}>
-                        <Wand2 size={15} aria-hidden="true" /> Open AI Website Studio <ArrowRight size={15} aria-hidden="true" />
+                        {isEntitled ? <Wand2 size={15} aria-hidden="true" /> : <Lock size={15} aria-hidden="true" />}
+                        {isEntitled ? "Create / Edit Website" : "Open Website Studio"}
+                        <ArrowRight size={15} aria-hidden="true" />
                       </Link>
-                      <Link className="jata-btn jata-btn-ghost" href={`/dashboard/businesses/${business.id}`}>
-                        Business home &amp; classic tools
+                      <Link className="jata-btn jata-btn-secondary" href={`/dashboard/businesses/${business.id}/preview`}>
+                        <Eye size={15} aria-hidden="true" /> Preview Website
                       </Link>
-                      <Link className="jata-btn jata-btn-secondary" href={getBusinessUrl(business.slug)} target="_blank" rel="noopener noreferrer">
-                        <ExternalLink size={15} aria-hidden="true" /> {business.isPublished ? "View site" : "Preview"}
-                      </Link>
-                      <Link className="jata-btn jata-btn-ghost" href={`/dashboard/businesses/${business.id}/theme`}>
-                        <Palette size={15} aria-hidden="true" /> Theme
-                      </Link>
+                      {siteIsLive ? (
+                        <Link
+                          className="jata-btn jata-btn-secondary"
+                          href={getBusinessUrl(business.slug)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <ExternalLink size={15} aria-hidden="true" /> View Live Website
+                        </Link>
+                      ) : (
+                        <span
+                          className="jata-btn jata-btn-ghost opacity-60 cursor-not-allowed"
+                          aria-disabled="true"
+                          title={hasDraft ? "Publish your draft inside Website Studio before viewing the live URL." : "Create and publish your website first."}
+                        >
+                          <Globe size={15} aria-hidden="true" /> Not live yet
+                        </span>
+                      )}
+                      {!isEntitled ? (
+                        <Link className="jata-btn jata-btn-ghost" href={`/dashboard/subscription?businessId=${business.id}`}>
+                          Activate Website Studio
+                        </Link>
+                      ) : null}
                       <Link className="jata-btn jata-btn-ghost" href={`/dashboard/businesses/${business.id}/photos`}>
                         <ImageIcon size={15} aria-hidden="true" /> Photos
                       </Link>
                       <Link className="jata-btn jata-btn-ghost" href={`/dashboard/businesses/${business.id}/items`}>
-                        <ShoppingBag size={15} aria-hidden="true" /> What you sell
+                        <ShoppingBag size={15} aria-hidden="true" /> Products &amp; Services
                       </Link>
                     </>
                   }
@@ -168,11 +274,25 @@ export default async function StudioIndexPage() {
             })}
           </ul>
 
-          <WorkspacePanel title="How publishing works" meta="Draft → preview → live">
+          <WorkspacePanel title="Plans & publishing clarity" meta="Public Business Page vs Website Studio">
+            <div className="grid gap-3 sm:grid-cols-2 mb-3">
+              <div className="rounded-xl border border-[color:var(--ws-line)] bg-[color:var(--ws-paper)] p-3 text-xs space-y-1">
+                <p className="font-bold text-[color:var(--ws-text)]">Public Business Page — KES 149 / 30 days (Monthly)</p>
+                <p className="ws-muted">
+                  One mobile-first business profile page at <span className="font-mono">/b/&lt;slug&gt;</span> with WhatsApp, Call, Directions, Share, services, and offers. Does not include the OpenPage multi-page editor.
+                </p>
+              </div>
+              <div className="rounded-xl border border-emerald-500/40 bg-[color:var(--ws-paper)] p-3 text-xs space-y-1">
+                <p className="font-bold text-[color:var(--ws-text)]">Website Studio — KES 999 / 30 days</p>
+                <p className="ws-muted">
+                  Full OpenPage visual multi-page website builder, prompt-to-website generation, image upload &amp; generation workflow, SEO controls, customer payment configuration, private draft preview, and one-click publishing with rollback.
+                </p>
+              </div>
+            </div>
             <ol className="grid gap-2 sm:grid-cols-3">
-              <Step n={1} title="Edit" text="Change sections, theme, catalogue and photos. Everything is saved to your draft." />
-              <Step n={2} title="Preview" text="See the real page at phone or desktop width before anyone else does." />
-              <Step n={3} title="Publish" text="Publishing replaces the live version. Until then, customers keep the current site." />
+              <Step n={1} title="Create / Edit Website" text="Describe your ideal website or build visually with OpenPage blocks, pages, media, SEO, and customer payments." />
+              <Step n={2} title="Preview Website" text="Inspect your private draft across mobile, tablet, and desktop widths before customers ever see it." />
+              <Step n={3} title="View Live Website" text="Publish when ready. Only published versions appear at /b/<slug>, with immutable version rollback." />
             </ol>
           </WorkspacePanel>
         </>

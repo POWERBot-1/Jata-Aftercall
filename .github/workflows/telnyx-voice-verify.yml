@@ -15,10 +15,13 @@ on:
       - "prisma/schema.prisma"
       - "prisma/migrations/**"
       - "docs/integrations/telnyx-safaricom-inbound-voice.md"
+      - "docs/integrations/telnyx-voice-activation-dossier-2026-12-11.md"
       - "docs/integrations/voice-handset-acceptance.md"
       - "docs/integrations/voice-media-worker-deployment.md"
       - "Dockerfile.voice-media-worker"
       - "docker-compose.voice-worker.yml"
+      - "lib/audit.ts"
+      - ".env.example"
       - "tests/unit/telnyx-*.test.ts"
       - "tests/unit/voice-*.test.ts"
       - "tests/integration/voice-e2e.test.ts"
@@ -60,6 +63,14 @@ jobs:
         run: npx vitest run tests/unit/voice-handoff-speech.test.ts
       - name: Verify audio codec and silence detection
         run: npx vitest run tests/unit/voice-audio-vad.test.ts
+      - name: Verify grounded voice LLM adapter
+        run: npx vitest run tests/unit/voice-llm.test.ts
+      - name: Verify caller-ID authorization and destination safety
+        run: npx vitest run tests/unit/voice-caller-id.test.ts
+      - name: Verify outbound call control, route and webhook lifecycle
+        run: npx vitest run tests/unit/voice-outbound.test.ts
+      - name: Verify voice security audit logging and redaction
+        run: npx vitest run tests/unit/voice-audit.test.ts
       - name: Verify media worker WebSocket sessions
         run: npx vitest run tests/unit/voice-media-server.test.ts
       - name: Verify full voice journey (integration)

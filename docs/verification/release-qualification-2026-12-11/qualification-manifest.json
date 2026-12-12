@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-11T23:51:32.456Z",
+  "commit": "08aead0",
+  "viewports": [
+    "1440x900",
+    "390x844"
+  ],
+  "unexpectedConsoleErrors": 0,
+  "pageErrors": 0,
+  "server5xx": 0,
+  "pass1Summary": {
+    "pricing": "PASS (KES 499 / 999 / 3,999 verified desktop+mobile, 0 overflow)",
+    "openpageShowcase": "PASS (Desktop+Mobile, multi-page nav / & /menu, 0 overflow)",
+    "openpageFullLifecycle": "PASS (Studio edit -> private draft preview -> anon blocked -> publish -> public /b/<slug> & /menu desktop+mobile, 0 overflow)",
+    "aiCustomer": "PASS (Kiswahili price KES 1,200 + Westlands quote KES 2,600 + multi-turn LangGraph+Mastra human escalation, desktop+mobile, 0 overflow)",
+    "aiHandoff": "PASS (Take over -> AI paused -> human reply -> Return to AI verified)"
+  },
+  "pass2Summary": {
+    "productsAiFrontDesk": "PASS (/products/ai-front-desk KES 499..3,999 + truthful Voice readiness verified, 0 overflow)",
+    "aiDashboard": "PASS (Agent&Channels, Memory&Follow-ups, Improvement frozen-v1->approve->rollback, mobile 390px 0 overflow)",
+    "voiceTierGate": "PASS (Starter KES 499 blocked with 402 VOICE_TIER_REQUIRED; private voice preview 200 grounded KES 1,200)",
+    "tenantIsolation": "PASS (Owner B blocked 403/404 across all 6 Owner A Studio + AI Front Desk APIs)",
+    "entitlementGuards": "PASS (Basic KES 149 tenant sees KES 999 lock card & fail-closed APIs: Studio=402, AI Chat=402, Voice=402)"
+  },
+  "screenshots": [
+    "01-pricing-desktop-1440.png",
+    "01-pricing-mobile-390.png",
+    "02-openpage-showcase-desktop-1440.png",
+    "02-openpage-showcase-menu-mobile-390.png",
+    "03-openpage-studio-editor-desktop-1440.png",
+    "04-openpage-published-public-desktop-1440.png",
+    "04-openpage-published-public-mobile-390.png",
+    "05-ai-front-desk-customer-desktop-1440.png",
+    "05-ai-front-desk-customer-mobile-390.png",
+    "06-ai-dashboard-handoff-desktop-1440.png",
+    "07-ai-dashboard-agent-channels-desktop-1440.png",
+    "08-ai-dashboard-memory-followups-desktop-1440.png",
+    "09-ai-dashboard-improvements-desktop-1440.png",
+    "09-ai-dashboard-mobile-390.png",
+    "10-unentitled-studio-lock-desktop-1440.png",
+    "11-products-ai-front-desk-desktop-1440.png"
+  ]
+}

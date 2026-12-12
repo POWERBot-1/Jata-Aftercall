@@ -571,7 +571,7 @@ function BusinessCard({ b, m, teamFreeAccess = false }: { b: Biz; m: Metrics; te
           </div>
           <div className="ws-next__actions">
             {actionControl()}
-            <Button href={`/dashboard/businesses/${b.id}`} variant="secondary">
+            <Button href={`/dashboard/businesses/${b.id}/studio`} variant="secondary">
               Open studio
             </Button>
           </div>
@@ -596,12 +596,17 @@ function BusinessCard({ b, m, teamFreeAccess = false }: { b: Biz; m: Metrics; te
         <section aria-label="Quick actions">
           <WorkspaceSectionHead title="Quick actions" />
           <div className="ws-actions">
-            <Link href={`/dashboard/businesses/${b.id}`} className="ws-action">
-              <Wand2 size={16} aria-hidden="true" /> Website Studio
+            <Link href={`/dashboard/businesses/${b.id}/studio`} className="ws-action">
+              <Wand2 size={16} aria-hidden="true" /> Create / Edit Website
             </Link>
-            <Link href={`/b/${b.slug}`} className="ws-action" data-primary={b.isPublished ? "true" : undefined}>
-              <ExternalLink size={16} aria-hidden="true" /> {b.isPublished ? "View live page" : "Preview page"}
+            <Link href={`/dashboard/businesses/${b.id}/preview`} className="ws-action">
+              <Eye size={16} aria-hidden="true" /> Preview Website
             </Link>
+            {b.isPublished ? (
+              <Link href={`/b/${b.slug}`} className="ws-action" data-primary="true" target="_blank" rel="noopener noreferrer">
+                <ExternalLink size={16} aria-hidden="true" /> View Live Website
+              </Link>
+            ) : null}
             <button type="button" onClick={() => void share()} className="ws-action">
               <Share2 size={16} aria-hidden="true" /> {b.isPublished ? "Share page" : "Copy link"}
             </button>

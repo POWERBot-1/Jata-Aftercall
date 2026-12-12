@@ -82,14 +82,26 @@ export async function POST(req: Request) {
     if (!business || !business.isPublished || business.status === "SUSPENDED") {
       return NextResponse.json({ error: "This business is not taking requests right now." }, { status: 404 });
     }
-    const experience = await prisma.businessExperience.findUnique({
-      where: { businessId: business.id },
-      select: { publishedJson: true, status: true, categoryKey: true },
-    });
-    if (!experience?.publishedJson || experience.status !== "PUBLISHED") {
+    const [experience, publishedStudioSite] = await Promise.all([
+      prisma.businessExperience.findUnique({
+        where: { businessId: business.id },
+        select: { publishedJson: true, status: true, categoryKey: true },
+      }),
+      prisma.studioWebsite
+        ?.findFirst?.({
+          where: { businessId: business.id, status: "PUBLISHED" },
+          select: { id: true, status: true },
+        })
+        .catch(() => null) ?? null,
+    ]);
+    const hasLegacyPublished = Boolean(experience?.publishedJson && experience.status === "PUBLISHED");
+    const hasStudioPublished = Boolean(publishedStudioSite?.id);
+    if (!hasLegacyPublished && !hasStudioPublished) {
       return NextResponse.json({ error: "This business is not taking requests right now." }, { status: 404 });
     }
-    const document = normalizeExperienceDocument(JSON.parse(experience.publishedJson), experience.categoryKey);
+    const document = hasLegacyPublished
+      ? normalizeExperienceDocument(JSON.parse(experience!.publishedJson!), experience!.categoryKey)
+      : { settings: { bookingSlotMinutes: 30 } };
 
     const serviceId = typeof body.serviceId === "string" ? body.serviceId.trim() : "";
     const itemId = typeof body.itemId === "string" ? body.itemId.trim() : "";
@@ -186,6 +198,43 @@ export async function POST(req: Request) {
     await emitBookingRequested({ businessId: business.id, bookingId: booking.id });
     await notifyNewBooking({ businessId: business.id, customerName: booking.serviceName ? String(body.customerName) : "A customer", serviceName: booking.serviceName, startAt: booking.startAt, bookingId: booking.id });
 
+    // Route committed booking through Master Orchestration -> AI Front Desk (strictly fail-soft).
+    let orchestration: {
+      correlationId: string;
+      outcome: string;
+      conversationId: string | null;
+      escalatedToHuman: boolean;
+      followUpTaskId: string | null;
+    } | null = null;
+    try {
+      const { orchestrateTask } = await import("@/lib/orchestration/masterOrchestrator");
+      const orch = await orchestrateTask({
+        capability: "website.booking_intake",
+        tenantId: business.id,
+        actorRole: "CUSTOMER",
+        sourceProduct: "website_studio",
+        payload: {
+          bookingId: booking.id,
+          serviceName: booking.serviceName,
+          customerName: String(body.customerName).trim().slice(0, 80),
+          customerPhone: String(body.customerPhone).trim().slice(0, 30),
+          startAt: booking.startAt.toISOString(),
+          depositKES: booking.depositKES,
+          notes: typeof body.notes === "string" ? body.notes.trim().slice(0, 400) : "",
+        },
+      });
+      const data = (orch.data ?? {}) as Record<string, unknown>;
+      orchestration = {
+        correlationId: orch.correlationId,
+        outcome: orch.outcome,
+        conversationId: typeof data.conversationId === "string" ? data.conversationId : null,
+        escalatedToHuman: orch.escalatedToHuman,
+        followUpTaskId: typeof data.followUpTaskId === "string" ? data.followUpTaskId : null,
+      };
+    } catch {
+      orchestration = null;
+    }
+
     let authorizationUrl: string | null = null;
     let paymentReference: string | null = null;
     let mock = false;
@@ -214,6 +263,7 @@ export async function POST(req: Request) {
       paymentReference,
       mock,
       message: depositKES > 0 ? "Booking received. Pay the deposit to confirm it." : "Booking confirmed.",
+      ...(orchestration ? { orchestration } : {}),
     }, { status: 201 });
   } catch {
     console.error("storefront booking failed");

@@ -8,6 +8,8 @@
  * a failed handoff, and no transfer is retried beyond the cap.
  */
 import type { TelnyxCallControlClient } from "@/lib/telnyx/call-control";
+import { AUDIT_ACTIONS, recordVoiceAuditEvent, type VoiceAuditSink } from "./audit";
+import { isEmergencyNumber } from "./caller-id";
 import type { VoiceEventStore } from "./call-events";
 import type { VoiceCallRow } from "./types";
 
@@ -25,6 +27,8 @@ export type HandoffDeps = {
   /** Optional farewell playback before a forced termination (media session hook). */
   playFarewell?: (call: VoiceCallRow, reason: string) => Promise<void>;
   isTerminalCall?: (call: VoiceCallRow) => boolean;
+  /** Optional audit sink seam for tests. */
+  auditSink?: VoiceAuditSink;
 };
 
 const HANDOFF_INTENT_PATTERN =
@@ -44,7 +48,32 @@ export async function attemptHumanHandoff(call: VoiceCallRow, deps: HandoffDeps)
 
   if (!target) {
     await deps.store.updateCall(call.id, { state: "HANDING_OFF", failoverReason: "NO_HANDOFF_NUMBER" }).catch(() => undefined);
+    await recordVoiceAuditEvent(
+      {
+        action: AUDIT_ACTIONS.VOICE_HANDOFF_FAILED,
+        businessId: call.businessId,
+        callControlId: call.callControlId,
+        direction: call.direction === "OUTBOUND" ? "OUTBOUND" : "INBOUND",
+        reason: "NO_HANDOFF_NUMBER",
+      },
+      deps.auditSink,
+    );
     return finishTerminated(call, deps, null, "NO_HANDOFF_NUMBER");
+  }
+
+  if (isEmergencyNumber(target)) {
+    await deps.store.updateCall(call.id, { state: "HANDING_OFF", failoverReason: "EMERGENCY_NUMBER_PROHIBITED" }).catch(() => undefined);
+    await recordVoiceAuditEvent(
+      {
+        action: AUDIT_ACTIONS.VOICE_HANDOFF_FAILED,
+        businessId: call.businessId,
+        callControlId: call.callControlId,
+        direction: call.direction === "OUTBOUND" ? "OUTBOUND" : "INBOUND",
+        reason: "EMERGENCY_NUMBER_PROHIBITED",
+      },
+      deps.auditSink,
+    );
+    return finishTerminated(call, deps, target, "EMERGENCY_NUMBER_PROHIBITED");
   }
 
   await deps.store.updateCall(call.id, { state: "HANDING_OFF", handoffTarget: target }).catch(() => undefined);
@@ -54,6 +83,17 @@ export async function attemptHumanHandoff(call: VoiceCallRow, deps: HandoffDeps)
     try {
       const outcome = await deps.client.transfer(deps.store, call.callControlId, target);
       if (outcome.outcome === "SUCCEEDED" || outcome.outcome === "NOOP") {
+        await recordVoiceAuditEvent(
+          {
+            action: AUDIT_ACTIONS.VOICE_HANDOFF_INITIATED,
+            businessId: call.businessId,
+            callControlId: call.callControlId,
+            direction: call.direction === "OUTBOUND" ? "OUTBOUND" : "INBOUND",
+            reason: "TRANSFERRED",
+            metadata: { target },
+          },
+          deps.auditSink,
+        );
         return { result: "TRANSFERRED", target };
       }
       lastReason = classifyTransferError(outcome.error ?? "");
@@ -69,6 +109,18 @@ export async function attemptHumanHandoff(call: VoiceCallRow, deps: HandoffDeps)
       break;
     }
   }
+
+  await recordVoiceAuditEvent(
+    {
+      action: AUDIT_ACTIONS.VOICE_HANDOFF_FAILED,
+      businessId: call.businessId,
+      callControlId: call.callControlId,
+      direction: call.direction === "OUTBOUND" ? "OUTBOUND" : "INBOUND",
+      reason: lastReason,
+      metadata: { target },
+    },
+    deps.auditSink,
+  );
 
   if (lastReason === "PROVIDER_OUTAGE" || lastReason === "TRANSFER_FAILED") {
     // Return control to the automated front desk when we still have a media session.

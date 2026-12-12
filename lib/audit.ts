@@ -24,10 +24,35 @@ export const AUDIT_ACTIONS = {
   TEAM_PHONE_VERIFIED: "JATA_TEAM_PHONE_VERIFIED",
   TEAM_ACCESS_GRANTED: "JATA_TEAM_FREE_ACCESS_GRANTED",
   TEAM_ACCESS_REVOKED: "JATA_TEAM_FREE_ACCESS_REVOKED",
+  // Telnyx Front Desk Voice — security, caller-ID, inbound/outbound control & handoff audit events.
+  VOICE_WEBHOOK_REJECTED: "VOICE_WEBHOOK_REJECTED",
+  VOICE_INBOUND_CALL_ANSWERED: "VOICE_INBOUND_CALL_ANSWERED",
+  VOICE_INBOUND_CALL_REJECTED: "VOICE_INBOUND_CALL_REJECTED",
+  VOICE_OUTBOUND_CALL_INITIATED: "VOICE_OUTBOUND_CALL_INITIATED",
+  VOICE_OUTBOUND_CALL_DENIED: "VOICE_OUTBOUND_CALL_DENIED",
+  VOICE_CALLER_ID_REJECTED: "VOICE_CALLER_ID_REJECTED",
+  VOICE_HANDOFF_INITIATED: "VOICE_HANDOFF_INITIATED",
+  VOICE_HANDOFF_FAILED: "VOICE_HANDOFF_FAILED",
+  VOICE_CALL_ENDED: "VOICE_CALL_ENDED",
+  // Unified Master Orchestration — traceable cross-product execution, denial & recovery records.
+  MASTER_ORCHESTRATION_EXECUTED: "MASTER_ORCHESTRATION_EXECUTED",
+  MASTER_ORCHESTRATION_DENIED: "MASTER_ORCHESTRATION_DENIED",
+  MASTER_ORCHESTRATION_RECOVERED: "MASTER_ORCHESTRATION_RECOVERED",
+  // AI Front Desk Voice Bridge — authenticated simulation & live-turn execution/denial audit.
+  AI_VOICE_TURN_EXECUTED: "AI_VOICE_TURN_EXECUTED",
+  AI_VOICE_TURN_DENIED: "AI_VOICE_TURN_DENIED",
+  // Phase 2 Multi-Channel Execution — unified ingress, outbound dispatch, receipts, DLQ & bindings.
+  CHANNEL_EVENT_INGESTED: "CHANNEL_EVENT_INGESTED",
+  CHANNEL_OUTBOUND_DISPATCHED: "CHANNEL_OUTBOUND_DISPATCHED",
+  CHANNEL_OUTBOUND_DENIED: "CHANNEL_OUTBOUND_DENIED",
+  CHANNEL_RECEIPT_RECONCILED: "CHANNEL_RECEIPT_RECONCILED",
+  CHANNEL_DLQ_REQUEUED: "CHANNEL_DLQ_REQUEUED",
+  SMS_TENANT_BINDING_DENIED: "SMS_TENANT_BINDING_DENIED",
+  VOICE_LIFECYCLE_TRANSITION: "VOICE_LIFECYCLE_TRANSITION",
 } as const;
 
 const FORBIDDEN_AUDIT_KEY_PATTERN =
-  /password|secret|apikey|api_key|token|credential|privatekey|private_key|cardnumber|cvv|database_url|jwt/i;
+  /password|secret|apikey|api_key|token|credential|privatekey|private_key|cardnumber|cvv|database_url|jwt|authorization|signature|rawbody|raw_body/i;
 
 export function redactAuditMetadata(input: Record<string, unknown>): Record<string, unknown> {
   const output: Record<string, unknown> = {};
@@ -38,7 +63,10 @@ export function redactAuditMetadata(input: Record<string, unknown>): Record<stri
     }
     if (value && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date)) {
       output[key] = redactAuditMetadata(value as Record<string, unknown>);
-    } else if (typeof value === "string" && /(?:sk_live_|sk_test_|postgres:\/\/|postgresql:\/\/)/i.test(value)) {
+    } else if (
+      typeof value === "string" &&
+      /(?:sk_live_|sk_test_|postgres:\/\/|postgresql:\/\/|KEY[0-9A-Za-z_]{16,}|Bearer\s+\S+)/i.test(value)
+    ) {
       output[key] = "[REDACTED]";
     } else {
       output[key] = value;

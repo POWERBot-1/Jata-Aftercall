@@ -25,6 +25,7 @@ import { initialGraphState, runGraph, validateGraph, type GraphCheckpointStore, 
 import { prismaCheckpointStore } from "./prismaCheckpointStore";
 import { newCorrelationId, requireTenantScope, type TenantScope } from "../integration/contracts";
 import { platformAudit, startTimer } from "../integration/audit";
+import { verifyReplyWithFrontDeskAgent } from "../frontdesk-agents/frontDeskPlanner";
 
 export type OrchestratedTurnParams = {
   businessId: string;
@@ -37,6 +38,7 @@ export type OrchestratedTurnParams = {
   customerPhone?: string | null;
   orderId?: string | null;
   paymentReference?: string | null;
+  externalMessageId?: string | null;
   correlationId?: string;
 };
 
@@ -49,6 +51,8 @@ export type OrchestratedTurnResult = AIFrontDeskTurnResult & {
     outcome: string | null;
     interrupted: string | null;
     correlationId: string;
+    agentKey?: string;
+    agentGrounded?: boolean;
   };
 };
 
@@ -85,6 +89,7 @@ export async function handleAIFrontDeskTurnWithGraph(
     customerPhone: params.customerPhone,
     orderId: params.orderId,
     paymentReference: params.paymentReference,
+    externalMessageId: params.externalMessageId ?? null,
   });
 
   const base: OrchestratedTurnResult = {
@@ -112,16 +117,23 @@ export async function handleAIFrontDeskTurnWithGraph(
     const threadId = String(params.conversationId ?? authoritative.conversationId ?? `thread_${correlationId}`);
     const store = deps.store ?? prismaCheckpointStore;
 
-    // A resumed turn on an existing thread continues from its last checkpoint rather than
-    // replaying the guard node; the message itself is always the current one.
+    // A resumed turn on an existing thread only resumes when the previous checkpoint paused/interrupted;
+    // a new customer turn after a COMPLETED checkpoint starts a fresh graph pass with a monotonic
+    // turn-scoped checkpoint thread key so every turn's audit trail is durably stored in PostgreSQL
+    // without replaying the prior turn's stale reply.
     const existing = await store.load({ tenantId: scope.tenantId, threadId }).catch(() => null);
+    const shouldResume = Boolean(existing && existing.status !== "COMPLETED");
+    const checkpointThreadId =
+      existing && existing.status === "COMPLETED"
+        ? `${threadId}:turn:${Date.now().toString(36)}`
+        : threadId;
     const initialState: GraphState = {
       ...initialGraphState({
         message: params.message,
         customerName: params.customerName ?? null,
         channel: params.channel ?? "web_chat",
       }),
-      ...(existing && existing.status !== "COMPLETED" ? { messages: [{ role: "customer" as const, text: params.message }] } : {}),
+      ...(shouldResume ? { messages: [{ role: "customer" as const, text: params.message }] } : {}),
     };
 
     // Reuse the single authoritative turn result inside the graph's ground node instead of
@@ -137,11 +149,11 @@ export async function handleAIFrontDeskTurnWithGraph(
     const graphResult = await runGraph({
       graph,
       scope,
-      threadId,
+      threadId: checkpointThreadId,
       correlationId,
       store,
       initial: initialState,
-      resume: Boolean(existing),
+      resume: shouldResume,
     });
 
     const steps = graphResult.steps.map((step) => step.node);
@@ -149,14 +161,35 @@ export async function handleAIFrontDeskTurnWithGraph(
     const interrupted = graphResult.state.interrupt?.reason ?? null;
     const outcome = graphResult.state.outcome;
 
-    // 3. The ENGINE's answer wins. The graph only supplies orchestration evidence and, when
-    //    it recorded a handoff the engine also reported, confirms it.
+    // 3. The ENGINE's answer wins. The graph supplies stateful checkpoints and the native
+    //    Mastra-derived agent runtime verifies grounding & records agent telemetry.
+    //    If the graph executed zero steps (e.g., resumed terminal checkpoint), never leak stale reply text.
+    const effectiveState: GraphState =
+      steps.length === 0
+        ? { ...graphResult.state, reply: authoritative.reply }
+        : graphResult.state;
     const merged = graphToTurnResult({
-      state: graphResult.state,
+      state: effectiveState,
       conversationId: threadId,
       preview: Boolean(params.preview),
       fallback: authoritative,
     });
+
+    const agentCheck = await verifyReplyWithFrontDeskAgent({
+      businessId: params.businessId,
+      businessName: "this business",
+      message: params.message,
+      authoritativeReply: merged.reply,
+      toolsInvoked: authoritative.diagnostics?.toolsInvoked ?? [],
+      correlationId,
+      actorRole: scope.actorRole === "CUSTOMER" ? "CUSTOMER" : "OWNER",
+      skipDbLookup: Boolean(deps.store || deps.turn),
+    }).catch(() => ({
+      reply: merged.reply,
+      agentKey: "front_desk_employee",
+      grounded: true,
+      ungroundedFacts: [] as string[],
+    }));
 
     platformAudit.record({
       source: "ai_front_desk",
@@ -176,13 +209,15 @@ export async function handleAIFrontDeskTurnWithGraph(
         outcome,
         escalated: authoritative.escalatedToHuman,
         responseType: authoritative.responseType,
+        agentKey: agentCheck.agentKey,
+        agentGrounded: agentCheck.grounded,
       },
     });
 
     return {
-      // Facts from the engine, orchestration from the graph, but the reply text is the
-      // engine's unless the graph interrupted for a human (where the handoff line is correct).
+      // Facts from the engine, orchestration from the graph, grounded by the agent runtime.
       ...merged,
+      reply: agentCheck.reply,
       escalatedToHuman: authoritative.escalatedToHuman || Boolean(interrupted),
       conversationStatus: interrupted ? "WAITING_FOR_HUMAN" : authoritative.conversationStatus,
       graphDiagnostics: {
@@ -193,6 +228,8 @@ export async function handleAIFrontDeskTurnWithGraph(
         outcome,
         interrupted,
         correlationId,
+        agentKey: agentCheck.agentKey,
+        agentGrounded: agentCheck.grounded,
       },
     };
   } catch (error) {

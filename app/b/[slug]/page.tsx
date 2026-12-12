@@ -21,6 +21,10 @@ import { listLivePromotions } from "@/lib/business-hub/promotions";
 import { isLoyaltyEnabled } from "@/lib/business-hub/loyalty";
 import { publicLoyaltyRewards } from "@/lib/business-hub/loyaltyPoints";
 import { accentForLegacyTheme, resolveHeroImage, storefrontThemeFor } from "@/lib/storefront/theme";
+import { getDefaultOpenPageSite, resolveOpenPagePublicConfig } from "@/lib/openpage/public-site";
+import { getInteractiveEntitlement } from "@/lib/experience/entitlement";
+import { OpenPagePublicSite } from "@/components/studio/openpage/OpenPagePublicSite";
+import type { SiteConfig } from "@/vendor/openpage/src/blocks/types";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +59,8 @@ const getDefaultStudioWebsite = requestCache(async (businessId: string) => {
     select: { id: true, status: true },
   });
 });
+
+const getDefaultOpenPageSiteCached = requestCache(getDefaultOpenPageSite);
 
 function accessOf(business: NonNullable<Awaited<ReturnType<typeof getBusiness>>>): PublicBusinessAccess {
   return {
@@ -146,6 +152,35 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // A public/foreign preview query cannot select draft SEO or alter live indexing.
   const draftAllowed = canPreviewDraft(business, viewer);
   const preferDraft = draftAllowed && (await searchParams)?.preview === "draft";
+  const nativeSite = await getDefaultOpenPageSiteCached(business.id);
+  if (nativeSite?.status === "SUSPENDED") return { title: "Page not found", robots: { index: false, follow: false } };
+  const native = resolveOpenPagePublicConfig(nativeSite, {
+    allowDraft: draftAllowed,
+    preferDraft: draftAllowed && (preferDraft || decision === "preview"),
+  });
+  if (native && (!native.isPreview ? (await getInteractiveEntitlement(business.id)).entitled : true)) {
+    const siteName = typeof native.config.name === "string" ? native.config.name : business.name;
+    const siteSeo = (native.config as { seo?: { title?: string; description?: string; ogImage?: string } }).seo;
+    const homePage = ((native.config as { pages?: Array<{ path?: string; seo?: { title?: string; description?: string; ogImage?: string } }> }).pages ?? [])
+      .find((entry) => !entry.path || entry.path === "/");
+    const seoTitle = homePage?.seo?.title?.trim() || siteSeo?.title?.trim() || `${siteName} | ${business.name}`;
+    const seoDescription = homePage?.seo?.description?.trim() || siteSeo?.description?.trim() || business.description || `${siteName} — ${business.location || business.category}.`;
+    const seoImage = homePage?.seo?.ogImage?.trim() || siteSeo?.ogImage?.trim() || undefined;
+    return {
+      title: seoTitle,
+      description: seoDescription,
+      alternates: { canonical: `/b/${business.slug}` },
+      openGraph: {
+        title: seoTitle,
+        description: seoDescription,
+        ...(seoImage ? { images: [{ url: seoImage }] } : {}),
+      },
+      robots: native.isPreview ? { index: false, follow: false } : undefined,
+    };
+  }
+  if (nativeSite?.status === "PUBLISHED" && (nativeSite.publishedJson !== null || nativeSite.publishedVersion > 0)) {
+    return { title: "Page not found", robots: { index: false, follow: false } };
+  }
   // Interactive Business websites own their metadata (§33). Keep the same classic fallback
   // as the renderer when experience loading fails; metadata must not blank an otherwise usable page.
   let experience = null;
@@ -206,6 +241,28 @@ export default async function PublicBusinessPage({ params, searchParams }: Props
   // Owners (and only owners) can ask to see their unpublished draft next to the live site.
   const previewParam = (await searchParams)?.preview;
   const preferDraft = draftAllowed && previewParam === "draft";
+  const nativeSite = await getDefaultOpenPageSiteCached(business.id);
+  if (nativeSite?.status === "SUSPENDED") notFound();
+  const native = resolveOpenPagePublicConfig(nativeSite, {
+    allowDraft: draftAllowed,
+    preferDraft: draftAllowed && (preferDraft || decision === "preview"),
+  });
+  if (native) {
+    if (!native.isPreview && !(await getInteractiveEntitlement(business.id)).entitled) notFound();
+    const aiPub = native.isPreview
+      ? { publiclyOperational: false }
+      : await getAIFrontDeskPublication(business.id).catch(() => ({ publiclyOperational: false }));
+    return (
+      <OpenPagePublicSite
+        config={native.config as unknown as SiteConfig}
+        pagePath="/"
+        basePath={`/b/${business.slug}`}
+        preview={native.isPreview}
+        aiFrontDeskLive={aiPub.publiclyOperational}
+      />
+    );
+  }
+  if (nativeSite?.status === "PUBLISHED" && (nativeSite.publishedJson !== null || nativeSite.publishedVersion > 0)) notFound();
   let experience = null;
   try {
     experience = await loadStorefront(slug, { allowDraft: draftAllowed, preferDraft });

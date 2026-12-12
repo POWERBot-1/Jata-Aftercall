@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { assertBusinessRole } from "@/lib/tenant";
 import { deleteCustomerConversationsForBusiness } from "@/lib/ai-conversation";
+import { eraseCustomerMemoryAndHistory } from "@/lib/frontdesk-memory/store";
 import { logAudit } from "@/lib/audit";
 
 export async function DELETE(req: Request) {
@@ -11,8 +12,19 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Authentication required." }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { businessId, customerPhone } = body || {};
+    let body: Record<string, unknown>;
+    try {
+      const parsed = await req.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+    }
+
+    const businessId = typeof body.businessId === "string" ? body.businessId.trim() : "";
+    const customerPhone = typeof body.customerPhone === "string" ? body.customerPhone.trim() : "";
     if (!businessId || !customerPhone) {
       return NextResponse.json({ error: "businessId and customerPhone required." }, { status: 400 });
     }
@@ -27,23 +39,36 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Forbidden — tenant isolation enforced." }, { status: 403 });
     }
 
-    const deletedCount = deleteCustomerConversationsForBusiness(businessId, String(customerPhone));
+    const deletedCount = deleteCustomerConversationsForBusiness(businessId, customerPhone);
+    const durableErased = await eraseCustomerMemoryAndHistory({
+      businessId,
+      customerKeyOrPhone: customerPhone,
+      actorId: user.id,
+    });
 
     await logAudit({
       actorId: user.id,
       action: "CUSTOMER_DATA_DELETED",
       targetType: "CUSTOMER_PRIVACY",
       targetId: businessId,
-      metadata: { businessId, deletedConversations: deletedCount },
+      metadata: {
+        businessId,
+        deletedConversations: deletedCount + durableErased.deletedConversations,
+        deletedMemories: durableErased.deletedMemories,
+      },
     });
 
     return NextResponse.json({
       ok: true,
       businessId,
-      deletedConversations: deletedCount,
+      deletedConversations: deletedCount + durableErased.deletedConversations,
+      deletedMemories: durableErased.deletedMemories,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to process customer privacy request.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/ai/privacy DELETE] Failed to process customer privacy request:", err);
+    return NextResponse.json(
+      { error: "Unable to process customer privacy request. Please try again." },
+      { status: 500 },
+    );
   }
 }

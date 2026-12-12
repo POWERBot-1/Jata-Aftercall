@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * Draft vs live preview (§16, §22)
+ * Private Draft vs Live Website Preview.
  *
- * The owner sees exactly what a customer sees, in the device most of their customers use, and
- * can switch between the live site and their unpublished draft at any time. Restoring an older
- * version is one click and never deletes the newer draft.
+ * When `websiteId` is provided (OpenPage Website Studio), revision history and rollback
+ * use `/api/studio/openpage/document` and `/api/studio/openpage/rollback`. Legacy callers
+ * without `websiteId` preserve compatibility with `/api/experience/versions`.
  */
 
 import { useEffect, useState } from "react";
@@ -20,13 +20,22 @@ const DEVICES = [
 
 type Device = (typeof DEVICES)[number]["id"];
 
+type VersionRow = {
+  version: number;
+  kind: "publication" | "revision";
+  publishedAt: string | null;
+  label: string;
+};
+
 export function PreviewClient({
   businessId,
+  websiteId,
   slug,
   draftVersion,
   publishedVersion,
 }: {
   businessId: string;
+  websiteId?: string;
   slug: string;
   draftVersion: number;
   publishedVersion: number;
@@ -35,20 +44,57 @@ export function PreviewClient({
   const [device, setDevice] = useState<Device>("mobile");
   const [mode, setMode] = useState<"draft" | "live">("draft");
   const [nonce, setNonce] = useState(0);
-  const [versions, setVersions] = useState<Array<{ version: number; publishedAt: string | null; categoryKey: string }>>([]);
+  const [versions, setVersions] = useState<VersionRow[]>([]);
   const [restoring, setRestoring] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
   const active = DEVICES.find((entry) => entry.id === device) || DEVICES[0];
-  const src = mode === "draft" ? `/b/${slug}?preview=draft&v=${nonce}` : `/b/${slug}?v=${nonce}`;
+  const canViewLive = publishedVersion > 0;
+  const effectiveMode = mode === "live" && !canViewLive ? "draft" : mode;
+  const src = effectiveMode === "draft" ? `/b/${slug}?preview=draft&v=${nonce}` : `/b/${slug}?v=${nonce}`;
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
+        if (websiteId) {
+          const response = await fetch(`/api/studio/openpage/document?websiteId=${encodeURIComponent(websiteId)}`, { cache: "no-store" });
+          const data = await response.json().catch(() => ({}));
+          if (cancelled) return;
+          const doc = data.document;
+          const pubs: VersionRow[] = Array.isArray(doc?.publications)
+            ? doc.publications.map((p: { version: number; publishedAt?: string | null; note?: string | null }) => ({
+                version: p.version,
+                kind: "publication" as const,
+                publishedAt: p.publishedAt ?? null,
+                label: `Published v${p.version}${p.note ? ` · ${p.note}` : ""}`,
+              }))
+            : [];
+          const revs: VersionRow[] = Array.isArray(doc?.revisions)
+            ? doc.revisions.slice(0, 10).map((r: { draftVersion: number; createdAt?: string | null; source?: string }) => ({
+                version: r.draftVersion,
+                kind: "revision" as const,
+                publishedAt: r.createdAt ?? null,
+                label: `Draft revision v${r.draftVersion}${r.source ? ` (${r.source.toLowerCase()})` : ""}`,
+              }))
+            : [];
+          setVersions(pubs.length > 0 ? [...pubs, ...revs] : revs);
+          return;
+        }
         const response = await fetch(`/api/experience/versions?businessId=${encodeURIComponent(businessId)}`, { cache: "no-store" });
         const data = await response.json().catch(() => ({}));
-        if (!cancelled) setVersions(Array.isArray(data.versions) ? data.versions : []);
+        if (!cancelled) {
+          setVersions(
+            Array.isArray(data.versions)
+              ? data.versions.map((v: { version: number; publishedAt: string | null }) => ({
+                  version: v.version,
+                  kind: "publication" as const,
+                  publishedAt: v.publishedAt,
+                  label: `Version ${v.version}`,
+                }))
+              : [],
+          );
+        }
       } catch {
         if (!cancelled) setVersions([]);
       }
@@ -57,21 +103,41 @@ export function PreviewClient({
     return () => {
       cancelled = true;
     };
-  }, [businessId]);
+  }, [businessId, websiteId, nonce]);
 
-  async function restore(version: number) {
+  async function restore(entry: VersionRow) {
     setRestoring(true);
     setMessage(null);
     try {
+      if (websiteId) {
+        const response = await fetch("/api/studio/openpage/rollback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            websiteId,
+            expectedDraftVersion: draftVersion,
+            ...(entry.kind === "publication"
+              ? { targetPublishedVersion: entry.version }
+              : { targetDraftVersion: entry.version }),
+          }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) return setMessage({ tone: "error", text: data.error || "We couldn’t restore that version." });
+        setMessage({ tone: "ok", text: `Restored ${entry.label} to your private draft. Publish in Website Studio to make it live.` });
+        setMode("draft");
+        setNonce((value) => value + 1);
+        router.refresh();
+        return;
+      }
+
       const response = await fetch("/api/experience/versions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // Restoring replaces the draft, so it names the version the preview was built from (409 if it moved on).
-        body: JSON.stringify({ businessId, version, expectedDraftVersion: draftVersion }),
+        body: JSON.stringify({ businessId, version: entry.version, expectedDraftVersion: draftVersion }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) return setMessage({ tone: "error", text: data.error || "We couldn’t restore that version." });
-      setMessage({ tone: "ok", text: `Version ${version} restored to your draft. Publish it to make it live.` });
+      setMessage({ tone: "ok", text: `Version ${entry.version} restored to your draft. Publish it to make it live.` });
       setMode("draft");
       setNonce((value) => value + 1);
       router.refresh();
@@ -84,16 +150,25 @@ export function PreviewClient({
 
   return (
     <div className="space-y-4 pb-24">
-      {/* Both groups wrap and may shrink: on a 390 px phone the device row plus "Open in new tab"
-          used to squeeze that link into a one-character column and push the row wider than the
-          screen. `min-w-0` lets a group shrink instead of forcing the page to scroll sideways. */}
       <div className="jata-toolbar">
         <div className="flex min-w-0 flex-wrap gap-2" role="group" aria-label="Preview mode">
-          <button type="button" className={`jata-btn ${mode === "draft" ? "jata-btn-primary" : "jata-btn-secondary"}`} aria-pressed={mode === "draft"} onClick={() => { setMode("draft"); setNonce((value) => value + 1); }}>
-            Draft
+          <button
+            type="button"
+            className={`jata-btn ${effectiveMode === "draft" ? "jata-btn-primary" : "jata-btn-secondary"}`}
+            aria-pressed={effectiveMode === "draft"}
+            onClick={() => { setMode("draft"); setNonce((value) => value + 1); }}
+          >
+            Draft preview
           </button>
-          <button type="button" className={`jata-btn ${mode === "live" ? "jata-btn-primary" : "jata-btn-secondary"}`} aria-pressed={mode === "live"} onClick={() => { setMode("live"); setNonce((value) => value + 1); }}>
-            Live
+          <button
+            type="button"
+            disabled={!canViewLive}
+            className={`jata-btn ${effectiveMode === "live" ? "jata-btn-primary" : "jata-btn-secondary"} disabled:opacity-50`}
+            aria-pressed={effectiveMode === "live"}
+            title={canViewLive ? "Inspect the currently published live website" : "Publish your draft first to inspect the live website"}
+            onClick={() => { setMode("live"); setNonce((value) => value + 1); }}
+          >
+            Live site {canViewLive ? `(v${publishedVersion})` : "(not published)"}
           </button>
         </div>
         <div className="flex min-w-0 flex-wrap gap-2" role="group" aria-label="Device">
@@ -109,30 +184,27 @@ export function PreviewClient({
             </button>
           ))}
           <button type="button" className="jata-btn jata-btn-ghost" onClick={() => setNonce((value) => value + 1)}>Reload</button>
-          <a className="jata-btn jata-btn-ghost whitespace-nowrap" href={src} target="_blank" rel="noopener noreferrer">Open in new tab</a>
+          <a className="jata-btn jata-btn-ghost whitespace-nowrap" href={src} target="_blank" rel="noopener noreferrer">
+            Open in new tab
+          </a>
         </div>
       </div>
 
       <p className="text-sm text-zinc-600">
-        {mode === "draft"
-          ? `Showing your draft (version ${draftVersion}). Only you can see this.`
-          : publishedVersion > 0
-            ? `Showing the live site (version ${publishedVersion}) — what customers see now.`
-            : "Nothing is published yet, so the live view is empty."}
+        {effectiveMode === "draft"
+          ? `Showing your private draft (version ${draftVersion}). Only authorized team members can see this.`
+          : `Showing the live published website (version ${publishedVersion}) — what customers see right now.`}
       </p>
 
       <div className="flex justify-center">
-        {/* `maxWidth` stays the device's own pixel width — the authenticated browser gate reads it
-            back to prove the frame really is a 390/834/1280 px viewport. `min-w-0` is what lets the
-            wrapper shrink inside a narrow phone column instead of forcing the page to scroll. */}
         <div
           className="w-full min-w-0 overflow-hidden rounded-2xl border bg-zinc-100"
           style={{ width: "100%", maxWidth: active.width }}
         >
           <iframe
-            key={`${mode}-${device}-${nonce}`}
+            key={`${effectiveMode}-${device}-${nonce}`}
             src={src}
-            title={mode === "draft" ? "Draft preview" : "Live site preview"}
+            title={effectiveMode === "draft" ? "Draft preview" : "Live site preview"}
             className="jata-preview-frame"
             style={{ height: active.height, border: 0 }}
           />
@@ -140,21 +212,26 @@ export function PreviewClient({
       </div>
 
       <section className="jata-card">
-        <h2 className="text-sm font-bold">Version history</h2>
+        <h2 className="text-sm font-bold">Version history &amp; rollback</h2>
         {versions.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-600">Published versions appear here, so you can always roll back.</p>
+          <p className="mt-2 text-sm text-zinc-600">Saved draft revisions and published versions appear here so you can roll back anytime.</p>
         ) : (
           <ul className="mt-2 space-y-2">
-            {versions.map((version) => (
-              <li key={version.version} className="jata-section-row">
+            {versions.map((entry) => (
+              <li key={`${entry.kind}-${entry.version}`} className="jata-section-row">
                 <div className="min-w-0 flex-1 text-sm">
-                  <p className="font-semibold">Version {version.version}</p>
+                  <p className="font-semibold">{entry.label}</p>
                   <p className="text-xs text-zinc-600">
-                    {version.publishedAt ? formatDateTime(version.publishedAt) : "Not published"}
+                    {entry.publishedAt ? formatDateTime(entry.publishedAt) : "Saved snapshot"}
                   </p>
                 </div>
-                <button type="button" className="jata-btn jata-btn-secondary" disabled={restoring} onClick={() => restore(version.version)}>
-                  {restoring ? "Restoring…" : "Restore"}
+                <button
+                  type="button"
+                  className="jata-btn jata-btn-secondary"
+                  disabled={restoring}
+                  onClick={() => void restore(entry)}
+                >
+                  {restoring ? "Restoring…" : "Restore to draft"}
                 </button>
               </li>
             ))}

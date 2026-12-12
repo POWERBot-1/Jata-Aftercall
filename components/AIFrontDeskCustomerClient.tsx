@@ -357,11 +357,27 @@ export default function AIFrontDeskCustomerClient({
             className="flex flex-col overflow-hidden rounded-[1.4rem] border border-[color:var(--jata-line)] bg-[color:var(--jata-card)] shadow-[var(--jata-shadow)] lg:col-span-2"
             aria-label="Conversation"
           >
-            <div className="flex items-center justify-between border-b border-[color:var(--jata-line)] px-4 py-3">
-              <h2 className="text-sm font-semibold">Conversation</h2>
-              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[color:var(--jata-muted)]">
-                Answers from saved business data
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[color:var(--jata-line)] px-4 py-3">
+              <div>
+                <h2 className="text-sm font-semibold">Conversation</h2>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[color:var(--jata-muted)]">
+                  English &amp; Kiswahili · Grounded in business data
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <label htmlFor="ai-customer-phone-inline" className="sr-only">
+                  Your phone number for quotes, bookings, or follow-ups
+                </label>
+                <input
+                  id="ai-customer-phone-inline"
+                  type="tel"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="Phone (+2547…) for quotes/follow-up"
+                  className="jata-input h-8 w-52 text-xs"
+                  autoComplete="tel"
+                />
+              </div>
             </div>
 
             <div

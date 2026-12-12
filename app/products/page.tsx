@@ -70,8 +70,8 @@ const PRODUCT_DETAIL: Record<string, { slug: string; blurb: string; bullets: str
   },
   INTERACTIVE_BUSINESS: {
     slug: "website-studio",
-    blurb: "A fuller, category-aware website built and previewed in the Website Studio canvas.",
-    bullets: ["Sections, catalogue and bookings based on your business type", "Draft preview before publication", "Publication requires a confirmed entitlement"],
+    blurb: "A visual multi-page website studio with 19 blocks, theme presets, draft previews, and versioned publishing.",
+    bullets: ["Multi-page visual block editor inside your dashboard", "Private draft preview and one-click version rollback", "Publishes directly to /b/<slug> with confirmed entitlement"],
   },
   BUSINESS_POS: {
     slug: "business-pos",

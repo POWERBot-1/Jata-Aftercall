@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import prisma from "@/lib/db";
 import { loadWorkspace } from "@/lib/experience/workspace";
 import { StudioTabs } from "@/components/dashboard/StudioTabs";
@@ -12,8 +12,6 @@ export default async function BookingsPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const workspace = await loadWorkspace(id);
   if (!workspace) notFound();
-  if (!workspace.experience) redirect(`/dashboard/businesses/${id}`);
-  if (!workspace.profile.capabilities.includes("booking")) redirect(`/dashboard/businesses/${id}`);
 
   const bookings = await prisma.booking.findMany({
     where: { businessId: id },

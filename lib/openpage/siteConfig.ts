@@ -52,6 +52,10 @@ function url(value: unknown): string {
   if (typeof value !== "string") return "";
   const trimmed = value.trim().slice(0, 2048);
   if (!trimmed || trimmed.includes("\\") || trimmed.startsWith("//")) return "";
+  if (trimmed.startsWith("#")) {
+    const clean = trimmed.slice(1).replace(/[^a-zA-Z0-9_-]/g, "");
+    return clean ? `#${clean}` : "";
+  }
   if (trimmed.startsWith("/")) return trimmed;
   if (/^https?:\/\//i.test(trimmed)) {
     try {
@@ -60,6 +64,9 @@ function url(value: unknown): string {
     } catch {
       return "";
     }
+  }
+  if (/^(mailto|tel):/i.test(trimmed)) {
+    return /^[\w.+-]+:[^\s<>"]+$/i.test(trimmed) ? trimmed : "";
   }
   return "";
 }
@@ -112,7 +119,7 @@ function sanitizeProps(type: BlockType, input: unknown, repaired: { value: boole
 
   switch (type) {
     case "navbar":
-      return { logo: text(raw.logo, 60) || "Brand", logoImage: url(raw.logoImage), links: strings(raw.links, 8, 30), ctaText: text(raw.ctaText, 30) };
+      return { logo: text(raw.logo, 60) || "Brand", logoImage: url(raw.logoImage), links: strings(raw.links, 8, 30), ctaText: text(raw.ctaText, 30), ...(url(raw.ctaUrl) ? { ctaUrl: url(raw.ctaUrl) } : {}) };
     case "hero":
       return {
         badge: text(raw.badge, 40),

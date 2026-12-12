@@ -83,7 +83,7 @@ export function HeroImagePanel({ businessId, categoryKey, heroImageUrl, heroFoca
         value={value}
         focal={focal}
         businessId={businessId}
-        createHref={`/dashboard/businesses/${businessId}/create`}
+        createHref={`/dashboard/businesses/${businessId}/studio`}
         title="Your website opening image"
         description="The big picture at the top of your website. Pick a ready one for your kind of business, generate one in Create, or use your own photo. Saved to your draft — customers see it when you publish."
         onUse={async (image: PickedImage) => {

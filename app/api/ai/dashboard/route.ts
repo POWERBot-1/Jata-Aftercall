@@ -16,6 +16,10 @@ import {
 } from "@/lib/intelligence";
 import { listNotificationsForBusiness } from "@/lib/notification";
 import { generateAILinkQRCodeSvg, getShareableAILink } from "@/lib/qr";
+import { listDurableConversations, listCustomerMemories } from "@/lib/frontdesk-memory/store";
+import { listFollowUpTasks } from "@/lib/frontdesk-workflows/followUpEngine";
+import { listKnowledgeProposals } from "@/lib/frontdesk-improvement/improvementLoop";
+import { getFrontDeskChannelReadiness } from "@/lib/frontdesk-channels/adapters";
 
 export async function GET(req: Request) {
   try {
@@ -55,6 +59,11 @@ export async function GET(req: Request) {
       qualityEvents,
       notifications,
       businessRole,
+      durableConversations,
+      customerMemories,
+      followUpTasks,
+      knowledgeProposals,
+      channelReadiness,
     ] = await Promise.all([
       getBusinessBrain(businessId),
       evaluateAIReadiness(businessId),
@@ -80,9 +89,38 @@ export async function GET(req: Request) {
       getQualityEvents(businessId),
       listNotificationsForBusiness(businessId),
       getBusinessRoleForUser(user.id, businessId, user.role),
+      listDurableConversations(businessId, { status: conversationFilter, includePreview: false, limit: 40 }).catch(() => []),
+      listCustomerMemories(businessId, 40).catch(() => []),
+      listFollowUpTasks(businessId, "ALL").catch(() => []),
+      listKnowledgeProposals(businessId).catch(() => []),
+      getFrontDeskChannelReadiness(businessId).catch(() => null),
     ]);
 
-    const conversations = listConversationsForBusiness(businessId, conversationFilter, false);
+    const inMemoryConversations = listConversationsForBusiness(businessId, conversationFilter, false);
+    const seenIds = new Set(durableConversations.map((c) => c.externalThreadId));
+    const conversations = [
+      ...durableConversations.map((c) => ({
+        conversationId: c.externalThreadId,
+        id: c.id,
+        businessId: c.businessId,
+        channel: c.channel,
+        status: c.status,
+        customerName: c.customerName,
+        customerPhone: c.customerPhone,
+        escalationReason: c.escalationReason,
+        assignedHumanId: c.assignedHumanId,
+        aiPausedForThread: c.aiPausedForThread,
+        summary: c.summary,
+        turns: (c.messages || []).map((m) => ({
+          role: m.role,
+          text: m.text,
+          timestamp: m.createdAt,
+          responseType: m.responseType,
+        })),
+        updatedAt: c.lastMessageAt,
+      })),
+      ...inMemoryConversations.filter((c) => !seenIds.has(c.conversationId)),
+    ];
 
     // Map notification status onto orders so order status, payment status, and notification status remain distinct (§33, §37)
     const notifByReference = new Map<string, { status: string; retryCount: number }>();
@@ -156,6 +194,14 @@ export async function GET(req: Request) {
       notifications,
       readiness,
       frontDesk,
+      channelReadiness,
+      durableOperations: {
+        followUpsCount: followUpTasks.filter((t) => t.status === "PENDING").length,
+        memoriesCount: customerMemories.length,
+        pendingImprovementsCount: knowledgeProposals.filter((p) => p.status === "PENDING_REVIEW").length,
+        waitingForHumanCount: durableConversations.filter((c) => c.status === "WAITING_FOR_HUMAN").length,
+        humanOwnedCount: durableConversations.filter((c) => c.status === "HUMAN_OWNED").length,
+      },
       qr: {
         sharePath: shareLink.path,
         shareUrl: shareLink.url,
@@ -178,7 +224,10 @@ export async function GET(req: Request) {
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to load AI dashboard.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[api/ai/dashboard GET] Failed to load AI dashboard:", err);
+    return NextResponse.json(
+      { error: "Unable to load AI dashboard. Please try again." },
+      { status: 500 },
+    );
   }
 }

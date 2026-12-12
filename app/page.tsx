@@ -232,6 +232,39 @@ export default async function HomePage() {
               </article>
             </div>
 
+            {/* Dedicated Website Studio product card: exposes both the authenticated workspace
+                entry (/dashboard/studio) and the public live showcase (/products/website-studio/showcase)
+                directly in the homepage catalogue without changing the eight-card pricing grid or
+                weakening session/entitlement boundaries. */}
+            <div className="lp-front-desk lp-website-studio" id="website-studio">
+              <p className="lp-kicker lp-kicker--light">Website Studio</p>
+              <article className="lp-studio-card" data-product="WEBSITE_STUDIO" aria-labelledby="website-studio-title">
+                <div className="lp-studio-card__body">
+                  <div className="lp-studio-card__head">
+                    <span className="lp-studio-card__icon" aria-hidden="true">
+                      <LandingIcon name="wand" />
+                    </span>
+                    <div>
+                      <p className="lp-studio-card__eyebrow">Multi-page visual website builder</p>
+                      <h3 id="website-studio-title">Website Studio</h3>
+                    </div>
+                  </div>
+                  <p className="lp-studio-card__desc">
+                    Design and publish a multi-page business website with responsive visual blocks, curated themes,
+                    private draft previews, and versioned publishing to <code className="lp-code">/b/your-business</code>.
+                  </p>
+                </div>
+                <div className="lp-studio-card__actions">
+                  <Link href="/dashboard/studio" className="lp-studio-card__cta lp-studio-card__cta--primary">
+                    Open Website Studio
+                  </Link>
+                  <Link href="/products/website-studio/showcase" className="lp-studio-card__cta lp-studio-card__cta--secondary">
+                    Explore Showcase
+                  </Link>
+                </div>
+              </article>
+            </div>
+
             {/* The complete AI Front Desk 2.0 family lives inside the pricing experience so
                 the four approved tiers are discoverable on the homepage itself. Light cards
                 on the ink section; availability and prices come from the shared helper. */}

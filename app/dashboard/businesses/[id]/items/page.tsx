@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import prisma from "@/lib/db";
 import { loadWorkspace } from "@/lib/experience/workspace";
 import { StudioTabs } from "@/components/dashboard/StudioTabs";
@@ -12,7 +12,6 @@ export default async function ItemsPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const workspace = await loadWorkspace(id);
   if (!workspace) notFound();
-  if (!workspace.experience) redirect(`/dashboard/businesses/${id}`);
 
   // Tenant-scoped read: the ownership check in loadWorkspace has already run (§37).
   const [products, services] = await Promise.all([

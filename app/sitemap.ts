@@ -12,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   } catch {}
   const staticPages = [
     "/", "/products", "/pricing", "/faq", "/help", "/contact", "/install", "/privacy", "/terms",
-    "/products/business-page", "/products/ai-front-desk", "/products/website-studio", "/products/business-pos",
+    "/products/business-page", "/products/ai-front-desk", "/products/website-studio", "/products/website-studio/showcase", "/products/business-pos",
   ];
   return [
     ...staticPages.map((route) => ({ url: `${base}${route}`, lastModified: new Date() })),

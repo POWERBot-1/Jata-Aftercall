@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { verifyTelnyxWebhookSignature } from "@/lib/telnyx/webhook-signature";
 import { getCallControlClient } from "@/lib/telnyx/call-control";
+import { AUDIT_ACTIONS, recordVoiceAuditEvent } from "@/lib/voice/audit";
 import {
   createPrismaVoiceEventStore,
   ingestAndProcessVoiceEvent,
@@ -34,6 +35,11 @@ export async function POST(request: Request) {
   });
 
   if (verification.valid === false) {
+    await recordVoiceAuditEvent({
+      action: AUDIT_ACTIONS.VOICE_WEBHOOK_REJECTED,
+      reason: verification.reason,
+      metadata: { stage: "SIGNATURE_VERIFICATION" },
+    });
     return NextResponse.json(
       { ok: false, error: "INVALID_TELNYX_WEBHOOK", reason: verification.reason },
       { status: 401 },
@@ -55,6 +61,11 @@ export async function POST(request: Request) {
   }
 
   if (!ingested.stored) {
+    await recordVoiceAuditEvent({
+      action: AUDIT_ACTIONS.VOICE_WEBHOOK_REJECTED,
+      reason: "UNPARSEABLE_TELNYX_EVENT",
+      metadata: { stage: "PAYLOAD_PARSE" },
+    });
     return NextResponse.json({ ok: false, error: "UNPARSEABLE_TELNYX_EVENT" }, { status: 400 });
   }
 
@@ -74,7 +85,7 @@ export async function POST(request: Request) {
       // Re-read the durable row: processVoiceEvent may have just applied a monotonic
       // transition (the returned `call` object is the pre-transition snapshot).
       const call = (await store.findCallByControlId(outcome.call.callControlId).catch(() => null)) ?? outcome.call;
-      if (event.eventType === "call.initiated") {
+      if (event.eventType === "call.initiated" && call.direction !== "OUTBOUND") {
         // Late/duplicate initiated events on a terminal call are skipped inside the hook —
         // a completed call must never be re-answered or its state overwritten.
         await handleIncomingCall(call, { store, client: getCallControlClient() });
@@ -86,6 +97,12 @@ export async function POST(request: Request) {
     }
 
     if (outcome.status === "REJECTED") {
+      await recordVoiceAuditEvent({
+        action: AUDIT_ACTIONS.VOICE_WEBHOOK_REJECTED,
+        callControlId: event.callControlId,
+        reason: outcome.rejectReason ?? "REJECTED",
+        metadata: { stage: "TENANT_ROUTING", eventType: event.eventType, providerEventId: event.providerEventId },
+      });
       return NextResponse.json(
         { ok: true, received: true, status: "REJECTED", reason: outcome.rejectReason },
         { status: 202 },

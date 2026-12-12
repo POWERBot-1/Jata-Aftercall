@@ -470,7 +470,7 @@ function blockForSection(document: ExperienceDocument, section: ExperienceSectio
   switch (blockType) {
     case "navbar": {
       const labels = document.sections
-        .filter((entry) => entry.visible && entry.type !== "navigation")
+        .filter((entry) => entry.visible && entry.type !== "navigation" && entry.type !== "hero")
         .map((entry) => sectionDefinition(entry.type)?.label || entry.type)
         .slice(0, 6);
       const hero = document.sections.find((entry) => entry.type === "hero");
@@ -483,6 +483,7 @@ function blockForSection(document: ExperienceDocument, section: ExperienceSectio
             logo: document.brand.businessName || "Business",
             links: labels,
             ctaText: hero?.cta?.label || "Contact",
+            ...(hero?.cta?.href ? { ctaUrl: hero.cta.href } : {}),
           },
         },
       };
@@ -497,6 +498,7 @@ function blockForSection(document: ExperienceDocument, section: ExperienceSectio
             headline: section.title || document.brand.businessName || "Your business",
             subheadline: section.subtitle || document.brand.tagline || "",
             primaryCta: section.cta?.label || "",
+            ...(section.cta?.href ? { primaryCtaUrl: section.cta.href } : {}),
             heroImage: section.imageUrl || document.brand.heroImageUrl || "",
           },
         },
@@ -527,6 +529,7 @@ function blockForSection(document: ExperienceDocument, section: ExperienceSectio
             headline: section.title || "",
             subheadline: section.body || section.subtitle || "",
             buttonText: section.cta?.label || "",
+            ...(section.cta?.href ? { buttonUrl: section.cta.href } : {}),
           },
         },
       };
@@ -642,7 +645,7 @@ export function experienceToSiteConfig(
       variant: "default",
       props: {
         logo: options.businessName || document.brand.businessName || "Business",
-        links: document.sections.filter((section) => section.visible && section.type !== "navigation").slice(0, 6).map((section) => sectionDefinition(section.type)?.label || section.type),
+        links: document.sections.filter((section) => section.visible && section.type !== "navigation" && section.type !== "hero").slice(0, 6).map((section) => sectionDefinition(section.type)?.label || section.type),
         ctaText: "Contact",
       },
     });

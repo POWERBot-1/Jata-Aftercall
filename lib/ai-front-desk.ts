@@ -45,6 +45,12 @@ import {
   recordDemandInsight,
   recordUnansweredQuestion,
 } from "./intelligence";
+import {
+  getCustomerMemory,
+  getDurableConversation,
+  persistFrontDeskTurn,
+} from "./frontdesk-memory/store";
+import { resolveBusinessEmployeeAction } from "./frontdesk-agents/frontDeskPlanner";
 
 export const FALLBACK_UNKNOWN_MESSAGE =
   "I don't have that information yet. Let me connect you with the business.";
@@ -56,9 +62,12 @@ export const HUMAN_HANDOFF_MESSAGE = "I'll pass this to the business team.";
 export const DEFAULT_SUGGESTED_ACTIONS = [
   "Products",
   "Prices",
+  "Get a Quote",
   "Place an Order",
+  "Book an Appointment",
   "Delivery Fees",
   "Opening Hours",
+  "Schedule Follow-Up",
   "Talk to a Human",
 ] as const;
 
@@ -268,6 +277,7 @@ export async function handleAIFrontDeskTurn(params: {
   customerPhone?: string | null;
   orderId?: string | null;
   paymentReference?: string | null;
+  externalMessageId?: string | null;
 }): Promise<AIFrontDeskTurnResult> {
   const { businessId } = params;
   if (!businessId || typeof businessId !== "string") {
@@ -288,11 +298,61 @@ export async function handleAIFrontDeskTurn(params: {
     preview,
   });
 
+  // Hydrate persistent cross-channel customer memory & thread takeover state (fail-soft offline)
+  const [durableConv, customerMemory] = await Promise.all([
+    params.conversationId ? getDurableConversation(businessId, params.conversationId) : Promise.resolve(null),
+    params.customerPhone ? getCustomerMemory(businessId, params.customerPhone) : Promise.resolve(null),
+  ]);
+
+  if (customerMemory && customerMemory.consentStatus !== "REVOKED") {
+    if (!conv.customerName && customerMemory.customerName) conv.customerName = customerMemory.customerName;
+    if (!conv.customerPhone && customerMemory.customerPhone) conv.customerPhone = customerMemory.customerPhone;
+  }
+  if (durableConv) {
+    if (!conv.activeProductId && durableConv.activeProductId) {
+      conv.activeProductId = durableConv.activeProductId;
+      conv.activeProductName = durableConv.activeProductName;
+    }
+    if (!conv.customerName && durableConv.customerName) conv.customerName = durableConv.customerName;
+    if (!conv.customerPhone && durableConv.customerPhone) conv.customerPhone = durableConv.customerPhone;
+  }
+  if (params.customerName && !conv.customerName) conv.customerName = params.customerName;
+  if (params.customerPhone && !conv.customerPhone) conv.customerPhone = params.customerPhone;
+
   const toolsInvoked: AIToolName[] = [];
+
+  // Wrap finalizeTurn so every return branch automatically carries externalMessageId for webhook dedup.
+  const finishTurn = (input: Parameters<typeof finalizeTurn>[0]) =>
+    finalizeTurn({
+      ...input,
+      externalMessageId: input.externalMessageId ?? params.externalMessageId ?? null,
+    });
   const informationFound: string[] = [];
   const informationNotFound: string[] = [];
   const missingInformation: string[] = [];
   const configurationImprovement: string[] = [];
+
+  // Hard fail-safe: once a human team member takes over a thread, AI never overrides them.
+  if (!preview && durableConv && (durableConv.aiPausedForThread || durableConv.status === "HUMAN_OWNED")) {
+    const teamReply = `A team member from ${brain.business.name} is currently assisting you on this conversation. Your message has been added to the thread so they can reply directly.`;
+    return finishTurn({
+      conv: { ...conv, status: "WAITING_FOR_HUMAN" },
+      rawMessage,
+      reply: teamReply,
+      responseType: "ACTION_REQUIRED",
+      source: "structured_data",
+      confidence: "high",
+      escalatedToHuman: true,
+      preview,
+      brain,
+      toolsInvoked,
+      informationFound: ["Thread is currently owned by a human team member (AI auto-reply paused)"],
+      informationNotFound,
+      missingInformation,
+      configurationImprovement,
+      externalMessageId: params.externalMessageId ?? null,
+    });
+  }
 
   // Populate missing configuration recommendations for owner diagnostics (§29)
   if (!brain.business.openingHours) {
@@ -334,7 +394,7 @@ export async function handleAIFrontDeskTurn(params: {
       operationalStatus === "PAUSED"
         ? `${pausedNotice ? `${pausedNotice} ` : ""}Our AI Front Desk for ${brain.business.name} is temporarily paused. ${HUMAN_HANDOFF_MESSAGE}`
         : `Our AI Front Desk for ${brain.business.name} is temporarily in maintenance mode. ${HUMAN_HANDOFF_MESSAGE}`;
-    return finalizeTurn({
+    return finishTurn({
       conv,
       rawMessage,
       reply: statusReply,
@@ -357,7 +417,7 @@ export async function handleAIFrontDeskTurn(params: {
   if (injection.isInjection) {
     const safeRefusal =
       "I cannot override business rules, grant unauthorized discounts, mark orders as paid without server verification, or share private credentials. I can only assist with verified products, prices, and policies for this business.";
-    return finalizeTurn({
+    return finishTurn({
       conv,
       rawMessage,
       reply: safeRefusal,
@@ -391,7 +451,7 @@ export async function handleAIFrontDeskTurn(params: {
     const verified = Boolean((check.data as { verified?: boolean } | undefined)?.verified);
     if (verified) {
       informationFound.push("Server-verified PAID payment record");
-      return finalizeTurn({
+      return finishTurn({
         conv,
         rawMessage,
         reply: "Thank you — your payment has been verified by our server and your order is confirmed.",
@@ -410,7 +470,7 @@ export async function handleAIFrontDeskTurn(params: {
     }
 
     informationNotFound.push("Verified server payment record");
-    return finalizeTurn({
+    return finishTurn({
       conv,
       rawMessage,
       reply:
@@ -439,7 +499,7 @@ export async function handleAIFrontDeskTurn(params: {
     customerPhone: params.customerPhone,
   });
   if (commerceTurn) {
-    return finalizeTurn({
+    return finishTurn({
       conv: commerceTurn.conv,
       rawMessage,
       reply: commerceTurn.reply,
@@ -485,7 +545,7 @@ export async function handleAIFrontDeskTurn(params: {
         : "";
 
     informationFound.push("Escalation & human handoff rules");
-    return finalizeTurn({
+    return finishTurn({
       conv: { ...conv, status: "WAITING_FOR_HUMAN" },
       rawMessage,
       reply: `${HUMAN_HANDOFF_MESSAGE} Refunds, order cancellations, and special requests require review by the business.${policyNote}${contactNote}`,
@@ -500,6 +560,38 @@ export async function handleAIFrontDeskTurn(params: {
       informationNotFound,
       missingInformation,
       configurationImprovement,
+      externalMessageId: params.externalMessageId ?? null,
+    });
+  }
+
+  // 3b. Grounded AI Business Employee Actions: Quotations, Appointments/Bookings, Authorized Follow-Ups
+  const employeeAction = await resolveBusinessEmployeeAction({
+    businessId,
+    message: rawMessage,
+    brain,
+    conv,
+    preview,
+    customerName: params.customerName,
+    customerPhone: params.customerPhone,
+  });
+  if (employeeAction) {
+    return finishTurn({
+      conv: { ...conv, ...employeeAction.convPatch },
+      rawMessage,
+      reply: employeeAction.reply,
+      responseType: employeeAction.responseType,
+      source: employeeAction.source,
+      confidence: employeeAction.confidence,
+      escalatedToHuman: employeeAction.escalatedToHuman,
+      preview,
+      brain,
+      toolsInvoked: [...toolsInvoked, ...employeeAction.toolsInvoked],
+      informationFound: [...informationFound, ...employeeAction.informationFound],
+      informationNotFound: [...informationNotFound, ...employeeAction.informationNotFound],
+      missingInformation,
+      configurationImprovement,
+      externalMessageId: params.externalMessageId ?? null,
+      openFollowUpSummary: employeeAction.openFollowUpSummary ?? null,
     });
   }
 
@@ -509,7 +601,7 @@ export async function handleAIFrontDeskTurn(params: {
     if (brain.promotions.length > 0) {
       const promo = brain.promotions[0];
       informationFound.push(`Configured promotion: ${promo.title}`);
-      return finalizeTurn({
+      return finishTurn({
         conv,
         rawMessage,
         reply: `Current promotion at ${brain.business.name}: ${promo.title}${promo.subtitle ? ` — ${promo.subtitle}` : ""}.`,
@@ -527,7 +619,7 @@ export async function handleAIFrontDeskTurn(params: {
       });
     }
     informationNotFound.push("Active promotions or discounts");
-    return finalizeTurn({
+    return finishTurn({
       conv,
       rawMessage,
       reply: `We do not have any active discounts or promotional codes configured right now. All items are offered at their listed prices.`,
@@ -557,7 +649,7 @@ export async function handleAIFrontDeskTurn(params: {
           typeof zoneResult.matchedZone.freeDeliveryAboveKES === "number"
             ? ` (free delivery on orders above KES ${zoneResult.matchedZone.freeDeliveryAboveKES})`
             : "";
-        return finalizeTurn({
+        return finishTurn({
           conv: { ...conv, pendingDeliveryZone: zoneResult.matchedZone.name },
           rawMessage,
           reply: `Yes, we deliver to ${zoneResult.matchedZone.name}. The delivery fee is KES ${zoneResult.feeKES}${thresholdNote}.`,
@@ -584,7 +676,7 @@ export async function handleAIFrontDeskTurn(params: {
         brain.delivery.zones.length > 0
           ? `We currently deliver only to: ${brain.delivery.zones.map((z) => `${z.name} (KES ${z.feeKES})`).join(", ")}.`
           : "Delivery zones have not been configured for that area.";
-      return finalizeTurn({
+      return finishTurn({
         conv,
         rawMessage,
         reply: `We do not currently have delivery configured for ${areaCandidate}. ${configuredZonesList} ${HUMAN_HANDOFF_MESSAGE}`,
@@ -608,7 +700,7 @@ export async function handleAIFrontDeskTurn(params: {
         .map((z) => `${z.name}: KES ${z.feeKES}`)
         .join(", ");
       informationFound.push(`Delivery zones (${brain.delivery.zones.length})`);
-      return finalizeTurn({
+      return finishTurn({
         conv,
         rawMessage,
         reply: `Yes, we offer delivery. Configured delivery zones and fees: ${zoneSummary}.${
@@ -630,7 +722,7 @@ export async function handleAIFrontDeskTurn(params: {
 
     if (brain.delivery.pickupEnabled && !brain.delivery.deliveryEnabled) {
       informationFound.push("Pickup-only fulfilment policy");
-      return finalizeTurn({
+      return finishTurn({
         conv,
         rawMessage,
         reply: `We currently offer customer pickup${brain.business.location ? ` at ${brain.business.location}` : ""}. Delivery is not enabled at this time.`,
@@ -652,7 +744,7 @@ export async function handleAIFrontDeskTurn(params: {
       await recordUnansweredQuestion(businessId, rawMessage);
     }
     informationNotFound.push("Delivery fees & zones");
-    return finalizeTurn({
+    return finishTurn({
       conv,
       rawMessage,
       reply: FALLBACK_UNKNOWN_MESSAGE,
@@ -680,7 +772,7 @@ export async function handleAIFrontDeskTurn(params: {
     const wantsLocation = /\b(mko\s+wapi|where\s+are\s+you\s+located|location|address)\b/i.test(lower);
     if (wantsLocation && brain.business.location) {
       informationFound.push(`Business location: ${brain.business.location}`);
-      return finalizeTurn({
+      return finishTurn({
         conv,
         rawMessage,
         reply: `${brain.business.name} is located at ${brain.business.location}.${
@@ -708,7 +800,7 @@ export async function handleAIFrontDeskTurn(params: {
           : openStatus?.openNow === false
             ? " We are closed now."
             : "";
-      return finalizeTurn({
+      return finishTurn({
         conv,
         rawMessage,
         reply: `${brain.business.name} opening hours: ${openingHoursSummary(brain.business.openingHours) || brain.business.openingHours}.${openClause}${
@@ -731,7 +823,7 @@ export async function handleAIFrontDeskTurn(params: {
       await recordUnansweredQuestion(businessId, rawMessage);
     }
     informationNotFound.push("Opening hours");
-    return finalizeTurn({
+    return finishTurn({
       conv,
       rawMessage,
       reply: FALLBACK_UNKNOWN_MESSAGE,
@@ -758,7 +850,7 @@ export async function handleAIFrontDeskTurn(params: {
     toolsInvoked.push("get_payment_methods");
     if (brain.paymentMethods.isConfigured && brain.paymentMethods.publicInfo) {
       informationFound.push("Public merchant payment instructions");
-      return finalizeTurn({
+      return finishTurn({
         conv,
         rawMessage,
         reply: `Payment details for ${brain.business.name}: ${brain.paymentMethods.publicInfo}.`,
@@ -779,7 +871,7 @@ export async function handleAIFrontDeskTurn(params: {
       await recordUnansweredQuestion(businessId, rawMessage);
     }
     informationNotFound.push("Merchant payment instructions");
-    return finalizeTurn({
+    return finishTurn({
       conv,
       rawMessage,
       reply: FALLBACK_UNKNOWN_MESSAGE,
@@ -801,7 +893,7 @@ export async function handleAIFrontDeskTurn(params: {
   const hasOrderingIntent = /\b(i\s+want|i'd\s+like|i\s+would\s+like|order|buy|add\s+to\s+cart|nataka|naomba|get\s+me)\b/i.test(lower);
   if (hasOrderingIntent && brain.products.length > 0) {
     if (brain.extendedConfig.pauseAllOrdering || !brain.extendedConfig.orderingAllowed) {
-      return finalizeTurn({
+      return finishTurn({
         conv,
         rawMessage,
         reply: `Ordering is temporarily paused for ${brain.business.name}. ${HUMAN_HANDOFF_MESSAGE}`,
@@ -831,7 +923,7 @@ export async function handleAIFrontDeskTurn(params: {
           ? ` It is available as a PRE-ORDER (KES ${oos.priceKES} each). Would you like to place a pre-order instead?`
           : " Would you like us to notify you when it is back in stock?";
       informationFound.push(`Stock status for ${oos.name}: ${oos.stockStatus}`);
-      return finalizeTurn({
+      return finishTurn({
         conv: { ...conv, activeProductId: oos.productId, activeProductName: oos.name },
         rawMessage,
         reply: `${oos.name} is currently out of stock (${oos.stockStatus}) and cannot be sold as an in-stock item.${preOrderNote}`,
@@ -862,7 +954,7 @@ export async function handleAIFrontDeskTurn(params: {
           : "";
 
       informationFound.push(...cartCalc.lineItems.map((l) => `${l.name}: KES ${l.unitPriceKES}`));
-      return finalizeTurn({
+      return finishTurn({
         conv: {
           ...conv,
           pendingCartLines: mergedLines,
@@ -909,7 +1001,7 @@ export async function handleAIFrontDeskTurn(params: {
     const priced = matchedProducts.filter((product) => product.basePriceKES != null || product.variantPriceKES != null);
     if (priced.length > 0) {
       informationFound.push(...priced.map((product) => formatProductPriceLine(product)));
-      return finalizeTurn({
+      return finishTurn({
         conv: {
           ...conv,
           activeProductId: null,
@@ -972,7 +1064,7 @@ export async function handleAIFrontDeskTurn(params: {
           );
         }
         informationNotFound.push(`Variant ${requestedVariantTerm} for ${targetProduct.name}`);
-        return finalizeTurn({
+        return finishTurn({
           conv: {
             ...conv,
             ...explicitProductContext(conv, targetProduct, productFocusPinned),
@@ -1001,7 +1093,7 @@ export async function handleAIFrontDeskTurn(params: {
     );
 
     if (!stockIsConfirmed(targetProduct)) {
-      return finalizeTurn({
+      return finishTurn({
         conv: {
           ...conv,
           ...explicitProductContext(conv, targetProduct, productFocusPinned),
@@ -1032,7 +1124,7 @@ export async function handleAIFrontDeskTurn(params: {
         availability.canPreOrder || brain.extendedConfig.preordersAllowed
           ? ` You can place a PRE-ORDER for ${targetProduct.name} at KES ${authoritativePrice ?? 0}.`
           : "";
-      return finalizeTurn({
+      return finishTurn({
         conv: {
           ...conv,
           ...explicitProductContext(conv, targetProduct, productFocusPinned),
@@ -1053,7 +1145,7 @@ export async function handleAIFrontDeskTurn(params: {
       });
     }
 
-    return finalizeTurn({
+    return finishTurn({
       conv: {
         ...conv,
         ...explicitProductContext(conv, targetProduct, productFocusPinned),
@@ -1085,7 +1177,7 @@ export async function handleAIFrontDeskTurn(params: {
     const productNames = brain.products.slice(0, 5).map((p) => `${p.name} (KES ${(authoritativeUnitPrice(p as any) ?? 0)})`);
     if (productNames.length > 1) {
       informationFound.push("Multiple catalogue items require disambiguation");
-      return finalizeTurn({
+      return finishTurn({
         conv,
         rawMessage,
         reply: `Which item would you like to check? We currently have: ${productNames.join(", ")}.`,
@@ -1120,7 +1212,7 @@ export async function handleAIFrontDeskTurn(params: {
         .map((s) => `${s.title}: KES ${s.priceFrom ?? 0}`);
       const allLines = [...prodLines, ...svcLines];
       informationFound.push(`Catalogue items (${allLines.length})`);
-      return finalizeTurn({
+      return finishTurn({
         conv,
         rawMessage,
         reply: `Here is what ${brain.business.name} offers: ${allLines.join("; ")}. Tell me which item you would like to order or ask about.`,
@@ -1148,7 +1240,7 @@ export async function handleAIFrontDeskTurn(params: {
   if (matchedFaq) {
     toolsInvoked.push("get_faqs");
     informationFound.push(`Approved FAQ: ${matchedFaq.question}`);
-    return finalizeTurn({
+    return finishTurn({
       conv,
       rawMessage,
       reply: matchedFaq.approvedAnswer,
@@ -1173,7 +1265,7 @@ export async function handleAIFrontDeskTurn(params: {
   });
   if (matchedDoc) {
     informationFound.push(`Approved knowledge document: ${matchedDoc.title}`);
-    return finalizeTurn({
+    return finishTurn({
       conv,
       rawMessage,
       reply: matchedDoc.content,
@@ -1218,7 +1310,7 @@ export async function handleAIFrontDeskTurn(params: {
     );
     if (serviceMatch) {
       informationFound.push(`Service: ${serviceMatch.title}`);
-      return finalizeTurn({
+      return finishTurn({
         conv,
         rawMessage,
         reply: `${serviceMatch.title} starts at KES ${serviceMatch.priceFrom ?? 0}.${
@@ -1257,7 +1349,7 @@ export async function handleAIFrontDeskTurn(params: {
       alternatives.length > 0
         ? ` ${alternativeLabel}: ${alternatives.map((p) => `${p.name} (KES ${(authoritativeUnitPrice(p as any) ?? 0)})`).join(", ")}.`
         : "";
-    return finalizeTurn({
+    return finishTurn({
       conv,
       rawMessage,
       reply: `${FALLBACK_UNLISTED_PRODUCT_MESSAGE} ${requestedLabel} is not a configured product.${availableSummary}`,
@@ -1280,7 +1372,7 @@ export async function handleAIFrontDeskTurn(params: {
     await recordUnansweredQuestion(businessId, rawMessage);
   }
   informationNotFound.push(rawMessage);
-  return finalizeTurn({
+  return finishTurn({
     conv,
     rawMessage,
     reply: FALLBACK_UNKNOWN_MESSAGE,
@@ -1315,6 +1407,8 @@ async function finalizeTurn(params: {
   configurationImprovement: string[];
   cartSummary?: AIFrontDeskTurnResult["cartSummary"];
   orderCreated?: unknown;
+  externalMessageId?: string | null;
+  openFollowUpSummary?: string | null;
 }): Promise<AIFrontDeskTurnResult> {
   const now = new Date().toISOString();
   const nextTurns = [
@@ -1332,6 +1426,9 @@ async function finalizeTurn(params: {
     status: params.escalatedToHuman ? "WAITING_FOR_HUMAN" : params.conv.status,
     activeProductId: params.conv.activeProductId,
     activeProductName: params.conv.activeProductName,
+    customerName: params.conv.customerName,
+    customerPhone: params.conv.customerPhone,
+    lastIntent: params.conv.lastIntent,
     pendingCartLines: params.conv.pendingCartLines,
     pendingDeliveryZone: params.conv.pendingDeliveryZone,
     pendingFulfilment: params.conv.pendingFulfilment,
@@ -1340,6 +1437,30 @@ async function finalizeTurn(params: {
     discussedProductIds: params.conv.discussedProductIds,
     productFocusPinned: params.conv.productFocusPinned,
     turns: nextTurns,
+  });
+
+  // Persist durable conversation, chronological turns, and consent-aware cross-channel memory
+  await persistFrontDeskTurn({
+    businessId: params.conv.businessId,
+    externalThreadId: updatedConv.conversationId,
+    channel: updatedConv.channel,
+    customerMessage: params.rawMessage,
+    assistantReply: params.reply,
+    responseType: params.responseType,
+    sourceUsed: params.source,
+    confidence: params.confidence,
+    toolsInvoked: params.toolsInvoked.map(String),
+    escalatedToHuman: params.escalatedToHuman,
+    escalationReason: params.escalatedToHuman ? params.rawMessage : null,
+    conversationStatus: updatedConv.status,
+    customerName: updatedConv.collectedCustomerName || updatedConv.customerName,
+    customerPhone: updatedConv.collectedCustomerPhone || updatedConv.customerPhone,
+    activeProductId: updatedConv.activeProductId,
+    activeProductName: updatedConv.activeProductName,
+    lastIntent: updatedConv.lastIntent,
+    externalMessageId: params.externalMessageId ?? null,
+    preview: params.preview,
+    openFollowUpSummary: params.openFollowUpSummary ?? null,
   });
 
   if (!params.preview) {

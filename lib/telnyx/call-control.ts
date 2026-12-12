@@ -64,6 +64,44 @@ export function getCallControlClient(env: Record<string, string | undefined> = p
   });
 }
 
+export type DialCallParams = {
+  connectionId: string;
+  from: string;
+  to: string;
+  dedupeKey: string;
+  fromDisplayName?: string;
+  timeoutSecs?: number;
+  timeLimitSecs?: number;
+  clientState?: string;
+  streamUrl?: string;
+  retryBaseMs?: number;
+};
+
+export type DialCommandOutcome =
+  | {
+      outcome: "SUCCEEDED";
+      status: number;
+      deduped: boolean;
+      callControlId: string | null;
+      callLegId: string | null;
+      callSessionId: string | null;
+      response: unknown;
+    }
+  | {
+      outcome: "FAILED";
+      status: number | null;
+      deduped: boolean;
+      error: string;
+      response: unknown;
+    }
+  | {
+      outcome: "UNCERTAIN";
+      status: null;
+      deduped: true;
+      error: string;
+      response: unknown;
+    };
+
 export class TelnyxCallControlClient {
   private readonly apiKey: string;
   private readonly baseUrl: string;
@@ -159,6 +197,130 @@ export class TelnyxCallControlClient {
     return { outcome: "FAILED", status: lastStatus, deduped: false, error: lastError || "command failed", response: null };
   }
 
+  /**
+   * Place an outbound call via Telnyx Call Control (`POST /v2/calls`) with durable command
+   * deduplication before network I/O so retries/replays never double-dial a recipient.
+   */
+  async dial(store: VoiceEventStore, params: DialCallParams): Promise<DialCommandOutcome> {
+    const existing = await store.findCommandByDedupeKey(params.dedupeKey);
+    if (existing && existing.status === "SUCCEEDED") {
+      const prior = parseJsonSafe(existing.responsePayload);
+      return {
+        outcome: "SUCCEEDED",
+        status: 200,
+        deduped: true,
+        callControlId: extractDialField(prior, "call_control_id"),
+        callLegId: extractDialField(prior, "call_leg_id"),
+        callSessionId: extractDialField(prior, "call_session_id"),
+        response: prior ?? { dedupeKey: params.dedupeKey, priorStatus: existing.status },
+      };
+    }
+    if (existing && existing.status === "SENT") {
+      return {
+        outcome: "UNCERTAIN",
+        status: null,
+        deduped: true,
+        error: "dial command was sent but never confirmed — remote state unknown",
+        response: { dedupeKey: params.dedupeKey, priorStatus: existing.status },
+      };
+    }
+
+    const payload: Record<string, unknown> = {
+      connection_id: params.connectionId,
+      from: params.from,
+      to: params.to,
+      command_id: params.dedupeKey.slice(0, 128),
+    };
+    if (params.fromDisplayName?.trim()) {
+      payload.from_display_name = params.fromDisplayName.trim().slice(0, 64);
+    }
+    if (typeof params.timeoutSecs === "number" && Number.isFinite(params.timeoutSecs)) {
+      payload.timeout_secs = Math.max(5, Math.min(120, Math.round(params.timeoutSecs)));
+    }
+    if (typeof params.timeLimitSecs === "number" && Number.isFinite(params.timeLimitSecs)) {
+      payload.time_limit_secs = Math.max(30, Math.min(3600, Math.round(params.timeLimitSecs)));
+    }
+    if (params.clientState) {
+      payload.client_state = params.clientState;
+    }
+    if (params.streamUrl) {
+      payload.stream_url = params.streamUrl;
+      payload.stream_track = "both_tracks";
+      payload.stream_codec = "PCMU";
+      payload.stream_bidirectional_mode = "rtp";
+      payload.stream_bidirectional_codec = "PCMU";
+      payload.stream_bidirectional_sampling_rate = 8000;
+      payload.stream_bidirectional_target_legs = "self";
+    }
+
+    const command =
+      existing ??
+      (await store.createCommand({
+        callControlId: `pending:${params.dedupeKey}`,
+        command: "dial",
+        dedupeKey: params.dedupeKey,
+        requestPayload: JSON.stringify(payload),
+      }));
+
+    const path = `${this.baseUrl}/v2/calls`;
+    const headers = {
+      Authorization: `Bearer ${this.apiKey}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    };
+    const base = params.retryBaseMs ?? this.retryBaseMs;
+    let lastError = "";
+    let lastStatus: number | null = null;
+
+    for (let attempt = 1; attempt <= this.maxAttempts; attempt += 1) {
+      await store.updateCommand(command.id, { status: "SENT", attempts: command.attempts + attempt, lastError: null });
+      try {
+        const response = await this.transport("POST", path, payload, headers);
+        lastStatus = response.status;
+        const json = await response.json().catch(() => ({}));
+        if (response.status >= 200 && response.status < 300) {
+          await store.updateCommand(command.id, {
+            status: "SUCCEEDED",
+            responsePayload: JSON.stringify(json).slice(0, 4000),
+          });
+          return {
+            outcome: "SUCCEEDED",
+            status: response.status,
+            deduped: false,
+            callControlId: extractDialField(json, "call_control_id"),
+            callLegId: extractDialField(json, "call_leg_id"),
+            callSessionId: extractDialField(json, "call_session_id"),
+            response: json,
+          };
+        }
+        if (response.status >= 400 && response.status < 500) {
+          const error = extractError(json) || `HTTP ${response.status}`;
+          await store.updateCommand(command.id, {
+            status: "FAILED",
+            lastError: error.slice(0, 500),
+            responsePayload: JSON.stringify(json).slice(0, 4000),
+          });
+          return { outcome: "FAILED", status: response.status, deduped: false, error, response: json };
+        }
+        lastError = extractError(json) || `HTTP ${response.status}`;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : "network error";
+      }
+      if (attempt < this.maxAttempts) {
+        await sleep(base * 2 ** (attempt - 1));
+      }
+    }
+
+    await store.updateCommand(command.id, { status: "FAILED", lastError: lastError.slice(0, 500) });
+    return {
+      outcome: "FAILED",
+      status: lastStatus,
+      deduped: false,
+      error: lastError || "dial command failed",
+      response: null,
+    };
+  }
+
   answer(store: VoiceEventStore, callControlId: string) {
     return this.sendCommand(store, { callControlId, command: "answer", dedupeKey: `answer:${callControlId}` });
   }
@@ -172,22 +334,23 @@ export class TelnyxCallControlClient {
     });
   }
 
-  transfer(store: VoiceEventStore, callControlId: string, to: string) {
+  transfer(store: VoiceEventStore, callControlId: string, to: string, from?: string) {
+    const payload: Record<string, unknown> = { to };
+    if (from?.trim()) payload.from = from.trim();
     return this.sendCommand(store, {
       callControlId,
       command: "transfer",
       dedupeKey: `transfer:${callControlId}:${to}`,
-      payload: { to },
+      payload,
     });
   }
 
   startMediaStream(store: VoiceEventStore, callControlId: string, streamUrl: string) {
-    // Telnyx's bidirectional media-streaming action is `streaming_start` with
-    // `stream_track: "both_tracks"` and `stream_bidirectional_mode: "rtp"` (see the
-    // Telnyx media-streaming docs referenced in the PR review). Exact parameter
-    // confirmation remains a provider-acceptance verification item; the command name and
-    // payload here follow the documented shape rather than the unsupported
-    // `media_stream_start`/`both_track` combination.
+    // Telnyx Call Control v2 `POST /v2/calls/{call_control_id}/actions/streaming_start`
+    // verified against Telnyx's API reference: `stream_track: "both_tracks"`,
+    // `stream_codec: "PCMU"`, `stream_bidirectional_mode: "rtp"`,
+    // `stream_bidirectional_codec: "PCMU"`, `stream_bidirectional_sampling_rate: 8000`,
+    // `stream_bidirectional_target_legs: "self"`.
     return this.sendCommand(store, {
       callControlId,
       command: "streaming_start",
@@ -195,9 +358,11 @@ export class TelnyxCallControlClient {
       payload: {
         stream_url: streamUrl,
         stream_track: "both_tracks",
+        stream_codec: "PCMU",
         stream_bidirectional_mode: "rtp",
-        audio_encoding: "mulaw",
-        sample_rate: 8000,
+        stream_bidirectional_codec: "PCMU",
+        stream_bidirectional_sampling_rate: 8000,
+        stream_bidirectional_target_legs: "self",
       },
     });
   }
@@ -238,6 +403,25 @@ export function buildMediaStreamUrl(baseUrl: string, callControlId: string, secr
 /** Whether an answer-type action may be issued at all for this deployment. */
 export function callControlMayAnswer(env: Record<string, string | undefined> = process.env): boolean {
   return getVoiceReadiness(env as any).canReceiveCalls;
+}
+
+/** Whether an outbound dial action may be issued at all for this deployment (fail-closed). */
+export function callControlMayDial(env: Record<string, string | undefined> = process.env): boolean {
+  return getVoiceReadiness(env as any).outbound.canPlaceCalls;
+}
+
+function parseJsonSafe(raw: string | null | undefined): unknown {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function extractDialField(json: unknown, key: "call_control_id" | "call_leg_id" | "call_session_id"): string | null {
+  const value = (json as any)?.data?.[key];
+  return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
 function extractError(json: any): string {
