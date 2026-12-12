@@ -106,7 +106,7 @@ describe("M11 #418 request-scoped dedup (metadata + body share one load)", () =>
 
 describe("M11 #418 metadata gate: generateMetadata shares the body's data load", () => {
   const pageFiles: Array<[string, string]> = [
-    ["app/b/[slug]/page.tsx", "loadStorefront"],
+    ["app/b/[slug]/page.tsx", "getDefaultOpenPageSiteCached"],
     ["app/b/[slug]/shop/page.tsx", "loadStorefront"],
     ["app/b/[slug]/item/[id]/page.tsx", "loadStorefront"],
     ["app/b/[slug]/book/page.tsx", "loadStorefront"],

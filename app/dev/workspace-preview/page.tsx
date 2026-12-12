@@ -166,7 +166,7 @@ export default function WorkspaceDesignPreviewPage() {
                   plan={plan}
                   includes={PLAN_INCLUDES[plan.key] ?? []}
                   badge={PLAN_BADGES[plan.key]}
-                  blurb={plan.key === "INTERACTIVE_BUSINESS" ? "Build, edit and preview your interactive business website." : null}
+                  blurb={plan.key === "INTERACTIVE_BUSINESS" ? "Build, edit, and preview your Website Studio website." : null}
                   href="#checkout"
                   current={plan.key === "MONTHLY"}
                 />

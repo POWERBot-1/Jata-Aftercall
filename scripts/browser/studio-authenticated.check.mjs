@@ -247,8 +247,8 @@ async function clickText(page, selector, text, exact = true) {
   await handle.click();
   await handle.dispose();
 }
-async function snapshot(businessId) {
-  return prisma.businessExperience.findUniqueOrThrow({ where: { businessId } });
+async function snapshot(websiteId) {
+  return prisma.openPageSiteDocument.findUniqueOrThrow({ where: { websiteId } });
 }
 async function waitForOpenPageVersion(websiteId, expectedVersion, timeoutMs = 15000) {
   const deadline = Date.now() + timeoutMs;
@@ -314,26 +314,7 @@ async function openPageEditorUI(page, fixture) {
   check(`${fixture.category}: native OpenPage draft preview renders saved headline/noindex`, nativePreview.marker && nativePreview.noindex && nativePreview.notice, JSON.stringify(nativePreview));
   fixture.openPageDraftVersion = second.draftVersion;
 }
-async function patch(page, fixture, change) {
-  const prior = await snapshot(fixture.id);
-  const response = await api(page, "/api/experience", "PATCH", { businessId: fixture.id, expectedDraftVersion: prior.draftVersion, ...change });
-  check(`${fixture.category}: authenticated guarded edit`, response.status === 200);
-  const next = await snapshot(fixture.id);
-  check(`${fixture.category}: monotonic draft revision`, next.draftVersion > prior.draftVersion);
-  return next;
-}
-async function publishUI(page, fixture, expectedStatus) {
-  const current = await snapshot(fixture.id);
-  const response = await api(page, "/api/experience/publish", "POST", {
-    businessId: fixture.id,
-    expectedDraftVersion: current.draftVersion,
-  });
-  const detail = JSON.stringify(response.body ?? null).slice(0, 600);
-  check(`${fixture.category}: authenticated publish endpoint returns ${expectedStatus}`, response.status === expectedStatus,
-    `status=${response.status}, draftVersion=${current.draftVersion}, body=${detail}`);
-  return response.body;
-}
-async function publishNativeOpenPageUI(page, fixture, action = "publish") {
+async function publishNativeOpenPageUI(page, fixture, action = "publish", expectedStatus = 200) {
   const current = await prisma.openPageSiteDocument.findUniqueOrThrow({ where: { websiteId: fixture.studioWebsiteId } });
   const response = await api(page, "/api/studio/openpage/publish", "POST", {
     websiteId: fixture.studioWebsiteId,
@@ -342,17 +323,14 @@ async function publishNativeOpenPageUI(page, fixture, action = "publish") {
     action,
   });
   const detail = JSON.stringify(response.body ?? null).slice(0, 700);
-  check(`${fixture.category}: native OpenPage ${action} endpoint`, response.status === 200,
+  check(`${fixture.category}: native OpenPage ${action} endpoint returns ${expectedStatus}`, response.status === expectedStatus,
     `status=${response.status}, draftVersion=${current.draftVersion}, publishedVersion=${current.publishedVersion}, body=${detail}`);
   return response.body;
 }
-
 async function preview(page, fixture, marker) {
-  const stored = await snapshot(fixture.id);
-  const storedDraft = JSON.parse(stored.draftJson);
+  const stored = await snapshot(fixture.studioWebsiteId);
   check(`${fixture.category}: preview marker exists in authoritative draft`,
-    [storedDraft.brand?.tagline, storedDraft.brand?.description, ...storedDraft.sections.map((section) => section.title), ...storedDraft.sections.map((section) => section.subtitle)]
-      .some((value) => typeof value === "string" && value.includes(marker)),
+    stored.draftJson.includes(marker),
     `draftVersion=${stored.draftVersion}; marker=${marker}`);
   await page.goto(`${origin}/dashboard/businesses/${fixture.id}/preview`, { waitUntil: "networkidle0" });
   for (const [device, width] of [["Mobile", 390], ["Desktop", 1280]]) {
@@ -393,43 +371,11 @@ async function preview(page, fixture, marker) {
       state.width >= (device === "Mobile" ? 380 : 1000) && Math.abs(state.width - state.frameWidth) <= 1 && !state.overflow, JSON.stringify(state));
   }
 }
-async function recipeUI(page, fixture, label, detail, enabled) {
-  const prior = await snapshot(fixture.id);
-  const document = JSON.parse(prior.draftJson);
-  const section = document.sections.find((entry) => entry.id === fixture.recipeSectionId);
-  const recipe = section.config.businessRecipe;
-  const details = new Set(recipe.details || []);
-  if (enabled) details.add(fixture.recipeField); else details.delete(fixture.recipeField);
-  const response = await api(page, "/api/experience", "PATCH", {
-    businessId: fixture.id, expectedDraftVersion: prior.draftVersion, op: "update",
-    sectionId: fixture.recipeSectionId,
-    patch: { config: { businessRecipe: { ...recipe, details: [...details] } } },
-  });
-  check(`${fixture.category}: authenticated recipe detail save ${enabled ? "on" : "off"}`, response.status === 200);
-  const saved = await snapshot(fixture.id);
-  const updated = JSON.parse(saved.draftJson).sections.find((entry) => entry.id === fixture.recipeSectionId);
-  check(`${fixture.category}: recipe v1 detail persists without publication`, updated.config.businessRecipe.version === 1 && updated.config.businessRecipe.details.includes(fixture.recipeField) === enabled && saved.publishedJson === null);
-}
-async function recipeLayoutUI(page, fixture, label, layoutValue) {
-  const prior = await snapshot(fixture.id);
-  const document = JSON.parse(prior.draftJson);
-  const section = document.sections.find((entry) => entry.id === fixture.recipeSectionId);
-  const recipe = section.config.businessRecipe;
-  const response = await api(page, "/api/experience", "PATCH", {
-    businessId: fixture.id, expectedDraftVersion: prior.draftVersion, op: "update",
-    sectionId: fixture.recipeSectionId,
-    patch: { config: { businessRecipe: { ...recipe, layout: layoutValue } } },
-  });
-  check(`${fixture.category}: authenticated recipe layout save`, response.status === 200);
-  const saved = await snapshot(fixture.id);
-  const updated = JSON.parse(saved.draftJson).sections.find((entry) => entry.id === fixture.recipeSectionId);
-  check(`${fixture.category}: recipe v1 registered layout persists without publication`, updated.config.businessRecipe.version === 1 &&
-    updated.config.businessRecipe.layout === layoutValue && saved.publishedJson === null);
-}
 async function publicState(page, fixture, marker, visible, suffix = "") {
   await page.goto(`${origin}/b/${fixture.slug}${suffix}`, { waitUntil: "networkidle0" });
   const state = await page.evaluate((marker) => ({ found: document.body.textContent.includes(marker),
-    preview: Boolean(document.querySelector(".eb-preview-banner")), root: Boolean(document.querySelector(".eb-scope")) }), marker);
+    preview: document.body.textContent.includes("Draft preview — only authorized business members can see this page."),
+    root: Boolean(document.querySelector('[data-openpage-public="true"]')) }), marker);
   check(`${fixture.category}: customer ${visible ? "sees" : "cannot see"} ${suffix ? "draft-query " : ""}content`, state.found === visible && !state.preview && (!visible || state.root));
 }
 async function cleanup() {
@@ -445,6 +391,9 @@ async function cleanup() {
     });
     const websiteIds = websites.map((website) => website.id);
     if (websiteIds.length) {
+      await prisma.openPageSiteRevision.deleteMany({ where: { websiteId: { in: websiteIds } } });
+      await prisma.openPageSitePublication.deleteMany({ where: { websiteId: { in: websiteIds } } });
+      await prisma.openPageSiteDocument.deleteMany({ where: { websiteId: { in: websiteIds } } });
       await prisma.studioWebsiteDraftRevision.deleteMany({ where: { websiteId: { in: websiteIds } } });
       await prisma.studioWebsiteVersion.deleteMany({ where: { websiteId: { in: websiteIds } } });
       await prisma.studioWebsiteContent.deleteMany({ where: { websiteId: { in: websiteIds } } });
@@ -522,8 +471,13 @@ try {
   await visitor.emulateTimezone("Africa/Nairobi");
   await visitor.setViewport({ width: 360, height: 740, isMobile: true, hasTouch: true });
   await visitor.goto(`${origin}/login`, { waitUntil: "networkidle0" });
-  const anonymous = await api(visitor, "/api/experience?businessId=unknown");
+  const anonymous = await api(visitor, "/api/studio/openpage/document?websiteId=unknown");
   check("anonymous private API refused", anonymous.status === 401);
+  const retiredExp = await api(visitor, "/api/experience?businessId=unknown");
+  const retiredHealth = await api(visitor, "/api/studio/health?businessId=unknown");
+  const retiredSites = await api(visitor, "/api/studio/websites?businessId=unknown");
+  check("retired legacy Studio APIs return 404", retiredExp.status === 404 && retiredHealth.status === 404 && retiredSites.status === 404,
+    `experience=${retiredExp.status}, health=${retiredHealth.status}, websites=${retiredSites.status}`);
 
   for (const [category, itemName, price] of [["retail", "QA cotton tote", 650], ["food", "QA coastal lunch", 850], ["salon", "QA hair appointment", 1200], ["professional", "QA advisory request", null], ["technical", "QA technical visit", null], ["farm", "QA farm produce", 300]]) {
     const ownerContext = await browser.createBrowserContext();
@@ -572,15 +526,10 @@ try {
       fixture.consultationId = consultation.body?.service?.id;
       check(`${category}: actual fixed consultation write, not a dummy Product`, consultation.status === 201 && Boolean(fixture.consultationId));
     }
-    const seeded = await api(ownerPage, "/api/experience", "POST", { businessId: fixture.id, categoryKey: category });
-    check(`${category}: safe structured creation through HTTP (201)`, seeded.status === 201 && seeded.body?.document?.version === 2 && Boolean(seeded.body.document.artDirection), `status=${seeded.status}, format=${seeded.body?.document?.version ?? "missing"}`);
-    const recipeSection = seeded.body.document?.sections.find((section) => section.type === recipeSpec.section);
-    fixture.recipeSectionId = recipeSection?.id;
-    check(`${category}: registered category recipe is seeded with real catalogue source`, recipeSection?.config?.businessRecipe?.key === recipeSpec.key && recipeSection.config.businessRecipe.version === 1);
-    await patch(ownerPage, fixture, { brand: { heroImageUrl: `${origin}/dev/motion-asset.svg`, tagline: `QA first ${category} ${runId}` },
-      document: { ...seeded.body.document, renderPreference: "lite", brand: { ...seeded.body.document.brand, heroImageUrl: `${origin}/dev/motion-asset.svg`, tagline: `QA first ${category} ${runId}` } } });
-    const before = await snapshot(fixture.id);
-    check(`${category}: draft not automatically published`, before.publishedJson === null && before.status === "DRAFT");
+    // Unpaid preview-before-payment journey: create, edit, save, and privately preview BEFORE paying.
+    await openPageEditorUI(ownerPage, fixture);
+    const before = await snapshot(fixture.studioWebsiteId);
+    check(`${category}: draft not automatically published`, before.publishedJson === null && before.publishedVersion === 0);
     if (enquiryCategory) {
       const draftRequest = await api(visitor, "/api/storefront/enquiry", "POST", { slug: fixture.slug, serviceId: fixture.itemId, customerName: "QA Draft requester", customerPhone: "0700111222", idempotencyKey: `draft-${runId}-request-123` });
       const draftLeads = await prisma.aIQualityEvent.count({ where: { businessId: fixture.id, eventType: "LEAD_GENERAL_INQUIRY" } });
@@ -590,38 +539,23 @@ try {
       await ownerPage.goto(`${origin}/b/${fixture.slug}/enquire?service=${fixture.itemId}`, { waitUntil: "networkidle0" });
       check(`${category}: owned draft enquiry form is readable/noindex but submission disabled`, await ownerPage.$eval('form[data-enquiry-form] button[type="submit"]', (button) => button.disabled) && await ownerPage.$eval('meta[name="robots"]', (element) => element.content.includes("noindex")));
     }
-    await publicState(visitor, fixture, `QA first ${category} ${runId}`, false, "?preview=draft");
-    const refused = await publishUI(ownerPage, fixture, 403);
-    check(`${category}: unpaid refusal is financial, not an incomplete fixture`, refused.requires === "PAYMENT" && (await snapshot(fixture.id)).publishedJson === null);
+    await publicState(visitor, fixture, `QA OpenPage ${category} ${runId}`, false, "?preview=draft");
+    await preview(ownerPage, fixture, `QA OpenPage ${category} ${runId}`);
+    const refused = await publishNativeOpenPageUI(ownerPage, fixture, "publish", 403);
+    check(`${category}: unpaid refusal is financial, not an incomplete fixture`,
+      refused?.code === "website_studio_entitlement_required" && (await snapshot(fixture.studioWebsiteId)).publishedJson === null);
 
-    // The retired section editor is not exercised as a second Website Studio. Keep this
-    // compatibility regression focused on the existing public Experience renderer; native
-    // OpenPage editor/autosave is covered by its own browser acceptance.
-    const description = `QA edited ${category} ${runId}`;
-    await patch(ownerPage, fixture, { brand: { description } });
-    let edited = await snapshot(fixture.id);
-    check(`${category}: saved compatibility content and draft revision persist`, JSON.parse(edited.draftJson).brand.description === description && edited.draftVersion > before.draftVersion);
-    const stale = await api(ownerPage, "/api/experience", "PATCH", { businessId: fixture.id, expectedDraftVersion: before.draftVersion, brand: { tagline: "STALE MUST NEVER WIN" } });
-    check(`${category}: stale edit refused without overwrite`, stale.status === 409 && stale.body.code === "draft_version_conflict" && (await snapshot(fixture.id)).draftJson === edited.draftJson);
-    const invalidRecipeBefore = await snapshot(fixture.id);
-    const invalidRecipe = await api(ownerPage, "/api/experience", "PATCH", { businessId: fixture.id, expectedDraftVersion: invalidRecipeBefore.draftVersion,
-      op: "update", sectionId: fixture.recipeSectionId, patch: { config: { businessRecipe: { version: 99, key: recipeSpec.key, details: ["price"] } } } });
-    check(`${category}: raw unsupported recipe/authority config refused without overwrite`, invalidRecipe.status === 400 && (await snapshot(fixture.id)).draftJson === invalidRecipeBefore.draftJson);
-    await recipeUI(ownerPage, fixture, recipeSpec.label, recipeSpec.detail, false);
-    await preview(ownerPage, fixture, `QA first ${category} ${runId}`);
-    check(`${category}: private preview faithfully hides owner-disabled recipe fact`, !(await ownerPage.$eval('iframe[title="Draft preview"]', (iframe) => iframe.contentDocument.body.textContent)).includes(recipeSpec.fact));
-    await recipeUI(ownerPage, fixture, recipeSpec.label, recipeSpec.detail, true);
-    await preview(ownerPage, fixture, `QA first ${category} ${runId}`);
-    check(`${category}: private preview faithfully shows owner-enabled recipe fact`, (await ownerPage.$eval('iframe[title="Draft preview"]', (iframe) => iframe.contentDocument.body.textContent)).includes(recipeSpec.fact));
-    await recipeLayoutUI(ownerPage, fixture, recipeSpec.label, recipeSpec.layout);
-    await preview(ownerPage, fixture, `QA first ${category} ${runId}`);
-    check(`${category}: private preview faithfully applies owner-selected registered recipe layout`,
-      await ownerPage.$eval('iframe[title="Draft preview"]', (iframe, layout) => Boolean(iframe.contentDocument.querySelector(`[data-recipe-presentation="${layout}"]`)), recipeSpec.layout));
-    edited = await snapshot(fixture.id); // the actually reviewed post-recipe UI revision, not the earlier design-only snapshot
+    // Optimistic concurrency guard: stale draft version must return 409 without overwriting.
+    const stale = await api(ownerPage, "/api/studio/openpage/document", "PUT", {
+      websiteId: fixture.studioWebsiteId,
+      expectedDraftVersion: before.draftVersion - 1,
+      config: JSON.parse(before.draftJson),
+    });
+    check(`${category}: stale edit refused without overwrite`, stale.status === 409 && stale.body?.code === "openpage_draft_version_conflict" && (await snapshot(fixture.studioWebsiteId)).draftJson === before.draftJson);
     const persistedItem = serviceCategory ? await prisma.service.findUniqueOrThrow({ where: { id: fixture.itemId } }) : await prisma.product.findUniqueOrThrow({ where: { id: fixture.itemId } });
-    check(`${category}: recipe editing does not alter authoritative prices or require dummy rows`, (serviceCategory ? persistedItem.priceFrom : persistedItem.basePriceKES) === price &&
+    check(`${category}: Website Studio editing does not alter authoritative prices or require dummy rows`, (serviceCategory ? persistedItem.priceFrom : persistedItem.basePriceKES) === price &&
       (!serviceCategory || await prisma.product.count({ where: { businessId: fixture.id } }) === 0));
-    check(`${category}: preview does not publish`, (await snapshot(fixture.id)).publishedJson === null);
+    check(`${category}: preview does not publish`, (await snapshot(fixture.studioWebsiteId)).publishedJson === null);
 
     // Test-only database entitlement, explicitly NOT a Paystack verification/settlement claim.
     await prisma.payment.create({ data: { businessId: fixture.id, userId: fixture.ownerId, planId: plan.id, reference: `QA-ENT-${category}-${runId}`,
@@ -629,31 +563,17 @@ try {
     await prisma.subscription.create({ data: { businessId: fixture.id, userId: fixture.ownerId, planId: plan.id, status: "ACTIVE",
       startAt: new Date(), expiresAt: new Date(Date.now() + 86400000 * 30), graceUntil: new Date(Date.now() + 86400000 * 33) } });
     await prisma.business.update({ where: { id: fixture.id }, data: { status: "ACTIVE" } });
-    const entitled = await api(ownerPage, `/api/experience?businessId=${fixture.id}`);
-    check(`${category}: synthetic stored entitlement recognized`, entitled.body?.entitlement?.entitled === true && entitled.body?.validation?.ready === true,
-      `status=${entitled.status}, entitled=${Boolean(entitled.body?.entitlement?.entitled)}, failed=${(entitled.body?.validation?.checks ?? []).filter((item) => item.status === "fail").map((item) => item.id).join(",")}`);
-    await openPageEditorUI(ownerPage, fixture);
-    const published = await publishUI(ownerPage, fixture, 200);
-    // The existing publication validator omits only the draft editing timestamp. Every content field must match.
-    const reviewedDocument = JSON.parse(edited.draftJson);
-    delete reviewedDocument.updatedAt;
-    const savedPublication = await snapshot(fixture.id);
-    const savedVersion = await prisma.experienceVersion.findUnique({ where: { businessId_version: { businessId: fixture.id, version: edited.draftVersion } } });
-    check(`${category}: exact reviewed content/version published and snapshotted`, published.published === true &&
-      savedPublication.publishedJson === JSON.stringify(reviewedDocument) && savedPublication.draftJson === edited.draftJson &&
-      savedPublication.publishedVersion === edited.draftVersion && savedPublication.draftVersion === edited.draftVersion &&
-      savedVersion?.snapshotJson === savedPublication.publishedJson && await prisma.experienceVersion.count({ where: { businessId: fixture.id } }) === 1,
-      `review=${edited.draftVersion}, published=${savedPublication.publishedVersion}, history=${savedVersion?.version ?? "missing"}`);
-    await publicState(visitor, fixture, `QA first ${category} ${runId}`, true);
-    const lite = await visitor.evaluate(() => ({ mode: document.querySelector(".eb-scope")?.getAttribute("data-render-mode"),
-      lazy: performance.getEntriesByType("resource").some((entry) => /motion.*mini|three-product-viewer/.test(entry.name)) }));
-    check(`${category}: explicit Lite customer page has no Motion/Three download`, lite.mode === "lite" && !lite.lazy);
-    signatures.push({ category, signature: await visitor.evaluate(() => ({
-      hero: (document.querySelector(".eb-hero")?.className ?? "").split(" ").filter(Boolean).sort().join(" "),
-      body: document.querySelector(".eb-family-body")?.getAttribute("data-composition"),
-      catalogue: document.querySelector("[data-catalogue-layout]")?.getAttribute("data-catalogue-layout"),
-      recipe: document.querySelector("[data-business-recipe]")?.getAttribute("data-business-recipe"),
-    })) });
+    const entitled = await api(ownerPage, `/api/studio/openpage/document?websiteId=${encodeURIComponent(fixture.studioWebsiteId)}`);
+    check(`${category}: synthetic stored entitlement recognized`, entitled.status === 200 && entitled.body?.website?.entitled === true,
+      `status=${entitled.status}, entitled=${Boolean(entitled.body?.website?.entitled)}`);
+    const published = await publishNativeOpenPageUI(ownerPage, fixture, "publish", 200);
+    const savedPublication = await snapshot(fixture.studioWebsiteId);
+    const savedVersion = await prisma.openPageSitePublication.findUnique({ where: { websiteId_version: { websiteId: fixture.studioWebsiteId, version: published.version } } });
+    check(`${category}: native OpenPage publication is an immutable exact-draft snapshot`, published.published === true &&
+      savedPublication.publishedJson === before.draftJson && savedPublication.draftJson === before.draftJson &&
+      savedPublication.publishedVersion === 1 && savedVersion?.snapshotJson === savedPublication.publishedJson,
+      `published=${savedPublication.publishedVersion}, history=${savedVersion?.version ?? "missing"}`);
+    await publicState(visitor, fixture, `QA OpenPage ${category} ${runId}`, true);
     const noJS = await pageFor(visitorContext);
     await noJS.setViewport({ width: 360, height: 740 }); await noJS.setJavaScriptEnabled(false);
     await noJS.goto(`${origin}/b/${fixture.slug}/item/${fixture.itemId}`, { waitUntil: "networkidle0" });
@@ -665,16 +585,11 @@ try {
     const recipeStatic = await noJS.evaluate(() => ({ text: document.querySelector("main")?.textContent,
       key: document.querySelector('[data-business-recipe]')?.getAttribute('data-business-recipe'),
       overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 2 }));
-    check(`${category}: no-JS mobile recipe/correct facts readable without overflow`, recipeStatic.key === recipeSpec.key && recipeStatic.text?.includes(itemName) && recipeStatic.text?.includes(recipeSpec.fact) && !recipeStatic.overflow);
-    check(`${category}: no-JS mobile owner-selected recipe presentation`, await noJS.$eval('[data-recipe-presentation]', (element) => element.getAttribute('data-recipe-presentation')) === recipeSpec.layout);
+    check(`${category}: no-JS mobile storefront catalogue readable without overflow`, Boolean(recipeStatic.key) && recipeStatic.text?.includes(itemName) && !recipeStatic.overflow);
     await noJS.close();
-    const links = await visitor.evaluate(() => [...document.querySelectorAll("a")].map((link) => link.getAttribute("href")));
-    check(`${category}: real tenant call/WhatsApp/directions paths`, links.some((link) => link?.startsWith("tel:")) && links.some((link) => link?.startsWith("https://wa.me/")) && links.some((link) => /maps|google.com/.test(link || "")));
 
     await visitor.goto(`${origin}/b/${fixture.slug}/shop`, { waitUntil: "networkidle0" });
-    check(`${category}: customer catalogue has functional category recipe and real fact`, await visitor.$eval('[data-business-recipe]', (element) => element.getAttribute('data-business-recipe')) === recipeSpec.key &&
-      (await visitor.evaluate(() => document.querySelector("main").textContent)).includes(recipeSpec.fact));
-    check(`${category}: published owner-selected recipe presentation`, await visitor.$eval('[data-recipe-presentation]', (element) => element.getAttribute('data-recipe-presentation')) === recipeSpec.layout);
+    check(`${category}: customer catalogue renders real scoped items`, (await visitor.evaluate(() => document.querySelector("main").textContent)).includes(itemName));
     if (serviceCategory) {
       check(`${category}: no irrelevant stock/cart assumptions in service recipe`, !(await visitor.evaluate(() => document.querySelector("main").textContent)).includes("In stock only") && await visitor.$(enquiryCategory ? '[data-recipe-action="enquire"] a' : '[data-recipe-action="book"] a'));
       await clickText(visitor, 'button', '30 min or less');
@@ -695,16 +610,25 @@ try {
     await visitor.waitForSelector('[data-recipe-item]');
     check(`${category}: actual search/no-match/recovery preserves owned item and price`, (await visitor.evaluate(() => document.querySelector("main").textContent)).includes(itemName));
 
-    // Editing and even owner preview cannot replace an already-live snapshot.
-    const liveJson = (await snapshot(fixture.id)).publishedJson;
-    await patch(ownerPage, fixture, { brand: { tagline: `QA unpublished ${category} ${runId}` } });
-    // Legacy Experience draft preview was verified before native OpenPage activation; native preview is tested above.
-    await publicState(visitor, fixture, `QA unpublished ${category} ${runId}`, false, "?preview=draft");
-    check(`${category}: preview/live snapshot isolation`, (await snapshot(fixture.id)).publishedJson === liveJson);
-    const versions = await api(ownerPage, `/api/experience/versions?businessId=${fixture.id}`);
-    const current = await snapshot(fixture.id);
-    const restored = await api(ownerPage, "/api/experience/versions", "POST", { businessId: fixture.id, version: versions.body.versions[0].version, expectedDraftVersion: current.draftVersion });
-    check(`${category}: published restore is draft-only/monotonic`, restored.status === 200 && (await snapshot(fixture.id)).draftVersion > current.draftVersion && (await snapshot(fixture.id)).publishedJson === liveJson);
+    // Draft edit after publish stays isolated from live snapshot; draft rollback is monotonic & draft-only.
+    const liveJson = (await snapshot(fixture.studioWebsiteId)).publishedJson;
+    const draftAfterPub = JSON.parse(liveJson);
+    const unpublishedMarker = `QA unpublished ${category} ${runId}`;
+    draftAfterPub.pages[0].blocks[0].props.subheadline = unpublishedMarker;
+    const draftSave = await api(ownerPage, "/api/studio/openpage/document", "PUT", {
+      websiteId: fixture.studioWebsiteId,
+      expectedDraftVersion: savedPublication.draftVersion,
+      config: draftAfterPub,
+    });
+    check(`${category}: post-publish draft edit saves without mutating live`, draftSave.status === 200 && (await snapshot(fixture.studioWebsiteId)).publishedJson === liveJson);
+    await publicState(visitor, fixture, unpublishedMarker, false, "?preview=draft");
+    const restored = await api(ownerPage, "/api/studio/openpage/rollback", "POST", {
+      websiteId: fixture.studioWebsiteId,
+      targetDraftVersion: savedPublication.draftVersion,
+      expectedDraftVersion: draftSave.body.draftVersion,
+    });
+    check(`${category}: draft rollback is monotonic and preserves live snapshot`, restored.status === 200 && (await snapshot(fixture.studioWebsiteId)).draftVersion > draftSave.body.draftVersion && (await snapshot(fixture.studioWebsiteId)).publishedJson === liveJson);
+    fixture.openPageDraftVersion = (await snapshot(fixture.studioWebsiteId)).draftVersion;
 
     await visitor.goto(`${origin}/b/${fixture.slug}/item/${fixture.itemId}`, { waitUntil: "networkidle0" });
     check(`${category}: live item reads real scoped catalogue`, (await visitor.$eval("main", (element) => element.textContent)).includes(itemName));
@@ -843,20 +767,12 @@ try {
   await visitor.emulateTimezone("Africa/Nairobi");
 
   const [first, second, salon, professional, technical] = created;
-  const foreignBefore = await snapshot(second.id);
+  const foreignBefore = await snapshot(second.studioWebsiteId);
   for (const [path, method, body] of [
-    [`/api/experience?businessId=${second.id}`, "GET"],
-    ["/api/experience", "PATCH", { businessId: second.id, expectedDraftVersion: foreignBefore.draftVersion, brand: { tagline: "FOREIGN MUST NEVER WIN" } }],
-    ["/api/experience", "PATCH", { businessId: second.id, expectedDraftVersion: foreignBefore.draftVersion, op: "update", sectionId: second.recipeSectionId,
-      patch: { config: { businessRecipe: { version: 1, key: second.recipeKey, details: [] } } } }],
-    ["/api/experience/publish", "POST", { businessId: second.id, expectedDraftVersion: foreignBefore.draftVersion }],
-    [`/api/experience/versions?businessId=${second.id}`, "GET"],
-    [`/api/experience/history?businessId=${second.id}`, "GET"],
-    [`/api/studio/health?businessId=${second.id}`, "GET"],
     [`/api/studio/openpage/document?websiteId=${second.studioWebsiteId}`, "GET"],
-    ["/api/studio/openpage/document", "PUT", { websiteId: second.studioWebsiteId, expectedDraftVersion: second.openPageDraftVersion, config: JSON.parse((await prisma.openPageSiteDocument.findUniqueOrThrow({ where: { websiteId: second.studioWebsiteId } })).draftJson) }],
-    ["/api/studio/openpage/publish", "POST", { websiteId: second.studioWebsiteId, expectedDraftVersion: second.openPageDraftVersion, expectedPublishedVersion: 0 }],
-    ["/api/studio/openpage/rollback", "POST", { websiteId: second.studioWebsiteId, targetVersion: 1, expectedDraftVersion: second.openPageDraftVersion, expectedPublishedVersion: 0 }],
+    ["/api/studio/openpage/document", "PUT", { websiteId: second.studioWebsiteId, expectedDraftVersion: second.openPageDraftVersion, config: JSON.parse(foreignBefore.draftJson) }],
+    ["/api/studio/openpage/publish", "POST", { websiteId: second.studioWebsiteId, expectedDraftVersion: second.openPageDraftVersion, expectedPublishedVersion: foreignBefore.publishedVersion }],
+    ["/api/studio/openpage/rollback", "POST", { websiteId: second.studioWebsiteId, targetVersion: 1, expectedDraftVersion: second.openPageDraftVersion, expectedPublishedVersion: foreignBefore.publishedVersion }],
     [`/api/bookings?businessId=${salon.id}`, "GET"],
     [`/api/storefront/enquiry?businessId=${professional.id}`, "GET"],
     [`/api/storefront/enquiry?businessId=${technical.id}`, "GET"],
@@ -864,70 +780,42 @@ try {
     const response = await api(first.ownerPage, path, method, body);
     check(`cross-tenant ${method} ${path.split("?")[0]} refused`, response.status === 403 && !response.body?.document && !response.body?.versions && !response.body?.bookings && !response.body?.revisions && !response.body?.report && !response.body?.enquiries);
   }
-  check("cross-tenant attempts do not mutate foreign draft/live", JSON.stringify(await snapshot(second.id)) === JSON.stringify(foreignBefore));
+  check("cross-tenant attempts do not mutate foreign draft/live", JSON.stringify(await snapshot(second.studioWebsiteId)) === JSON.stringify(foreignBefore));
   await first.ownerPage.goto(`${origin}/dashboard/businesses/${second.id}/studio`, { waitUntil: "networkidle0" });
   const foreignPage = await first.ownerPage.evaluate(() => ({ text: document.body.textContent,
     editor: Boolean(document.querySelector(".openpage-editor-root")), noindex: document.querySelector('meta[name="robots"]')?.content.includes("noindex") }));
   check("foreign owner workspace is not-found/noindex and does not leak its design", foreignPage.noindex && foreignPage.text.includes("could not be found") && !foreignPage.text.includes(second.itemName) && !foreignPage.editor);
   await publicState(first.ownerPage, second, `QA unpublished ${second.category} ${runId}`, false, "?preview=draft");
-  const archGroups = new Map();
-  for (const entry of signatures) {
-    const key = JSON.stringify(entry.signature);
-    archGroups.set(key, [...(archGroups.get(key) ?? []), entry.category]);
-  }
-  check("representative business types have distinct rendered information architectures (not palette/family labels)",
-    archGroups.size === signatures.length,
-    `distinct=${archGroups.size}/${signatures.length}; groups=${JSON.stringify([...archGroups.values()])}`);
 
-  // Exercise the actual native OpenPage publication lifecycle after legacy Experience compatibility
-  // has been verified. Unpublishing OpenPage must restore the still-published legacy fallback.
-  const legacyMarker = `QA first ${first.category} ${runId}`;
-  const nativeBefore = await prisma.openPageSiteDocument.findUniqueOrThrow({ where: { websiteId: first.studioWebsiteId } });
-  const nativePublished = await publishNativeOpenPageUI(first.ownerPage, first, "publish");
-  const nativeSnapshot = await prisma.openPageSitePublication.findUnique({
-    where: { websiteId_version: { websiteId: first.studioWebsiteId, version: nativePublished.version } },
-  });
-  const nativeAfterPublish = await prisma.openPageSiteDocument.findUniqueOrThrow({ where: { websiteId: first.studioWebsiteId } });
-  const nativeSiteAfterPublish = await prisma.studioWebsite.findUniqueOrThrow({ where: { id: first.studioWebsiteId } });
-  check("native OpenPage publication is an immutable exact-draft snapshot",
-    nativePublished.published === true && nativeAfterPublish.publishedJson === nativeBefore.draftJson &&
-      nativeAfterPublish.publishedVersion === 1 && nativeSnapshot?.snapshotJson === nativeBefore.draftJson &&
-      nativeSiteAfterPublish.status === "PUBLISHED");
-  await visitor.goto(`${origin}/b/${first.slug}`, { waitUntil: "networkidle0" });
-  const nativePublicState = await visitor.evaluate((marker) => ({
-    native: document.querySelector('[data-openpage-public="true"]') !== null,
-    marker: document.body.textContent.includes(marker),
-    legacy: document.querySelector(".eb-scope") !== null,
-  }), `QA OpenPage ${first.category} ${runId}`);
-  check("public business route renders the published native OpenPage document",
-    nativePublicState.native && nativePublicState.marker && !nativePublicState.legacy, JSON.stringify(nativePublicState));
-
-  const nativeUnpublished = await publishNativeOpenPageUI(first.ownerPage, first, "unpublish");
-  const legacyFallbackBusiness = await prisma.business.findUniqueOrThrow({ where: { id: first.id }, select: { isPublished: true } });
-  const legacyFallbackExperience = await prisma.businessExperience.findUniqueOrThrow({ where: { businessId: first.id }, select: { status: true } });
+  // Unpublish canonical Website Studio site and confirm public visibility is cleanly taken down
+  const nativeUnpublished = await publishNativeOpenPageUI(first.ownerPage, first, "unpublish", 200);
   const nativeSiteAfterUnpublish = await prisma.studioWebsite.findUniqueOrThrow({ where: { id: first.studioWebsiteId } });
-  check("native OpenPage unpublish preserves the published legacy fallback",
-    nativeUnpublished.published === false && nativeSiteAfterUnpublish.status === "UNPUBLISHED" &&
-      legacyFallbackExperience.status === "PUBLISHED" && legacyFallbackBusiness.isPublished === true);
-  await publicState(visitor, first, legacyMarker, true);
+  check("native OpenPage unpublish transitions site cleanly to UNPUBLISHED",
+    nativeUnpublished.published === false && nativeSiteAfterUnpublish.status === "UNPUBLISHED");
+  // Re-publish so subsequent expiry and hydration sampling checks operate on a live fixture
+  await publishNativeOpenPageUI(first.ownerPage, first, "publish", 200);
 
   // Expiry must refuse publication without destroying drafts/history. No production lifecycle job is invoked.
   await prisma.subscription.update({ where: { businessId: first.id }, data: { status: "EXPIRED", expiresAt: new Date(Date.now() - 86400000 * 5), graceUntil: new Date(Date.now() - 86400000) } });
-  const expiredBefore = await snapshot(first.id);
-  const expired = await api(first.ownerPage, "/api/experience/publish", "POST", { businessId: first.id, expectedDraftVersion: expiredBefore.draftVersion });
-  check("expired entitlement refuses publish and preserves content", expired.status === 403 && (await snapshot(first.id)).draftJson === expiredBefore.draftJson && (await snapshot(first.id)).publishedJson === expiredBefore.publishedJson);
+  const expiredBefore = await snapshot(first.studioWebsiteId);
+  const expired = await api(first.ownerPage, "/api/studio/openpage/publish", "POST", {
+    websiteId: first.studioWebsiteId,
+    expectedDraftVersion: expiredBefore.draftVersion,
+    expectedPublishedVersion: expiredBefore.publishedVersion,
+  });
+  check("expired entitlement refuses publish and preserves content", expired.status === 403 && (await snapshot(first.studioWebsiteId)).draftJson === expiredBefore.draftJson && (await snapshot(first.studioWebsiteId)).publishedJson === expiredBefore.publishedJson);
 
   // Logout + actual UI login, no setCookie shortcut/signing secret/session mocks.
   await api(first.ownerPage, "/api/auth/logout", "POST");
-  check("logout removes server cookie and private API access", !(await first.ownerPage.cookies()).some((cookie) => cookie.name === "jata_session") && (await api(first.ownerPage, `/api/experience?businessId=${first.id}`)).status === 401);
+  check("logout removes server cookie and private API access", !(await first.ownerPage.cookies()).some((cookie) => cookie.name === "jata_session") && (await api(first.ownerPage, `/api/studio/openpage/document?websiteId=${encodeURIComponent(first.studioWebsiteId)}`)).status === 401);
   await first.ownerPage.goto(`${origin}/login`, { waitUntil: "networkidle0" });
   await first.ownerPage.type('input[type="email"]', first.email); await first.ownerPage.type('input[type="password"]', password);
   const loginResponse = first.ownerPage.waitForResponse((response) => new URL(response.url()).pathname === "/api/auth/login");
   await first.ownerPage.click('button[type="submit"]');
   check("real UI password login succeeds", (await loginResponse).status() === 200);
   await first.ownerPage.waitForFunction(() => location.pathname.startsWith("/dashboard"));
-  check("real cookie login restores only own workspace", (await api(first.ownerPage, `/api/experience?businessId=${first.id}`)).status === 200 &&
-    (await api(first.ownerPage, `/api/experience?businessId=${second.id}`)).status === 403);
+  check("real cookie login restores only own workspace", (await api(first.ownerPage, `/api/studio/openpage/document?websiteId=${encodeURIComponent(first.studioWebsiteId)}`)).status === 200 &&
+    (await api(first.ownerPage, `/api/studio/openpage/document?websiteId=${encodeURIComponent(second.studioWebsiteId)}`)).status === 403);
   // M11: amplify the #418 reproduction window on the exact failing route. The defect fires
   // during a fresh load of the owner draft preview (storefront iframe hydration) at an
   // intermittent per-load rate, so each journey samples the historically failing fixtures

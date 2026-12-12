@@ -1,11 +1,19 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+
+export type SaveNowResult = {
+  ok: boolean;
+  draftVersion: number;
+  error?: string;
+};
 
 type OpenPagePersistenceValue = {
   websiteId: string;
   businessId: string;
   publicUrl: string;
+  entitled: boolean;
+  upgradeUrl: string;
   draftVersion: number;
   setDraftVersion: (version: number) => void;
   publishedVersion: number;
@@ -16,6 +24,8 @@ type OpenPagePersistenceValue = {
   setIsDirty: (dirty: boolean) => void;
   isSaving: boolean;
   setIsSaving: (saving: boolean) => void;
+  saveNow: () => Promise<SaveNowResult>;
+  registerSaveNow: (fn: () => Promise<SaveNowResult>) => void;
   ready: boolean;
 };
 
@@ -25,6 +35,8 @@ export function OpenPagePersistenceProvider({
   websiteId,
   businessId,
   publicUrl,
+  entitled,
+  upgradeUrl,
   initialDraftVersion,
   initialPublishedVersion,
   initialWebsiteStatus,
@@ -34,6 +46,8 @@ export function OpenPagePersistenceProvider({
   websiteId: string;
   businessId: string;
   publicUrl: string;
+  entitled: boolean;
+  upgradeUrl: string;
   initialDraftVersion: number;
   initialPublishedVersion: number;
   initialWebsiteStatus: string;
@@ -45,11 +59,42 @@ export function OpenPagePersistenceProvider({
   const [websiteStatus, setWebsiteStatus] = useState(initialWebsiteStatus);
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const saveNowRef = useRef<() => Promise<SaveNowResult>>(async () => ({
+    ok: true,
+    draftVersion,
+  }));
+
+  const registerSaveNow = useCallback((fn: () => Promise<SaveNowResult>) => {
+    saveNowRef.current = fn;
+  }, []);
+
+  const saveNow = useCallback(async () => {
+    return saveNowRef.current();
+  }, []);
+
   return (
-    <OpenPagePersistenceContext.Provider value={{
-      websiteId, businessId, publicUrl, draftVersion, setDraftVersion, publishedVersion, setPublishedVersion,
-      websiteStatus, setWebsiteStatus, isDirty, setIsDirty, isSaving, setIsSaving, ready,
-    }}>
+    <OpenPagePersistenceContext.Provider
+      value={{
+        websiteId,
+        businessId,
+        publicUrl,
+        entitled,
+        upgradeUrl,
+        draftVersion,
+        setDraftVersion,
+        publishedVersion,
+        setPublishedVersion,
+        websiteStatus,
+        setWebsiteStatus,
+        isDirty,
+        setIsDirty,
+        isSaving,
+        setIsSaving,
+        saveNow,
+        registerSaveNow,
+        ready,
+      }}
+    >
       {children}
     </OpenPagePersistenceContext.Provider>
   );

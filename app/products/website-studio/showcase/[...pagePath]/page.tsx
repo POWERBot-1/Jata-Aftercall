@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!page) return { title: "Showcase page not found", robots: { index: false, follow: false } };
   return {
     title: `${page.name} — Website Studio Live Showcase`,
-    description: `Illustrative ${page.name} page rendered live by JATA Website Studio (OpenPage engine).`,
+    description: `Illustrative ${page.name} page rendered live by JATA Website Studio.`,
     alternates: { canonical: `${OPENPAGE_SHOWCASE_BASE_PATH}${page.path}` },
   };
 }

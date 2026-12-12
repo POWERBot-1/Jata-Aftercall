@@ -35,8 +35,6 @@ import { ContactBlock } from "@/vendor/openpage/src/blocks/contact/ContactBlock"
 import { NewsletterBlock } from "@/vendor/openpage/src/blocks/newsletter/NewsletterBlock";
 import { BannerBlock } from "@/vendor/openpage/src/blocks/banner/BannerBlock";
 import type { SiteConfig } from "@/vendor/openpage/src/blocks/types";
-import { validateSiteConfig } from "@/lib/openpage/siteConfig";
-import { experienceToSiteConfig } from "@/lib/openpage/adapter";
 import { createExperienceDocument, themeOf } from "@/lib/experience/document";
 import { getExperienceProfile } from "@/lib/experience/categories";
 import { StorefrontShell } from "@/components/storefront/StorefrontShell";
@@ -398,49 +396,6 @@ describe("OpenPage interactive controls, URL safety, and preview regressions", (
     expect(defaultPrevented).toBe(true);
     expect(onSelect).toHaveBeenCalledTimes(1);
     unmount();
-  });
-
-  it("preserves explicit CTA URLs in experienceToSiteConfig and allows safe anchors/mailto/tel in validateSiteConfig", () => {
-    const doc = createExperienceDocument({
-      categoryKey: "services",
-      businessName: "Nairobi Plumbing Co",
-      description: "Fast repairs",
-    });
-    const { config } = experienceToSiteConfig(doc, { businessName: "Nairobi Plumbing Co" });
-    const navbar = config.blocks.find((b) => b.type === "navbar");
-    const hero = config.blocks.find((b) => b.type === "hero");
-
-    expect(navbar?.props.links).not.toContain("Hero");
-    expect(hero?.props.primaryCtaUrl).toBeTruthy();
-
-    const { config: sanitized } = validateSiteConfig({
-      name: "Sanitizer Check",
-      blocks: [
-        {
-          id: "n1",
-          type: "navbar",
-          variant: "default",
-          props: { logo: "Test", links: ["Menu"], ctaText: "Call", ctaUrl: "tel:+254700000001" },
-        },
-        {
-          id: "h1",
-          type: "hero",
-          variant: "centered",
-          props: {
-            headline: "Hi",
-            subheadline: "Sub",
-            primaryCta: "Go",
-            primaryCtaUrl: "#contact",
-            secondaryCta: "Bad",
-            secondaryCtaUrl: "javascript:alert(1)",
-          },
-        },
-      ],
-    });
-
-    expect(sanitized.blocks[0]?.props.ctaUrl).toBe("tel:+254700000001");
-    expect(sanitized.blocks[1]?.props.primaryCtaUrl).toBe("#contact");
-    expect(sanitized.blocks[1]?.props.secondaryCtaUrl).toBe("");
   });
 
   it("preserves ?preview=draft on ExperienceSite StorefrontShell section links during draft preview", () => {

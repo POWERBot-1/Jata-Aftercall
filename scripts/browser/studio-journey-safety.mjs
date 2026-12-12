@@ -1,11 +1,13 @@
 /** Test-runner boundary only. Never imported by the application or used to authorize an owner. */
 const METHODS = {
   "/api/auth/register": ["POST"], "/api/auth/login": ["POST"], "/api/auth/logout": ["POST", "GET"],
-  "/api/business": ["PATCH"], "/api/experience": ["GET", "POST", "PATCH"],
-  "/api/experience/publish": ["POST"], "/api/experience/versions": ["GET", "POST"],
-  "/api/experience/history": ["GET"], "/api/studio/health": ["GET"],
+  "/api/business": ["PATCH"],
+  // Read-only probes to verify retired legacy Studio routes return 404; mutations strictly blocked.
+  "/api/experience": ["GET"], "/api/studio/health": ["GET"], "/api/studio/websites": ["GET"],
   "/api/studio/openpage/document": ["GET", "PUT"],
+  "/api/studio/openpage/native-generate": ["POST"],
   "/api/studio/openpage/publish": ["POST"], "/api/studio/openpage/rollback": ["POST"],
+  "/api/studio/ai/assist": ["POST"],
   "/api/products": ["GET", "POST"], "/api/services": ["GET", "POST"],
   "/api/storefront/quote": ["POST"], "/api/storefront/booking": ["GET", "POST"],
   "/api/bookings": ["GET", "PATCH"], "/api/analytics/event": ["POST"],

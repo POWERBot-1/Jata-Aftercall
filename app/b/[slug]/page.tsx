@@ -7,10 +7,7 @@ import BusinessPage from "@/components/BusinessPage";
 import { publicPageDecision, type PublicBusinessAccess, type PublicViewer } from "@/lib/publication";
 import { ensureReferralCode, referralPath } from "@/lib/referral";
 import { getAIFrontDeskPublication } from "@/lib/ai-publication";
-import { loadStorefront } from "@/lib/experience/storefront";
 import { requestCache } from "@/lib/request-cache";
-import { seoMetadataFor } from "@/lib/experience/structuredData";
-import { ExperienceSite } from "@/components/storefront/ExperienceSite";
 import { DemoShowcaseBand } from "@/components/storefront/DemoShowcaseBand";
 import { buildDemoShowcase, DEMO_SHOWCASES } from "@/lib/demoShowcase";
 import { DEMO_BUSINESSES, DEMO_PAYMENT_PREFIX } from "@/lib/demoData";
@@ -21,7 +18,12 @@ import { listLivePromotions } from "@/lib/business-hub/promotions";
 import { isLoyaltyEnabled } from "@/lib/business-hub/loyalty";
 import { publicLoyaltyRewards } from "@/lib/business-hub/loyaltyPoints";
 import { accentForLegacyTheme, resolveHeroImage, storefrontThemeFor } from "@/lib/storefront/theme";
-import { getDefaultOpenPageSite, resolveOpenPagePublicConfig } from "@/lib/openpage/public-site";
+import {
+  getDefaultOpenPageSite,
+  resolveOpenPagePublicConfig,
+  validateStoredOpenPageDraft,
+} from "@/lib/openpage/public-site";
+import { resolveLegacySiteAsOpenPageConfig } from "@/lib/openpage/migrate-legacy";
 import { getInteractiveEntitlement } from "@/lib/experience/entitlement";
 import { OpenPagePublicSite } from "@/components/studio/openpage/OpenPagePublicSite";
 import type { SiteConfig } from "@/vendor/openpage/src/blocks/types";
@@ -61,6 +63,16 @@ const getDefaultStudioWebsite = requestCache(async (businessId: string) => {
 });
 
 const getDefaultOpenPageSiteCached = requestCache(getDefaultOpenPageSite);
+
+const resolveLegacySiteCached = requestCache(
+  async (businessId: string, allowDraft: boolean, preferDraft: boolean) => {
+    try {
+      return await resolveLegacySiteAsOpenPageConfig(businessId, { allowDraft, preferDraft });
+    } catch {
+      return null;
+    }
+  },
+);
 
 function accessOf(business: NonNullable<Awaited<ReturnType<typeof getBusiness>>>): PublicBusinessAccess {
   return {
@@ -181,19 +193,24 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (nativeSite?.status === "PUBLISHED" && (nativeSite.publishedJson !== null || nativeSite.publishedVersion > 0)) {
     return { title: "Page not found", robots: { index: false, follow: false } };
   }
-  // Interactive Business websites own their metadata (§33). Keep the same classic fallback
-  // as the renderer when experience loading fails; metadata must not blank an otherwise usable page.
-  let experience = null;
-  try {
-    experience = await loadStorefront(slug, { allowDraft: draftAllowed, preferDraft });
-  } catch {
-    experience = null;
+  const wantDraft = draftAllowed && (preferDraft || decision === "preview");
+  if (wantDraft && nativeSite?.draftJson && !validateStoredOpenPageDraft(nativeSite.draftJson).valid) {
+    return { title: `Draft preview error · ${business.name}`, robots: { index: false, follow: false } };
   }
-  if (!experience && await getDefaultStudioWebsite(business.id)) {
+  // Seamless OpenPage rendering for any unmigrated legacy BusinessExperience website.
+  const legacyOpenPage = await resolveLegacySiteCached(business.id, draftAllowed, wantDraft);
+  if (legacyOpenPage && (legacyOpenPage.isPreview || (await getInteractiveEntitlement(business.id)).entitled)) {
+    const seoTitle = legacyOpenPage.config.seo?.title?.trim() || `${legacyOpenPage.config.name || business.name} | ${business.name}`;
+    const seoDescription = legacyOpenPage.config.seo?.description?.trim() || business.description || `${business.name} — ${business.location || business.category}.`;
+    return {
+      title: seoTitle,
+      description: seoDescription,
+      alternates: { canonical: `/b/${business.slug}` },
+      robots: legacyOpenPage.isPreview ? { index: false, follow: false } : undefined,
+    };
+  }
+  if (!legacyOpenPage && await getDefaultStudioWebsite(business.id)) {
     return { title: "Page not found", robots: { index: false, follow: false } };
-  }
-  if (experience) {
-    return seoMetadataFor({ business, document: experience.document, isPreview: experience.isPreview }) as Metadata;
   }
   // Share the classic-fallback tail with the body (M11 #418): one per-request load total. The
   // Business Hub read is shared for the same reason, and it is awaited on every classic render
@@ -263,29 +280,56 @@ export default async function PublicBusinessPage({ params, searchParams }: Props
     );
   }
   if (nativeSite?.status === "PUBLISHED" && (nativeSite.publishedJson !== null || nativeSite.publishedVersion > 0)) notFound();
-  let experience = null;
-  try {
-    experience = await loadStorefront(slug, { allowDraft: draftAllowed, preferDraft });
-  } catch {
-    experience = null;
+
+  const wantDraft = draftAllowed && (preferDraft || decision === "preview");
+  if (wantDraft && nativeSite?.draftJson) {
+    const draftValidation = validateStoredOpenPageDraft(nativeSite.draftJson);
+    if (!draftValidation.valid) {
+      return (
+        <main className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center p-6 text-center" data-openpage-draft-error="true">
+          <div className="w-full rounded-2xl border border-red-300 bg-red-50 p-6 space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-red-700">Private Draft Preview</p>
+            <h1 className="text-lg font-bold text-zinc-900">Your saved draft could not be previewed</h1>
+            <p className="text-sm text-zinc-700">
+              {draftValidation.error || "The saved draft configuration is invalid."} Customers cannot see this draft. Open Website Studio to repair or regenerate your draft.
+            </p>
+            <div className="pt-2">
+              <a
+                href={`/dashboard/businesses/${business.id}/studio`}
+                className="inline-flex items-center rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
+              >
+                Open Website Studio
+              </a>
+            </div>
+          </div>
+        </main>
+      );
+    }
   }
 
-  if (!experience && await getDefaultStudioWebsite(business.id)) notFound();
+  // Seamless OpenPage rendering for any unmigrated legacy BusinessExperience website.
+  const legacyOpenPage = await resolveLegacySiteCached(business.id, draftAllowed, wantDraft);
 
-  if (experience) {
-    return (
-      <ExperienceSite
-        data={experience}
-        previewNotice={
-          experience.isPreview
-            ? "Draft preview — only you can see these unpublished changes."
-            : decision === "preview"
-              ? "Draft preview. Only you can see this unpublished page."
-              : null
-        }
-      />
-    );
+  if (legacyOpenPage) {
+    if (!legacyOpenPage.isPreview && !(await getInteractiveEntitlement(business.id)).entitled) {
+      // Expired/inactive Website Studio entitlement falls back gracefully to the classic public page.
+    } else {
+      const aiPub = legacyOpenPage.isPreview
+        ? { publiclyOperational: false }
+        : await getAIFrontDeskPublication(business.id).catch(() => ({ publiclyOperational: false }));
+      return (
+        <OpenPagePublicSite
+          config={legacyOpenPage.config}
+          pagePath="/"
+          basePath={`/b/${business.slug}`}
+          preview={legacyOpenPage.isPreview}
+          aiFrontDeskLive={aiPub.publiclyOperational}
+        />
+      );
+    }
   }
+
+  if (!legacyOpenPage && await getDefaultStudioWebsite(business.id)) notFound();
 
   // Graceful expiry check — lazy evaluation (§40)
   let showExpiredBanner = false;

@@ -1031,8 +1031,7 @@ jobs:
           vitest_status=${PIPESTATUS[0]}
           node scripts/ci/check-test-output.mjs /tmp/step-staging-integration.log > /tmp/step-staging-integration-check.log 2>&1
           check_status=$?
-          WEBSITE_STUDIO_POSTGRES_TESTS=1 npx vitest run \
-            tests/integration/studio-publication-state-machine-postgres.test.ts \
+          WEBSITE_STUDIO_POSTGRES_TESTS=1 npx vitest run --config vitest.website-studio-postgres.config.ts \
             2>&1 | tee /tmp/step-staging-studio-sm.log
           studio_status=${PIPESTATUS[0]}
           node scripts/ci/check-test-output.mjs /tmp/step-staging-studio-sm.log > /tmp/step-staging-studio-sm-check.log 2>&1

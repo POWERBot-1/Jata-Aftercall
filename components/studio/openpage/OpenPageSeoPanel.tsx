@@ -35,7 +35,7 @@ export function OpenPageSeoPanel() {
       <div>
         <h3 className="text-[11px] font-semibold uppercase tracking-wider text-text-2">Site &amp; Page SEO</h3>
         <p className="mt-1 text-[11px] text-text-2 leading-relaxed">
-          Changes save automatically to your OpenPage draft and populate the page title, meta description, and OpenGraph social tags when published.
+          Changes save automatically to your Website Studio draft and populate the page title, meta description, and OpenGraph social tags when published.
         </p>
       </div>
 

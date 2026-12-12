@@ -68,7 +68,7 @@ export async function POST(request: Request) {
       prisma.business.findUnique({ where: { id: access.businessId }, select: { id: true, slug: true, status: true } }),
       prisma.openPageSiteDocument.findUnique({ where: { websiteId } }),
     ]);
-    if (!website || !business || !document) return NextResponse.json({ error: "OpenPage website or saved draft not found." }, { status: 404 });
+    if (!website || !business || !document) return NextResponse.json({ error: "Website or saved draft not found." }, { status: 404 });
     if (document.draftVersion !== expectedDraftVersion || document.publishedVersion !== expectedPublishedVersion) {
       return NextResponse.json({
         error: "The website changed after you reviewed it. Reload the latest draft and publication state.",
@@ -107,13 +107,23 @@ export async function POST(request: Request) {
     if (expectedDraftVersion < 1 || !document.draftJson) return NextResponse.json({ error: "Save a draft before publishing.", code: "openpage_draft_required" }, { status: 428 });
 
     const entitlement = await getInteractiveEntitlement(business.id);
-    if (!entitlement.entitled) return NextResponse.json({ error: entitlement.reason, code: "website_studio_entitlement_required" }, { status: 403 });
+    if (!entitlement.entitled) {
+      return NextResponse.json(
+        {
+          error: entitlement.reason || "Activate Website Studio to publish your website live.",
+          code: "website_studio_entitlement_required",
+          requires: "PAYMENT",
+          upgradeUrl: `/dashboard/subscription?businessId=${encodeURIComponent(business.id)}`,
+        },
+        { status: 403 },
+      );
+    }
 
     let config: unknown;
     try { config = JSON.parse(document.draftJson); } catch {
-      return NextResponse.json({ error: "The saved OpenPage document is invalid JSON.", code: "openpage_document_invalid" }, { status: 422 });
+      return NextResponse.json({ error: "The saved website draft is invalid JSON.", code: "openpage_document_invalid" }, { status: 422 });
     }
-    if (!validateNativeConfig(config)) return NextResponse.json({ error: "The saved OpenPage document failed validation.", code: "openpage_document_invalid" }, { status: 422 });
+    if (!validateNativeConfig(config)) return NextResponse.json({ error: "The saved website draft failed validation.", code: "openpage_document_invalid" }, { status: 422 });
     const snapshotJson = JSON.stringify(config);
     if (snapshotJson.length > 1_500_000 || /data:image\//i.test(snapshotJson)) {
       return NextResponse.json({ error: "The document exceeds the safe publishing limits or contains inline image data. Use JATA media URLs.", code: "openpage_media_policy" }, { status: 422 });
@@ -178,6 +188,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "The website or business state changed. Reload before publishing again.", code: "openpage_publish_conflict" }, { status: 409 });
     }
     const status = statusOf(error);
-    return NextResponse.json({ error: status === 404 ? "Studio website not found." : status === 403 ? "You do not have permission to publish this website." : "We could not publish this OpenPage website." }, { status });
+    return NextResponse.json({ error: status === 404 ? "Website Studio site not found." : status === 403 ? "You do not have permission to publish this website." : "We could not publish this website." }, { status });
   }
 }

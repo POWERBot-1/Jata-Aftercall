@@ -785,15 +785,15 @@ interface TestimonialItem {
 
 const defaultTestimonials: TestimonialItem[] = [
   {
-    name: 'Sarah Chen',
-    role: 'CEO at TechCorp',
-    quote: 'OpenPage completely changed how we build landing pages. The JSON config approach is genius.',
+    name: 'Amina Hassan',
+    role: 'Verified Customer',
+    quote: 'Fast service, clear pricing, and effortless ordering from start to finish.',
     rating: 5,
   },
   {
-    name: 'Marcus Johnson',
-    role: 'Lead Developer',
-    quote: 'Finally, a tool where both designers and AI agents can work together seamlessly.',
+    name: 'David Kamau',
+    role: 'Returning Client',
+    quote: 'Everything we needed was easy to find online and the team responded right away.',
     rating: 5,
   },
   {
@@ -924,24 +924,24 @@ interface FaqItem {
 
 const defaultFaqs: FaqItem[] = [
   {
-    question: 'What is OpenPage?',
+    question: 'How can customers reach our business?',
     answer:
-      'OpenPage is a visual website builder that uses structured JSON config as the source of truth. Both humans and AI agents can edit the same config to build beautiful websites.',
+      'Customers can message you on WhatsApp, call directly, submit an enquiry form, or browse your products and services online.',
   },
   {
-    question: 'How does the JSON config work?',
+    question: 'Can I update my website anytime?',
     answer:
-      'Every website is represented as a JSON document with blocks, styles, and content. The visual editor reads and writes this JSON, and agents can make surgical edits via the API.',
+      'Yes! Edit your text, photos, pages, and theme visually in Website Studio, preview your changes privately, and publish when ready.',
   },
   {
-    question: 'Can I use my own components?',
+    question: 'How do customer payments work?',
     answer:
-      'Yes! OpenPage supports custom components. You can build your own blocks following our component schema and register them in the block registry.',
+      'Configure your M-Pesa Paybill, Till, Pochi la Biashara, Bank Transfer, Payment Link, or Paystack checkout directly inside Website Studio.',
   },
   {
-    question: 'Is it free to use?',
+    question: 'Does editing a draft change my live site?',
     answer:
-      'OpenPage offers a free tier for personal projects with up to 5 blocks. Pro and Team plans unlock unlimited blocks, custom domains, and priority support.',
+      'No. Draft changes stay private in Preview Website until you explicitly click Publish.',
   },
 ]
 

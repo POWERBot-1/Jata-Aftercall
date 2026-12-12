@@ -40,6 +40,7 @@ jobs:
         env:
           LIVE_BASE_URL: https://jataaftercall.co.ke
           LIVE_PROBE_OUT_DIR: .cache/live-production-readonly
+          LIVE_PROBE_RETIRED_ROUTES_MODE: ${{ github.event_name == 'pull_request' && 'pre-deploy' || 'post-deploy' }}
         run: node scripts/ci/live-production-readonly-probe.mjs
 
       - name: Upload live production read-only evidence artifact
@@ -70,6 +71,7 @@ jobs:
               `### Live Production Read-Only Probe (\`${data.baseUrl}\`) — Run \`${context.runId}\``,
               `- **Timestamp:** \`${data.timestamp}\``,
               `- **Commit:** \`${context.sha}\``,
+              `- **Retired-Routes Mode:** \`${data.retiredRoutesMode || 'post-deploy'}\``,
               `- **HTTP Result:** **${data.passed} / ${data.totalProbes} PASS** (${data.failed} failed)`,
               `- **Live Public Screenshots:** ${shotRows.length} captured`,
               '',

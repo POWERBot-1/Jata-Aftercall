@@ -11,7 +11,7 @@ const amberTheme = themePresets.find((preset) => preset.id === "amber")?.theme;
 export const OPENPAGE_SHOWCASE_BASE_PATH = "/products/website-studio/showcase";
 
 export const OPENPAGE_SHOWCASE_NOTICE =
-  "Illustrative Website Studio showcase — rendered live by JATA's OpenPage block engine.";
+  "Illustrative Website Studio showcase — rendered live by JATA Website Studio.";
 
 const sharedNavbar = {
   id: "showcase-navbar",
@@ -31,7 +31,7 @@ const sharedFooter = {
   variant: "multi-column",
   props: {
     logo: "Savannah Roastery (Demo)",
-    copyright: "Illustrative sample built with JATA Website Studio (OpenPage engine).",
+    copyright: "Illustrative sample built with JATA Website Studio.",
     links: ["Home", "Menu & Pricing", "Visit & FAQ"],
     columns: [
       {
@@ -76,7 +76,7 @@ export const OPENPAGE_SHOWCASE_CONFIG: SiteConfig = {
         badge: "Illustrative Website Studio Demo",
         headline: "Small-batch Kenyan coffee & fresh sourdough in Westlands.",
         subheadline:
-          "This multi-page site is rendered live with JATA Website Studio's 19-block OpenPage engine — customize every section, theme, and page in minutes.",
+          "This multi-page site is rendered live with JATA Website Studio's 19-block visual editor — customize every section, theme, and page in minutes.",
         primaryCta: "Explore Menu & Pricing",
         primaryCtaUrl: "/menu",
         secondaryCta: "Visit & FAQ",
@@ -90,7 +90,7 @@ export const OPENPAGE_SHOWCASE_CONFIG: SiteConfig = {
       props: {
         title: "Built for real Kenyan businesses",
         items: [
-          { value: "19", label: "Visual OpenPage blocks" },
+          { value: "19", label: "Visual website blocks" },
           { value: "3", label: "Live pages in this demo" },
           { value: "KES 999", label: "Website Studio / 30 days" },
           { value: "1-Click", label: "Draft preview & publish" },
@@ -180,7 +180,7 @@ export const OPENPAGE_SHOWCASE_CONFIG: SiteConfig = {
             badge: "Illustrative Website Studio Demo",
             headline: "Small-batch Kenyan coffee & fresh sourdough in Westlands.",
             subheadline:
-              "This multi-page site is rendered live with JATA Website Studio's 19-block OpenPage engine — customize every section, theme, and page in minutes.",
+              "This multi-page site is rendered live with JATA Website Studio's 19-block visual editor — customize every section, theme, and page in minutes.",
             primaryCta: "Explore Menu & Pricing",
             primaryCtaUrl: "/menu",
             secondaryCta: "Visit & FAQ",
@@ -194,7 +194,7 @@ export const OPENPAGE_SHOWCASE_CONFIG: SiteConfig = {
           props: {
             title: "Built for real Kenyan businesses",
             items: [
-              { value: "19", label: "Visual OpenPage blocks" },
+              { value: "19", label: "Visual website blocks" },
               { value: "3", label: "Live pages in this demo" },
               { value: "KES 999", label: "Website Studio / 30 days" },
               { value: "1-Click", label: "Draft preview & publish" },
@@ -360,7 +360,7 @@ export const OPENPAGE_SHOWCASE_CONFIG: SiteConfig = {
           variant: "form",
           props: {
             title: "Sample Enquiry Form Block",
-            subtitle: "Illustrative form demonstrating OpenPage's built-in contact block (no data is stored on this demo).",
+            subtitle: "Illustrative form demonstrating Website Studio's built-in contact block (no data is stored on this demo).",
           },
         },
         sharedFooter,

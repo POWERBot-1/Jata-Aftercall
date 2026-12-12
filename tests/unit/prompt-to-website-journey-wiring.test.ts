@@ -52,9 +52,9 @@ describe("native OpenPage editor acceptance is wired into the authenticated rele
     expect(existsSync("scripts/browser/website-studio-openpage.check.mjs")).toBe(false);
   });
 
-  it("keeps the existing public Experience renderer regression coverage", () => {
-    expect(authenticated).toContain("private preview faithfully shows owner-enabled recipe fact");
+  it("keeps canonical Website Studio preview, public rendering, and legacy retirement regression coverage", () => {
+    expect(authenticated).toContain("native OpenPage publication is an immutable exact-draft snapshot");
     expect(authenticated).toContain("publicState(visitor, fixture");
-    expect(authenticated).toContain("exact reviewed content/version published and snapshotted");
+    expect(authenticated).toContain("retired legacy Studio APIs return 404");
   });
 });

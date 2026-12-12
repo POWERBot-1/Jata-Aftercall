@@ -103,8 +103,8 @@ const defaultBlocks: BlockConfig[] = [
     type: 'footer',
     variant: 'simple',
     props: {
-      logo: 'OpenPage',
-      copyright: '2026 OpenPage. All rights reserved.',
+      logo: 'My Business',
+      copyright: '2026 My Business. All rights reserved.',
       links: ['Privacy', 'Terms', 'Contact'],
     },
   },

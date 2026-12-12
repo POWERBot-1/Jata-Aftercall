@@ -19,10 +19,18 @@
 
 import puppeteer from "puppeteer-core";
 import { PrismaClient } from "@prisma/client";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+
+const HEAD_SHA = (() => {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  } catch {
+    return process.env.GITHUB_SHA || "unknown";
+  }
+})();
 
 const PORT = Number(process.env.ACCEPTANCE_PORT || "3199");
 const ORIGIN = `http://127.0.0.1:${PORT}`;
@@ -193,8 +201,10 @@ async function run() {
     { label: "GET /dashboard/ai (unauth redirect)", method: "GET", path: "/dashboard/ai", expect: (r) => [302, 307].includes(r.status) && String(r.location || "").includes("/login") },
     { label: "GET /dashboard/erp/synthetic-id/workflows (unauth redirect)", method: "GET", path: "/dashboard/erp/synthetic-id/workflows", expect: (r) => [302, 307].includes(r.status) && String(r.location || "").includes("/login") },
     { label: "GET /admin (unauth redirect)", method: "GET", path: "/admin", expect: (r) => [302, 307].includes(r.status) && String(r.location || "").includes("/login") },
-    { label: "GET /api/studio/websites?businessId=x", method: "GET", path: "/api/studio/websites?businessId=x", expect: (r) => r.status === 401 },
-    { label: "GET /api/studio/health?businessId=x", method: "GET", path: "/api/studio/health?businessId=x", expect: (r) => r.status === 401 },
+    { label: "GET /api/studio/openpage/document?websiteId=x (canonical fail-closed)", method: "GET", path: "/api/studio/openpage/document?websiteId=x", expect: (r) => r.status === 401 && Boolean(r.json?.error) },
+    { label: "GET /api/experience?businessId=x (retired legacy 404)", method: "GET", path: "/api/experience?businessId=x", expect: (r) => r.status === 404 },
+    { label: "GET /api/studio/websites?businessId=x (retired legacy 404)", method: "GET", path: "/api/studio/websites?businessId=x", expect: (r) => r.status === 404 },
+    { label: "GET /api/studio/health?businessId=x (retired legacy 404)", method: "GET", path: "/api/studio/health?businessId=x", expect: (r) => r.status === 404 },
     { label: "GET /api/automation/workflows?businessId=x", method: "GET", path: "/api/automation/workflows?businessId=x", expect: (r) => r.status === 401 },
     { label: "GET /api/automation/catalogue", method: "GET", path: "/api/automation/catalogue", expect: (r) => r.status === 401 },
     { label: "GET /api/automation/templates", method: "GET", path: "/api/automation/templates", expect: (r) => r.status === 401 },
@@ -321,83 +331,116 @@ async function run() {
   }
 
   // =========================================================================
-  // SECTION 2A: WEBSITE STUDIO AUTHENTICATED WALKTHROUGH (DRAFT, PREVIEW, PUBLISH, ROLLBACK, MULTI-SITE)
+  // SECTION 2A: WEBSITE STUDIO AUTHENTICATED WALKTHROUGH (UNPAID DRAFT, PREVIEW, PAYMENT GATE, LEGACY PRESERVATION, PUBLISH, ROLLBACK, MULTI-SITE)
   // =========================================================================
-  // Ensure default studio website + create initial structured draft via real API
-  const initExp = await rawHttp("/api/experience", {
+  function withHeroHeadline(config, headline) {
+    const next = structuredClone(config);
+    const updateBlocks = (blocks) => {
+      if (!Array.isArray(blocks)) return;
+      const hero = blocks.find((b) => b?.type === "hero") || blocks[0];
+      if (hero && hero.props && typeof hero.props === "object") {
+        hero.props.headline = headline;
+        hero.props.title = headline;
+      }
+    };
+    updateBlocks(next.blocks);
+    if (Array.isArray(next.pages) && next.pages[0]) {
+      updateBlocks(next.pages[0].blocks);
+    }
+    return next;
+  }
+
+  // Real Chromium walkthrough: unpaid Owner-A opens canonical Website Studio (/dashboard/businesses/[id]/studio)
+  {
+    const { context, page, pageErrors } = await browserPageWithCookie(tokenA);
+    await page.goto(`${ORIGIN}/dashboard/businesses/${bizA.id}/studio`, { waitUntil: "networkidle2" });
+    await new Promise((r) => setTimeout(r, 900));
+    const studioText = await page.evaluate(() => document.body.innerText);
+    const hasStudioControls = /Website Studio|Generate|Preview|Publish|Draft/i.test(studioText);
+    const noOpenPageLeak = !/\bOpenPage\b/i.test(studioText);
+    await snap(page, "01-studio-canvas-authenticated.png");
+    record("2A", "Real Chromium: Unpaid Owner-A opens canonical Website Studio (/dashboard/businesses/[id]/studio) with zero OpenPage leak", hasStudioControls && noOpenPageLeak && pageErrors.length === 0, `errors=${pageErrors.length} noOpenPageLeak=${noOpenPageLeak} url=${page.url()}`);
+    await context.close();
+  }
+
+  // Confirm retired /canvas editor route returns 404 for authenticated owner
+  const retiredCanvas = await rawHttp(`/dashboard/businesses/${bizA.id}/canvas`, { cookie: cookieA });
+  record("2A", "Retired legacy /dashboard/businesses/[id]/canvas returns HTTP 404 for authenticated owner", retiredCanvas.status === 404, `HTTP ${retiredCanvas.status}`);
+
+  const defaultSiteA = await prisma.studioWebsite.findFirst({ where: { businessId: bizA.id, isDefault: true } });
+  record("2A", "Default canonical StudioWebsite exists for Owner-A after opening Website Studio", Boolean(defaultSiteA?.id), `siteId=${defaultSiteA?.id}`);
+  if (!defaultSiteA?.id) {
+    throw new Error("Default StudioWebsite was not provisioned for Business A");
+  }
+
+  // Pure read-only GET /api/studio/openpage/document must perform ZERO database writes
+  const docCountBeforeGet = await prisma.openPageSiteDocument.count({ where: { websiteId: defaultSiteA.id } });
+  const contentA1 = await rawHttp(`/api/studio/openpage/document?websiteId=${encodeURIComponent(defaultSiteA.id)}`, { cookie: cookieA });
+  const docCountAfterGet = await prisma.openPageSiteDocument.count({ where: { websiteId: defaultSiteA.id } });
+  const initialDraftVersion = contentA1.json?.document?.draftVersion ?? 0;
+  record("2A", "GET /api/studio/openpage/document is strictly read-only (HTTP 200, zero DB writes)", contentA1.status === 200 && docCountBeforeGet === 0 && docCountAfterGet === 0 && initialDraftVersion === 0, `HTTP ${contentA1.status} before=${docCountBeforeGet} after=${docCountAfterGet} draftVersion=${initialDraftVersion}`);
+
+  // Unpaid native generation via canonical POST /api/studio/openpage/native-generate
+  const generated = await rawHttp("/api/studio/openpage/native-generate", {
     method: "POST",
     cookie: cookieA,
-    body: { businessId: bizA.id, categoryKey: "food" },
-  });
-  record("2A", "Owner-A creates initial Studio experience draft via HTTP", [200, 201].includes(initExp.status), `HTTP ${initExp.status} ${JSON.stringify(initExp.json || {}).slice(0, 140)}`);
-
-  const listSitesA = await rawHttp(`/api/studio/websites?businessId=${encodeURIComponent(bizA.id)}`, { cookie: cookieA });
-  const defaultSiteA = listSitesA.json?.websites?.find((w) => w.isDefault) || listSitesA.json?.websites?.[0];
-  record("2A", "Owner-A lists own Studio websites via /api/studio/websites", listSitesA.status === 200 && Boolean(defaultSiteA?.id), `HTTP ${listSitesA.status} siteId=${defaultSiteA?.id}`);
-
-  // Read current draft document
-  const contentA1 = await rawHttp(`/api/studio/websites/content?websiteId=${encodeURIComponent(defaultSiteA.id)}`, { cookie: cookieA });
-  const baseDraftDoc = contentA1.json?.content?.draftDocument || initExp.json?.document;
-  record("2A", "Owner-A loads Studio website content & draft version", contentA1.status === 200 && Boolean(baseDraftDoc), `HTTP ${contentA1.status} draftVersion=${contentA1.json?.content?.draftVersion}`);
-
-  // Save synthetic draft v1 with unique marker via versioned PUT /api/studio/websites/content
-  const draftMarkerV1 = `SYNTH_STUDIO_V1_${stamp}`;
-  const docV1 = structuredClone(baseDraftDoc);
-  if (docV1.sections?.[0]?.data) {
-    docV1.sections[0].data.headline = draftMarkerV1;
-  } else if (docV1.brand) {
-    docV1.brand.tagline = draftMarkerV1;
-  }
-  const saveV1 = await rawHttp("/api/studio/websites/content", {
-    method: "PUT",
-    cookie: cookieA,
     body: {
       websiteId: defaultSiteA.id,
-      expectedDraftVersion: contentA1.json.content.draftVersion,
-      document: docV1,
-      label: "Synthetic V1 acceptance edit",
+      prompt: `Warm Nairobi Kenyan kitchen website for ${bizA.name} featuring pilau platters and takeaway`,
+      mode: "generate",
     },
   });
-  const v1DraftVer = saveV1.json?.content?.draftVersion ?? saveV1.json?.draftVersion;
-  record("2A", "Owner-A saves synthetic Studio draft V1 with CAS version guard", saveV1.status === 200 && v1DraftVer > contentA1.json.content.draftVersion, `HTTP ${saveV1.status} draftVersion=${v1DraftVer} body=${JSON.stringify(saveV1.json).slice(0, 180)}`);
+  record("2A", "Unpaid Owner-A generates canonical Website Studio draft via POST /api/studio/openpage/native-generate", generated.status === 200 && Array.isArray(generated.json?.config?.blocks) && generated.json.config.blocks.length > 0, `HTTP ${generated.status} blocks=${generated.json?.config?.blocks?.length ?? 0}`);
 
-  // Stale CAS write must be refused (409)
-  const staleSave = await rawHttp("/api/studio/websites/content", {
+  // Save synthetic draft V1 with unique marker via versioned PUT /api/studio/openpage/document
+  const draftMarkerV1 = `SYNTH_STUDIO_V1_${stamp}`;
+  const baseDraftConfig = generated.json?.config || {
+    name: bizA.name,
+    blocks: [{ id: "hero-1", type: "hero", variant: "centered", props: { headline: draftMarkerV1, subheadline: "Kenyan kitchen" } }],
+  };
+  const docV1 = withHeroHeadline(baseDraftConfig, draftMarkerV1);
+  const saveV1 = await rawHttp("/api/studio/openpage/document", {
     method: "PUT",
     cookie: cookieA,
     body: {
       websiteId: defaultSiteA.id,
-      expectedDraftVersion: contentA1.json.content.draftVersion,
-      document: docV1,
-      label: "Stale edit",
+      expectedDraftVersion: contentA1.json?.document?.draftVersion ?? 0,
+      config: docV1,
+      source: "acceptance_v1",
+    },
+  });
+  const v1DraftVer = saveV1.json?.draftVersion;
+  record("2A", "Unpaid Owner-A saves synthetic Website Studio draft V1 with CAS version guard", saveV1.status === 200 && v1DraftVer === 1, `HTTP ${saveV1.status} draftVersion=${v1DraftVer} body=${JSON.stringify(saveV1.json).slice(0, 180)}`);
+
+  // Stale CAS write must be refused (409)
+  const staleSave = await rawHttp("/api/studio/openpage/document", {
+    method: "PUT",
+    cookie: cookieA,
+    body: {
+      websiteId: defaultSiteA.id,
+      expectedDraftVersion: 0,
+      config: docV1,
+      source: "stale_edit",
     },
   });
   record("2A", "Stale draft version write refused (CAS 409)", staleSave.status === 409, `HTTP ${staleSave.status} code=${staleSave.json?.code}`);
 
-  // Unpaid publish MUST fail closed (403)
-  const unpaidPub = await rawHttp("/api/studio/websites/publish", {
+  // Unpaid publish MUST fail closed (403 website_studio_entitlement_required) without mutating draft or publishing
+  const unpaidPub = await rawHttp("/api/studio/openpage/publish", {
     method: "POST",
     cookie: cookieA,
     body: { websiteId: defaultSiteA.id, expectedDraftVersion: v1DraftVer, expectedPublishedVersion: 0 },
   });
-  httpEvidence.push({ group: "2A-studio", label: "POST /api/studio/websites/publish (unpaid fail-closed)", status: unpaidPub.status, body: unpaidPub.json });
-  record("2A", "Unpaid Website Studio publish fails closed (HTTP 403/402)", [402, 403].includes(unpaidPub.status), `HTTP ${unpaidPub.status} body=${JSON.stringify(unpaidPub.json).slice(0, 180)}`);
+  httpEvidence.push({ group: "2A-studio", label: "POST /api/studio/openpage/publish (unpaid fail-closed)", status: unpaidPub.status, body: unpaidPub.json });
+  record("2A", "Unpaid Website Studio publish fails closed (HTTP 403 payment gate)", unpaidPub.status === 403 && unpaidPub.json?.requires === "PAYMENT", `HTTP ${unpaidPub.status} code=${unpaidPub.json?.code} requires=${unpaidPub.json?.requires}`);
 
   // Unauthenticated public preview parameter must NOT expose draftMarkerV1
-  const anonPreviewCheck = await rawHttp(`/b/${bizA.slug}?preview=1`);
-  record("2A", "Anonymous /b/<slug>?preview=1 never exposes unpublished draft", !anonPreviewCheck.text.includes(draftMarkerV1), `HTTP ${anonPreviewCheck.status} containsMarker=${anonPreviewCheck.text.includes(draftMarkerV1)}`);
+  const anonPreviewCheck = await rawHttp(`/b/${bizA.slug}?preview=draft`);
+  record("2A", "Anonymous /b/<slug>?preview=draft never exposes unpublished draft", !anonPreviewCheck.text.includes(draftMarkerV1), `HTTP ${anonPreviewCheck.status} containsMarker=${anonPreviewCheck.text.includes(draftMarkerV1)}`);
 
-  // Real Chromium walkthrough of Website Studio & Authenticated Draft Preview
+  // Real Chromium walkthrough of Unpaid Authenticated Draft Preview (strictly read-only SSR)
   {
     const { context, page, pageErrors } = await browserPageWithCookie(tokenA);
-    await page.goto(`${ORIGIN}/dashboard/businesses/${bizA.id}/studio`, { waitUntil: "networkidle2" });
-    await new Promise((r) => setTimeout(r, 800));
-    const canvasText = await page.evaluate(() => document.body.innerText);
-    const hasCanvasControls = /Website Studio|Canvas|Design|Section|Preview|Publish|Draft/i.test(canvasText);
-    await snap(page, "01-studio-canvas-authenticated.png");
-    record("2A", "Real Chromium: Owner-A opens Website Studio (/dashboard/businesses/[id]/studio)", hasCanvasControls && pageErrors.length === 0, `errors=${pageErrors.length} url=${page.url()}`);
-
-    // Open Authenticated Owner Preview
     await page.goto(`${ORIGIN}/dashboard/businesses/${bizA.id}/preview`, { waitUntil: "networkidle2" });
     await new Promise((r) => setTimeout(r, 1200));
     const previewInfo = await page.evaluate((marker) => {
@@ -407,13 +450,48 @@ async function run() {
       return {
         hasIframe: Boolean(iframe),
         markerVisible: iframeText.includes(marker) || topText.includes(marker),
+        noOpenPageLeak: !/\bOpenPage\b/i.test(topText) && !/\bOpenPage\b/i.test(iframeText),
         topSnippet: topText.slice(0, 140).replace(/\s+/g, " "),
       };
     }, draftMarkerV1);
     await snap(page, "02-studio-draft-preview-authenticated.png");
-    record("2A", "Real Chromium: Owner-A Draft Preview displays unpublished synthetic draft V1", previewInfo.hasIframe && previewInfo.markerVisible, JSON.stringify(previewInfo));
+    record("2A", "Real Chromium: Unpaid Owner-A Draft Preview displays unpublished synthetic draft V1 without OpenPage leak", previewInfo.hasIframe && previewInfo.markerVisible && previewInfo.noOpenPageLeak && pageErrors.length === 0, JSON.stringify({ ...previewInfo, pageErrors }));
     await context.close();
   }
+
+  // Existing legacy website preservation: reading an unmigrated legacy StudioWebsiteContent must convert read-only without mutating legacy rows or auto-creating OpenPageSiteDocument
+  const legacyMarker = `SYNTH_LEGACY_PRESERVED_${stamp}`;
+  const legacyDocJson = JSON.stringify({
+    version: 1,
+    categoryKey: "food",
+    themeKey: "warm-kitchen",
+    brand: { businessName: bizA.name, tagline: legacyMarker },
+    settings: { phone: "0711000101" },
+    sections: [{ id: "sec-hero", type: "hero", visible: true, title: legacyMarker, subtitle: "Preserved legacy subtitle" }],
+    seo: { title: `Legacy SEO ${stamp}`, description: "Preserved legacy SEO description" },
+  });
+  const legacySiteRow = await prisma.studioWebsite.create({
+    data: {
+      workspaceId: defaultSiteA.workspaceId,
+      businessId: bizA.id,
+      name: "Legacy Preserved Site",
+      slug: `legacy-${stamp}`,
+      isDefault: false,
+      status: "PUBLISHED",
+      content: {
+        create: {
+          draftJson: legacyDocJson,
+          publishedJson: legacyDocJson,
+          draftVersion: 4,
+          publishedVersion: 2,
+        },
+      },
+    },
+  });
+  const legacyGet = await rawHttp(`/api/studio/openpage/document?websiteId=${encodeURIComponent(legacySiteRow.id)}`, { cookie: cookieA });
+  const legacyOpenPageCount = await prisma.openPageSiteDocument.count({ where: { websiteId: legacySiteRow.id } });
+  const legacyRowAfter = await prisma.studioWebsiteContent.findUnique({ where: { websiteId: legacySiteRow.id } });
+  record("2A", "Legacy website preservation: GET /api/studio/openpage/document converts read-only without mutating legacy rows or writing OpenPageSiteDocument", legacyGet.status === 200 && JSON.stringify(legacyGet.json?.document?.config || {}).includes(legacyMarker) && legacyGet.json?.document?.draftVersion === 0 && legacyOpenPageCount === 0 && legacyRowAfter?.draftJson === legacyDocJson && legacyRowAfter?.publishedJson === legacyDocJson, `HTTP ${legacyGet.status} draftVer=${legacyGet.json?.document?.draftVersion} openPageCount=${legacyOpenPageCount} preservedDraft=${legacyRowAfter?.draftJson === legacyDocJson}`);
 
   // Grant synthetic Website Studio entitlement in LOCAL disposable PostgreSQL ONLY (never production!)
   const interactivePlan = await prisma.planConfig.findUnique({ where: { key: "INTERACTIVE_BUSINESS" } });
@@ -451,50 +529,50 @@ async function run() {
     update: { status: "ACTIVE", expiresAt: new Date(Date.now() + 30 * 86_400_000) },
   });
 
-  // Verify pre-publish readiness gate refuses publishing before a primary visual (logo/hero) is configured
-  const missingVisualPub = await rawHttp("/api/studio/websites/publish", {
-    method: "POST",
+  // Inline data:image/ media policy guard must refuse unsafe inline image persistence
+  const inlineMediaConfig = structuredClone(docV1);
+  inlineMediaConfig.seo = { ...(inlineMediaConfig.seo || {}), ogImage: "data:image/png;base64,iVBORw0KGgo=" };
+  const inlineMediaSave = await rawHttp("/api/studio/openpage/document", {
+    method: "PUT",
     cookie: cookieA,
-    body: { websiteId: defaultSiteA.id, expectedDraftVersion: v1DraftVer, expectedPublishedVersion: 0 },
+    body: { websiteId: defaultSiteA.id, expectedDraftVersion: v1DraftVer, config: inlineMediaConfig },
   });
-  record("2A", "Pre-publish readiness gate refuses publish without primary visual (HTTP 409)", missingVisualPub.status === 409 && missingVisualPub.json?.validation?.ready === false, `HTTP ${missingVisualPub.status} failedCount=${missingVisualPub.json?.validation?.failedCount}`);
-
-  // Add brand logo (primary visual) so readiness validation passes cleanly
-  await prisma.business.update({ where: { id: bizA.id }, data: { logoUrl: "/og.jpg" } });
+  record("2A", "Inline media policy refuses data:image/ URLs on PUT /api/studio/openpage/document", [400, 422].includes(inlineMediaSave.status), `HTTP ${inlineMediaSave.status} body=${JSON.stringify(inlineMediaSave.json).slice(0, 140)}`);
 
   // Publish V1
-  const pubV1 = await rawHttp("/api/studio/websites/publish", {
+  const pubV1 = await rawHttp("/api/studio/openpage/publish", {
     method: "POST",
     cookie: cookieA,
     body: { websiteId: defaultSiteA.id, expectedDraftVersion: v1DraftVer, expectedPublishedVersion: 0 },
   });
-  record("2A", "Owner-A publishes Studio V1 with synthetic local entitlement", pubV1.status === 200 && pubV1.json?.published === true && pubV1.json?.version === 1, `HTTP ${pubV1.status} version=${pubV1.json?.version}`);
+  record("2A", "Owner-A publishes Website Studio V1 with synthetic local entitlement", pubV1.status === 200 && pubV1.json?.published === true && pubV1.json?.version === 1, `HTTP ${pubV1.status} version=${pubV1.json?.version}`);
 
   const liveV1 = await rawHttp(`/b/${bizA.slug}`);
   record("2A", "Public storefront /b/<slugA> serves published V1 marker", liveV1.status === 200 && liveV1.text.includes(draftMarkerV1), `HTTP ${liveV1.status} containsV1=${liveV1.text.includes(draftMarkerV1)}`);
 
-  // Save V2 and publish V2, then test Rollback to V1
+  // Save V2 without mutating live, then publish V2, then test Rollback to V1
   const draftMarkerV2 = `SYNTH_STUDIO_V2_${stamp}`;
-  const docV2 = structuredClone(docV1);
-  if (docV2.sections?.[0]?.data) docV2.sections[0].data.headline = draftMarkerV2;
-  else if (docV2.brand) docV2.brand.tagline = draftMarkerV2;
+  const docV2 = withHeroHeadline(docV1, draftMarkerV2);
 
-  const saveV2 = await rawHttp("/api/studio/websites/content", {
+  const saveV2 = await rawHttp("/api/studio/openpage/document", {
     method: "PUT",
     cookie: cookieA,
-    body: { websiteId: defaultSiteA.id, expectedDraftVersion: v1DraftVer, document: docV2, label: "Synthetic V2 edit" },
+    body: { websiteId: defaultSiteA.id, expectedDraftVersion: v1DraftVer, config: docV2, source: "acceptance_v2" },
   });
-  const v2DraftVer = saveV2.json?.content?.draftVersion ?? saveV2.json?.draftVersion;
-  const pubV2 = await rawHttp("/api/studio/websites/publish", {
+  const v2DraftVer = saveV2.json?.draftVersion;
+  const liveBeforeV2Pub = await rawHttp(`/b/${bizA.slug}`);
+  record("2A", "Post-publish draft edit V2 does not mutate live storefront before publish", saveV2.status === 200 && v2DraftVer === 2 && liveBeforeV2Pub.text.includes(draftMarkerV1) && !liveBeforeV2Pub.text.includes(draftMarkerV2), `saveV2=${saveV2.status} draftVersion=${v2DraftVer}`);
+
+  const pubV2 = await rawHttp("/api/studio/openpage/publish", {
     method: "POST",
     cookie: cookieA,
     body: { websiteId: defaultSiteA.id, expectedDraftVersion: v2DraftVer, expectedPublishedVersion: pubV1.json.version },
   });
   const liveV2 = await rawHttp(`/b/${bizA.slug}`);
-  record("2A", "Owner-A publishes Studio V2 and public storefront updates cleanly", pubV2.status === 200 && pubV2.json?.version === 2 && liveV2.text.includes(draftMarkerV2), `pubV2=${pubV2.status} version=${pubV2.json?.version} containsV2=${liveV2.text.includes(draftMarkerV2)}`);
+  record("2A", "Owner-A publishes Website Studio V2 and public storefront updates cleanly", pubV2.status === 200 && pubV2.json?.version === 2 && liveV2.text.includes(draftMarkerV2), `pubV2=${pubV2.status} version=${pubV2.json?.version} containsV2=${liveV2.text.includes(draftMarkerV2)}`);
 
-  // Rollback to V1 via /api/studio/websites/rollback
-  const rollbackRes = await rawHttp("/api/studio/websites/rollback", {
+  // Rollback to V1 via canonical /api/studio/openpage/rollback
+  const rollbackRes = await rawHttp("/api/studio/openpage/rollback", {
     method: "POST",
     cookie: cookieA,
     body: {
@@ -505,27 +583,16 @@ async function run() {
     },
   });
   const liveAfterRollback = await rawHttp(`/b/${bizA.slug}`);
-  record("2A", "Owner-A rolls back published Studio site to V1 snapshot (creates immutable V3)", rollbackRes.status === 200 && rollbackRes.json?.rolledBack === true && rollbackRes.json?.version === 3 && liveAfterRollback.text.includes(draftMarkerV1) && !liveAfterRollback.text.includes(draftMarkerV2), `HTTP ${rollbackRes.status} version=${rollbackRes.json?.version} restoredFrom=${rollbackRes.json?.restoredFromVersion} restoredV1=${liveAfterRollback.text.includes(draftMarkerV1)}`);
-
-  // Multi-site limit enforcement on Starter plan + true multi-site URL & unpublish isolation
-  const secondSiteAttempt = await rawHttp("/api/studio/websites", {
-    method: "POST",
-    cookie: cookieA,
-    body: { businessId: bizA.id, name: "Synthetic Campaign Site", slug: `promo-${stamp}` },
-  });
-  record("2A", "Starter single-site plan limit enforced on POST /api/studio/websites", secondSiteAttempt.status === 403 && secondSiteAttempt.json?.code === "website_studio_site_limit_reached", `HTTP ${secondSiteAttempt.status} code=${secondSiteAttempt.json?.code}`);
+  record("2A", "Owner-A rolls back published Website Studio site to V1 snapshot (monotonic V3)", rollbackRes.status === 200 && rollbackRes.json?.restored === true && rollbackRes.json?.publishedVersion === 3 && rollbackRes.json?.rolledBackTo === 1 && liveAfterRollback.text.includes(draftMarkerV1) && !liveAfterRollback.text.includes(draftMarkerV2), `HTTP ${rollbackRes.status} publishedVersion=${rollbackRes.json?.publishedVersion} rolledBackTo=${rollbackRes.json?.rolledBackTo} restoredV1=${liveAfterRollback.text.includes(draftMarkerV1)}`);
 
   // Create isolated secondary StudioWebsite in local disposable PG to verify multi-site route & unpublish isolation
-  const defaultSiteRow = await prisma.studioWebsite.findUnique({ where: { id: defaultSiteA.id } });
   const site2Slug = `promo-${stamp}`;
   const site2Marker = `SYNTH_SITE2_MARKER_${stamp}`;
-  const docSite2 = structuredClone(docV1);
-  if (docSite2.sections?.[0]?.data) docSite2.sections[0].data.headline = site2Marker;
-  else if (docSite2.brand) docSite2.brand.tagline = site2Marker;
+  const docSite2 = withHeroHeadline(docV1, site2Marker);
 
   const site2Row = await prisma.studioWebsite.create({
     data: {
-      workspaceId: defaultSiteRow.workspaceId,
+      workspaceId: defaultSiteA.workspaceId,
       businessId: bizA.id,
       name: "Synthetic Promo Subsite",
       slug: site2Slug,
@@ -533,14 +600,13 @@ async function run() {
       status: "DRAFT",
     },
   });
-  const site2Content = await rawHttp(`/api/studio/websites/content?websiteId=${encodeURIComponent(site2Row.id)}`, { cookie: cookieA });
-  const saveSite2 = await rawHttp("/api/studio/websites/content", {
+  const saveSite2 = await rawHttp("/api/studio/openpage/document", {
     method: "PUT",
     cookie: cookieA,
-    body: { websiteId: site2Row.id, expectedDraftVersion: site2Content.json.content.draftVersion, document: docSite2, label: "Promo site draft" },
+    body: { websiteId: site2Row.id, expectedDraftVersion: 0, config: docSite2, source: "promo_site_draft" },
   });
   const site2DraftVer = saveSite2.json?.draftVersion;
-  const pubSite2 = await rawHttp("/api/studio/websites/publish", {
+  const pubSite2 = await rawHttp("/api/studio/openpage/publish", {
     method: "POST",
     cookie: cookieA,
     body: { websiteId: site2Row.id, expectedDraftVersion: site2DraftVer, expectedPublishedVersion: 0 },
@@ -549,7 +615,7 @@ async function run() {
   const liveSite2DuringMulti = await rawHttp(`/b/${bizA.slug}/${site2Slug}`);
   record("2A", "Multi-site isolation: /b/<slugA> and /b/<slugA>/<site2> serve independent published documents", pubSite2.status === 200 && liveSite1DuringMulti.text.includes(draftMarkerV1) && !liveSite1DuringMulti.text.includes(site2Marker) && liveSite2DuringMulti.status === 200 && liveSite2DuringMulti.text.includes(site2Marker) && !liveSite2DuringMulti.text.includes(draftMarkerV1), `pubSite2=${pubSite2.status} site1Status=${liveSite1DuringMulti.status} site2Status=${liveSite2DuringMulti.status}`);
 
-  const unpubSite2 = await rawHttp("/api/studio/websites/publish", {
+  const unpubSite2 = await rawHttp("/api/studio/openpage/publish", {
     method: "POST",
     cookie: cookieA,
     body: { action: "unpublish", websiteId: site2Row.id, expectedDraftVersion: site2DraftVer, expectedPublishedVersion: pubSite2.json?.version },
@@ -558,13 +624,18 @@ async function run() {
   const site1AfterUnpub = await rawHttp(`/b/${bizA.slug}`);
   record("2A", "Multi-site unpublish isolation: unpublishing Site 2 hides /b/<slugA>/<site2> (404) while default /b/<slugA> stays live (200)", unpubSite2.status === 200 && site2AfterUnpub.status === 404 && site1AfterUnpub.status === 200 && site1AfterUnpub.text.includes(draftMarkerV1), `unpub=${unpubSite2.status} site2After=${site2AfterUnpub.status} site1After=${site1AfterUnpub.status}`);
 
-  // Also test Viewer-A cannot edit or publish Business A's Studio website
-  const viewerEditStudio = await rawHttp("/api/studio/websites/content", {
+  // Also test Viewer-A cannot edit or publish Business A's Website Studio site
+  const viewerEditStudio = await rawHttp("/api/studio/openpage/document", {
     method: "PUT",
     cookie: cookieViewer,
-    body: { websiteId: defaultSiteA.id, expectedDraftVersion: v2DraftVer + 1, document: docV2 },
+    body: { websiteId: defaultSiteA.id, expectedDraftVersion: rollbackRes.json?.draftVersion ?? 3, config: docV2 },
   });
-  record("2A", "RBAC: Business A VIEWER role cannot save Studio draft (HTTP 403)", viewerEditStudio.status === 403, `HTTP ${viewerEditStudio.status} body=${JSON.stringify(viewerEditStudio.json)}`);
+  const viewerPublishStudio = await rawHttp("/api/studio/openpage/publish", {
+    method: "POST",
+    cookie: cookieViewer,
+    body: { websiteId: defaultSiteA.id, expectedDraftVersion: rollbackRes.json?.draftVersion ?? 3, expectedPublishedVersion: rollbackRes.json?.publishedVersion ?? 3 },
+  });
+  record("2A", "RBAC: Business A VIEWER role cannot save or publish Website Studio draft (HTTP 403)", viewerEditStudio.status === 403 && viewerPublishStudio.status === 403, `edit=${viewerEditStudio.status} publish=${viewerPublishStudio.status}`);
 
   // =========================================================================
   // SECTION 2B: AUTOMATION ENGINE AUTHENTICATED WORKFLOW AUTHORING & VISIBILITY
@@ -790,17 +861,24 @@ async function run() {
   // =========================================================================
   // SECTION 2D: EXHAUSTIVE OWNER-A vs OWNER-B TENANT ISOLATION MATRIX
   // =========================================================================
+  const siteABeforeIsolation = await prisma.openPageSiteDocument.findUnique({
+    where: { websiteId: defaultSiteA.id },
+    select: { draftVersion: true, publishedVersion: true, draftJson: true, publishedJson: true },
+  });
+
   const crossTenantMatrix = [
-    // Studio
+    // Canonical Website Studio + Retired Legacy Routes
     { domain: "Studio", label: "GET /dashboard/businesses/[bizA]/studio as Owner-B", method: "GET", path: `/dashboard/businesses/${bizA.id}/studio`, expect: (r) => r.status === 404 || [302, 307].includes(r.status) || !r.text.includes(bizA.name) },
-    { domain: "Studio", label: "GET /dashboard/businesses/[bizA]/canvas as Owner-B", method: "GET", path: `/dashboard/businesses/${bizA.id}/canvas`, expect: (r) => r.status === 404 || [302, 307].includes(r.status) || !r.text.includes(bizA.name) },
-    { domain: "Studio", label: "GET /api/studio/websites?businessId=[bizA] as Owner-B", method: "GET", path: `/api/studio/websites?businessId=${bizA.id}`, expect: (r) => [403, 404].includes(r.status) },
-    { domain: "Studio", label: "POST /api/studio/websites for [bizA] as Owner-B", method: "POST", path: "/api/studio/websites", body: { businessId: bizA.id, name: "Hijack Site", slug: `hijack-${stamp}` }, expect: (r) => [403, 404].includes(r.status) },
-    { domain: "Studio", label: "GET /api/studio/websites/content?websiteId=[siteA] as Owner-B", method: "GET", path: `/api/studio/websites/content?websiteId=${defaultSiteA.id}`, expect: (r) => [403, 404].includes(r.status) },
-    { domain: "Studio", label: "PUT /api/studio/websites/content [siteA] as Owner-B", method: "PUT", path: "/api/studio/websites/content", body: { websiteId: defaultSiteA.id, expectedDraftVersion: 1, document: docV1 }, expect: (r) => [403, 404].includes(r.status) },
-    { domain: "Studio", label: "POST /api/studio/websites/publish [siteA] as Owner-B", method: "POST", path: "/api/studio/websites/publish", body: { websiteId: defaultSiteA.id, expectedDraftVersion: 1, expectedPublishedVersion: 1 }, expect: (r) => [403, 404].includes(r.status) },
-    { domain: "Studio", label: "POST /api/studio/websites/rollback [siteA] as Owner-B", method: "POST", path: "/api/studio/websites/rollback", body: { websiteId: defaultSiteA.id, targetVersion: 1, expectedPublishedVersion: 3, expectedDraftVersion: 3 }, expect: (r) => [403, 404].includes(r.status) },
-    { domain: "Studio", label: "GET /api/studio/health?businessId=[bizA] as Owner-B", method: "GET", path: `/api/studio/health?businessId=${bizA.id}`, expect: (r) => [403, 404].includes(r.status) },
+    { domain: "Studio", label: "GET /dashboard/businesses/[bizA]/preview as Owner-B", method: "GET", path: `/dashboard/businesses/${bizA.id}/preview`, expect: (r) => r.status === 404 || [302, 307].includes(r.status) || !r.text.includes(bizA.name) },
+    { domain: "Studio", label: "GET /api/studio/openpage/document?websiteId=[siteA] as Owner-B", method: "GET", path: `/api/studio/openpage/document?websiteId=${defaultSiteA.id}`, expect: (r) => r.status === 403 && !r.json?.document },
+    { domain: "Studio", label: "PUT /api/studio/openpage/document [siteA] as Owner-B", method: "PUT", path: "/api/studio/openpage/document", body: { websiteId: defaultSiteA.id, expectedDraftVersion: siteABeforeIsolation?.draftVersion ?? 1, config: docV1 }, expect: (r) => r.status === 403 },
+    { domain: "Studio", label: "POST /api/studio/openpage/native-generate [siteA] as Owner-B", method: "POST", path: "/api/studio/openpage/native-generate", body: { websiteId: defaultSiteA.id, prompt: "Cross-tenant hijack attempt", mode: "generate" }, expect: (r) => r.status === 403 },
+    { domain: "Studio", label: "POST /api/studio/openpage/publish [siteA] as Owner-B", method: "POST", path: "/api/studio/openpage/publish", body: { websiteId: defaultSiteA.id, expectedDraftVersion: siteABeforeIsolation?.draftVersion ?? 1, expectedPublishedVersion: siteABeforeIsolation?.publishedVersion ?? 1 }, expect: (r) => r.status === 403 },
+    { domain: "Studio", label: "POST /api/studio/openpage/rollback [siteA] as Owner-B", method: "POST", path: "/api/studio/openpage/rollback", body: { websiteId: defaultSiteA.id, targetVersion: 1, expectedPublishedVersion: siteABeforeIsolation?.publishedVersion ?? 3, expectedDraftVersion: siteABeforeIsolation?.draftVersion ?? 3 }, expect: (r) => r.status === 403 },
+    { domain: "Studio", label: "GET /dashboard/businesses/[bizA]/canvas (retired 404) as Owner-B", method: "GET", path: `/dashboard/businesses/${bizA.id}/canvas`, expect: (r) => r.status === 404 },
+    { domain: "Studio", label: "GET /api/experience?businessId=[bizA] (retired 404) as Owner-B", method: "GET", path: `/api/experience?businessId=${bizA.id}`, expect: (r) => r.status === 404 },
+    { domain: "Studio", label: "GET /api/studio/websites?businessId=[bizA] (retired 404) as Owner-B", method: "GET", path: `/api/studio/websites?businessId=${bizA.id}`, expect: (r) => r.status === 404 },
+    { domain: "Studio", label: "GET /api/studio/health?businessId=[bizA] (retired 404) as Owner-B", method: "GET", path: `/api/studio/health?businessId=${bizA.id}`, expect: (r) => r.status === 404 },
 
     // Automation Engine
     { domain: "Automation", label: "GET /dashboard/erp/[bizA]/workflows as Owner-B", method: "GET", path: `/dashboard/erp/${bizA.id}/workflows`, expect: (r) => !r.text.includes(wfName) && (r.status === 403 || r.status === 404 || [302, 307].includes(r.status) || /not found|permission|denied|access/i.test(r.text)) },
@@ -877,6 +955,24 @@ async function run() {
     await context.close();
   }
 
+  // Verify Owner-A's Website Studio document was completely unchanged by Owner-B's cross-tenant matrix
+  const siteAAfterIsolation = await prisma.openPageSiteDocument.findUnique({
+    where: { websiteId: defaultSiteA.id },
+    select: { draftVersion: true, publishedVersion: true, draftJson: true, publishedJson: true },
+  });
+  record("2D", "Studio: Cross-tenant attempts leave Owner-A Website Studio document completely untouched", JSON.stringify(siteAAfterIsolation) === JSON.stringify(siteABeforeIsolation), `beforeVer=${siteABeforeIsolation?.draftVersion}/${siteABeforeIsolation?.publishedVersion} afterVer=${siteAAfterIsolation?.draftVersion}/${siteAAfterIsolation?.publishedVersion}`);
+
+  // Session recovery: logout revokes session cookie access; fresh login restores own access only
+  const logoutA = await rawHttp("/api/auth/logout", { method: "POST", cookie: cookieA });
+  const unauthAfterLogout = await rawHttp(`/api/studio/openpage/document?websiteId=${encodeURIComponent(defaultSiteA.id)}`);
+  const reloginA = await rawHttp("/api/auth/login", { method: "POST", body: { email: emailA, password } });
+  const freshTokenA = extractSessionCookie(reloginA.setCookies);
+  const freshCookieA = `jata_session=${freshTokenA}`;
+  const recoveredOwn = await rawHttp(`/api/studio/openpage/document?websiteId=${encodeURIComponent(defaultSiteA.id)}`, { cookie: freshCookieA });
+  const stillIsolatedForeign = await rawHttp(`/api/ai/dashboard?businessId=${encodeURIComponent(bizB.id)}`, { cookie: freshCookieA });
+  const clearedCookie = (logoutA.setCookies || []).some((c) => /jata_session=;/i.test(c) || /Max-Age=0/i.test(c));
+  record("2D", "Session recovery: logout clears access (401) and fresh login restores only own Website Studio access", [200, 302, 303, 307].includes(logoutA.status) && clearedCookie && unauthAfterLogout.status === 401 && reloginA.status === 200 && Boolean(freshTokenA) && recoveredOwn.status === 200 && stillIsolatedForeign.status === 403, `logout=${logoutA.status} clearedCookie=${clearedCookie} unauth=${unauthAfterLogout.status} relogin=${reloginA.status} own=${recoveredOwn.status} foreign=${stillIsolatedForeign.status}`);
+
   // Also capture a real Chromium screenshot of Nyumbani Kitchen demo storefront served by exact production build
   {
     const { context, page } = await browserPageWithCookie(null);
@@ -887,13 +983,18 @@ async function run() {
     record("2A-DEMO", "Real Chromium: Nyumbani Kitchen storefront renders cleanly", /Nyumbani Kitchen/i.test(nkText) && /Pilau Combo/i.test(nkText), `url=${page.url()}`);
     await context.close();
   }
+}
 
+function writeAcceptanceResults(uncaughtError = null) {
+  if (uncaughtError) {
+    record("HARNESS", "Uncaught harness error", false, String(uncaughtError?.stack || uncaughtError).slice(0, 400));
+  }
   const passed = checks.filter((c) => c.status === "PASS").length;
   const failed = checks.filter((c) => c.status === "FAIL").length;
   const summary = {
     timestamp: new Date().toISOString(),
-    commit: "8528ee0b8ef1919df95cd355713076f75d8266ef",
-    environment: "local-production-build-native-pg16-chromium153",
+    commit: HEAD_SHA,
+    environment: "local-production-build-native-pg16-chromium",
     totalChecks: checks.length,
     passed,
     failed,
@@ -902,11 +1003,12 @@ async function run() {
     checks,
     httpEvidence,
   };
+  mkdirSync(EVIDENCE_DIR, { recursive: true });
   writeFileSync(resolve(EVIDENCE_DIR, "results.json"), JSON.stringify(summary, null, 2));
   console.log(`\n=== POST-RELEASE ACCEPTANCE HARNESS SUMMARY: ${passed}/${checks.length} PASSED, ${failed} FAILED ===`);
   console.log(`Evidence written to ${resolve(EVIDENCE_DIR, "results.json")}`);
   console.log(`Screenshots (${screenshots.length}): ${screenshots.join(", ")}`);
-  if (failed > 0) {
+  if (failed > 0 || uncaughtError) {
     console.error("DEFECTS DETECTED:", JSON.stringify(defects, null, 2));
     process.exitCode = 1;
   }
@@ -930,6 +1032,9 @@ async function cleanup() {
       const sites = await prisma.studioWebsite.findMany({ where: bWhere, select: { id: true } }).catch(() => []);
       const siteIds = sites.map((s) => s.id);
       if (siteIds.length) {
+        await prisma.openPageSitePublication.deleteMany({ where: { websiteId: { in: siteIds } } }).catch(() => {});
+        await prisma.openPageSiteRevision.deleteMany({ where: { websiteId: { in: siteIds } } }).catch(() => {});
+        await prisma.openPageSiteDocument.deleteMany({ where: { websiteId: { in: siteIds } } }).catch(() => {});
         await prisma.studioWebsiteDraftRevision.deleteMany({ where: { websiteId: { in: siteIds } } }).catch(() => {});
         await prisma.studioWebsiteVersion.deleteMany({ where: { websiteId: { in: siteIds } } }).catch(() => {});
         await prisma.studioWebsiteContent.deleteMany({ where: { websiteId: { in: siteIds } } }).catch(() => {});
@@ -960,9 +1065,12 @@ async function cleanup() {
 }
 
 run()
+  .then(() => {
+    writeAcceptanceResults(null);
+  })
   .catch((err) => {
     console.error("HARNESS ERROR:", err);
     if (serverStderr) console.error("SERVER STDERR TAIL:", serverStderr.slice(-1200));
-    process.exitCode = 1;
+    writeAcceptanceResults(err);
   })
   .finally(cleanup);

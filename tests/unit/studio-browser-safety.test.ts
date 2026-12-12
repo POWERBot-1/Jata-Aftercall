@@ -46,11 +46,11 @@ describe("authenticated Studio browser fixture boundaries (test-only, not applic
   it("allows actual local safe HTTP/cookie/editor/booking/analytics paths", () => {
     expect(isAllowedStudioRequest(`${origin}/login`, origin)).toBe(true);
     expect(isAllowedStudioRequest(`${origin}/b/qa?preview=draft`, origin)).toBe(true);
-    for (const path of ["/api/auth/login", "/api/auth/register", "/api/experience/publish", "/api/storefront/quote", "/api/storefront/booking", "/api/analytics/event"]) {
+    for (const path of ["/api/auth/login", "/api/auth/register", "/api/studio/openpage/publish", "/api/studio/openpage/rollback", "/api/studio/openpage/native-generate", "/api/storefront/quote", "/api/storefront/booking", "/api/analytics/event"]) {
       expect(isAllowedStudioRequest(`${origin}${path}`, origin, "POST")).toBe(true);
     }
-    expect(isAllowedStudioRequest(`${origin}/api/experience`, origin, "PATCH")).toBe(true);
-    expect(isAllowedStudioRequest(`${origin}/api/experience/versions?businessId=qa`, origin)).toBe(true);
+    expect(isAllowedStudioRequest(`${origin}/api/studio/openpage/document`, origin, "PUT")).toBe(true);
+    expect(isAllowedStudioRequest(`${origin}/api/studio/openpage/document?websiteId=qa`, origin)).toBe(true);
   });
   it("permits only the professional public intake POST/private ledger GET, not arbitrary enquiry mutations", () => {
     expect(isAllowedStudioRequest(`${origin}/api/storefront/enquiry`, origin, "GET")).toBe(true);
@@ -58,7 +58,7 @@ describe("authenticated Studio browser fixture boundaries (test-only, not applic
     for (const method of ["DELETE", "PATCH", "PUT"]) expect(isAllowedStudioRequest(`${origin}/api/storefront/enquiry`, origin, method)).toBe(false);
     expect(isAllowedStudioRequest("https://external.example/api/storefront/enquiry", origin, "POST")).toBe(false);
   });
-  it.each(["/api/experience/history", "/api/studio/health"])("allows only the reviewed read-only dashboard GET %s, never its mutations", (path) => {
+  it.each(["/api/experience", "/api/studio/health", "/api/studio/websites"])("allows only read-only 404 retirement probe GET %s, never mutations", (path) => {
     expect(isAllowedStudioRequest(`${origin}${path}?businessId=qa`, origin, "GET")).toBe(true);
     for (const method of ["POST", "PATCH", "DELETE", "PUT"]) {
       expect(isAllowedStudioRequest(`${origin}${path}`, origin, method)).toBe(false);

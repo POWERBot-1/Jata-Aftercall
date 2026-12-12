@@ -2,7 +2,7 @@ import "server-only";
 
 import prisma from "@/lib/db";
 
-type NativeSite = {
+export type NativeSite = {
   websiteId: string;
   status: string;
   slug: string;
@@ -34,6 +34,28 @@ export async function getDefaultOpenPageSite(businessId: string): Promise<Native
     draftVersion: site.openPageDocument?.draftVersion ?? 0,
     publishedVersion: site.openPageDocument?.publishedVersion ?? 0,
   };
+}
+
+export function validateStoredOpenPageDraft(draftJson: string | null | undefined): {
+  valid: boolean;
+  error: string | null;
+} {
+  if (!draftJson) return { valid: false, error: null };
+  try {
+    const config = JSON.parse(draftJson);
+    if (!config || typeof config !== "object" || Array.isArray(config)) {
+      return { valid: false, error: "Saved draft configuration is malformed." };
+    }
+    if (!Array.isArray(config.blocks)) {
+      return { valid: false, error: "Saved draft is missing its website blocks array." };
+    }
+    if (config.pages !== undefined && (!Array.isArray(config.pages) || config.pages.length === 0)) {
+      return { valid: false, error: "Saved draft has an invalid pages structure." };
+    }
+    return { valid: true, error: null };
+  } catch {
+    return { valid: false, error: "Saved draft contains unreadable JSON." };
+  }
 }
 
 export function resolveOpenPagePublicConfig(

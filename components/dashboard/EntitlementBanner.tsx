@@ -47,16 +47,23 @@ export function EntitlementBanner({
 
   return (
     <section className={`rounded-2xl border p-4 ${tone}`}>
-      <p className="text-sm font-semibold">{entitlement.reason}</p>
+      <p className="text-sm font-semibold">
+        {isProblem
+          ? entitlement.reason
+          : `${WEBSITE_STUDIO_NAME} — Free Draft & Preview Mode`}
+      </p>
       {isPublished && isProblem ? (
         <p className="mt-1 text-sm text-[color:var(--ws-muted)]">
-          Your content is untouched. While the plan is inactive, visitors see your contact details without the premium
-          experience. Renewing restores it exactly as it was.
+          Your content is untouched. You can still edit and privately preview your draft. While the plan is inactive, visitors see your contact details without the published website — renewing restores it immediately.
         </p>
-      ) : null}
+      ) : (
+        <p className="mt-1 text-sm text-[color:var(--ws-muted)]">
+          Build, generate, edit, and preview your website draft privately before paying. Activate {WEBSITE_STUDIO_NAME} (KES {INTERACTIVE_PRICE_KES}/30 days) when you are ready to publish live.
+        </p>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         <Link href={`/dashboard/subscription?businessId=${encodeURIComponent(businessId)}`} className="jata-btn jata-btn-primary">
-          {entitlement.status === "PENDING" ? "Finish payment" : `Activate · KES ${INTERACTIVE_PRICE_KES}/month`}
+          {entitlement.status === "PENDING" ? "Finish payment to publish" : `Activate to Publish · KES ${INTERACTIVE_PRICE_KES}/30 days`}
         </Link>
       </div>
     </section>

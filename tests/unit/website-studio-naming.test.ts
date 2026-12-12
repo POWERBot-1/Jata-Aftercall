@@ -10,7 +10,10 @@
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/db", () => ({ default: {} }));
+
 import { WEBSITE_STUDIO_NAME } from "@/lib/productNames";
 import { planDisplayName } from "@/lib/pricing";
 import { deriveEntitlement, INTERACTIVE_PLAN_KEY } from "@/lib/experience/entitlement";
@@ -101,17 +104,60 @@ describe("dashboard guidance and labels use the same name", () => {
   });
 });
 
-describe("customer-facing screens never print the legacy name", () => {
-  const guarded = [
+describe("customer-facing screens exclusively use Website Studio (never Interactive Business or OpenPage)", () => {
+  const guardedLegacy = [
     "app/page.tsx",
     "app/dashboard/subscription/page.tsx",
     "components/dashboard/EntitlementBanner.tsx",
-    "components/dashboard/PublishPanel.tsx",
-    "components/dashboard/WebsiteHealth.tsx",
+    "app/dashboard/studio/page.tsx",
+    "app/dashboard/businesses/[id]/studio/page.tsx",
+    "app/dashboard/businesses/[id]/preview/page.tsx",
+    "app/products/[slug]/page.tsx",
   ];
-  for (const file of guarded) {
+  for (const file of guardedLegacy) {
     it(`${file} uses Website Studio, not "Interactive Business"`, () => {
       expect(read(file)).not.toContain("Interactive Business");
+    });
+  }
+
+  const guardedCustomerCopy = [
+    "app/dashboard/studio/page.tsx",
+    "app/dashboard/businesses/[id]/studio/page.tsx",
+    "app/dashboard/businesses/[id]/preview/page.tsx",
+    "app/dashboard/businesses/[id]/photos/page.tsx",
+    "app/products/[slug]/page.tsx",
+    "app/products/website-studio/showcase/page.tsx",
+    "app/products/website-studio/showcase/[...pagePath]/page.tsx",
+    "lib/openpage/showcaseConfig.ts",
+    "components/studio/openpage/OpenPagePromptHero.tsx",
+    "components/studio/openpage/OpenPageSeoPanel.tsx",
+    "components/ai/AIFrontDeskOperationsCenter.tsx",
+    "vendor/openpage/src/blocks/faq/FaqBlock.tsx",
+    "vendor/openpage/src/blocks/testimonials/TestimonialsBlock.tsx",
+    "vendor/openpage/src/editor/AgentPanel.tsx",
+    "vendor/openpage/src/editor/EditorLayout.tsx",
+    "app/api/studio/openpage/document/route.ts",
+    "app/api/studio/openpage/publish/route.ts",
+  ];
+  for (const file of guardedCustomerCopy) {
+    it(`${file} never exposes internal "OpenPage" branding in customer-visible text`, () => {
+      const source = read(file);
+      // Strip import blocks, JS/TS comments, and internal code identifiers (camelCase/PascalCase/paths/attrs);
+      // check all remaining string literals and JSX copy for customer-visible "OpenPage" or "Open Page".
+      const withoutInternalCode = source
+        .replace(/import\s+[\s\S]*?from\s+["'][^"']+["'];?/g, "")
+        .split("\n")
+        .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+        .join("\n")
+        .replace(/data-openpage-[a-z-]+/g, "")
+        .replace(/openpage-[a-z-]+/g, "")
+        .replace(/\/api\/studio\/openpage\/[a-z-]+/g, "")
+        .replace(/\b[a-z][A-Za-z0-9_]*OpenPage[A-Za-z0-9_]*\b/g, "")
+        .replace(/\bOpenPage[A-Z][A-Za-z0-9_]*\b/g, "")
+        .replace(/\bopenPage[A-Z][A-Za-z0-9_]*\b/g, "")
+        .replace(/\bopenpage_[a-z0-9_]+\b/g, "")
+        .replace(/\bOPENPAGE_[A-Z0-9_]+\b/g, "");
+      expect(withoutInternalCode).not.toMatch(/OpenPage|Open Page/i);
     });
   }
 });

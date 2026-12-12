@@ -9,7 +9,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { assertStudioWebsiteAccess } from "@/lib/experience/tenant";
-import { getInteractiveEntitlement } from "@/lib/experience/entitlement";
 import { rateLimit } from "@/lib/rate-limit";
 import prisma from "@/lib/db";
 import { publicErrorMessage, SAFE_ERRORS } from "@/lib/safeError";
@@ -83,10 +82,8 @@ export async function POST(request: Request) {
 
   try {
     const access = await assertStudioWebsiteAccess(websiteId, session, "edit");
-    const entitlement = await getInteractiveEntitlement(access.businessId);
-    if (!entitlement.entitled) {
-      return NextResponse.json({ error: entitlement.reason, code: "website_studio_entitlement_required" }, { status: 402 });
-    }
+    // Draft generation and conversational refinement are allowed before payment for
+    // authenticated, authorized owners. Public publication remains payment-gated.
 
     const loaded = await loadStudioGenerationContext(access.businessId);
     if ("error" in loaded) {

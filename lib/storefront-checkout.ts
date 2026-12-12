@@ -5,6 +5,7 @@
 import prisma from "./db";
 import { normalizeExperienceDocument } from "./experience/document";
 import type { RequestedItem } from "./experience/pricing";
+import { buildNativeStorefrontDocument } from "./experience/storefront";
 import { rateLimitByIdentity, trustedClientIp } from "./rate-limit";
 
 /** Per-instance throttle (§47). A coarse first line of defence; idempotency is what stops duplicate orders. */
@@ -16,25 +17,79 @@ export function clientIp(req: Request): string {
   return trustedClientIp(req.headers) ?? "unknown";
 }
 
-/** Only a published business with a published experience can take orders (§3, §59). */
+/** Only a published business with a published Website Studio or legacy experience can take orders (§3, §59). */
 export async function loadPublishedShop(slug: string) {
   const business = await prisma.business.findUnique({
     where: { slug },
-    select: { id: true, slug: true, name: true, ownerId: true, isPublished: true, status: true, whatsapp: true, phone: true },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      ownerId: true,
+      category: true,
+      isPublished: true,
+      status: true,
+      whatsapp: true,
+      phone: true,
+      location: true,
+      description: true,
+      openingHours: true,
+      logoUrl: true,
+      coverUrl: true,
+    },
   });
   if (!business || !business.isPublished || business.status === "SUSPENDED") return null;
-  const experience = await prisma.businessExperience.findUnique({
-    where: { businessId: business.id },
-    select: { publishedJson: true, categoryKey: true, status: true },
-  });
-  if (!experience?.publishedJson || experience.status !== "PUBLISHED") return null;
-  try {
-    const document = normalizeExperienceDocument(JSON.parse(experience.publishedJson), experience.categoryKey);
-    return { business, document };
-  } catch {
-    // Unsupported configuration cannot authorize a checkout using guessed settings.
-    return null;
+
+  const [publishedStudioSite, experience] = await Promise.all([
+    prisma.studioWebsite?.findFirst
+      ? prisma.studioWebsite
+          .findFirst({
+            where: { businessId: business.id, status: "PUBLISHED" },
+            orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }],
+            select: {
+              id: true,
+              status: true,
+              openPageDocument: { select: { publishedVersion: true, publishedJson: true } },
+            },
+          })
+          .catch(() => null)
+      : Promise.resolve(null),
+    prisma.businessExperience.findUnique({
+      where: { businessId: business.id },
+      select: { publishedJson: true, categoryKey: true, status: true },
+    }),
+  ]);
+
+  const hasPublishedLegacy = Boolean(experience?.publishedJson && experience.status === "PUBLISHED");
+  if (hasPublishedLegacy) {
+    try {
+      const document = normalizeExperienceDocument(JSON.parse(experience!.publishedJson!), experience!.categoryKey);
+      return { business, document };
+    } catch {
+      // Unsupported configuration cannot authorize a checkout using guessed settings.
+      return null;
+    }
   }
+
+  const hasPublishedStudio =
+    publishedStudioSite?.status === "PUBLISHED" &&
+    (publishedStudioSite.openPageDocument?.publishedVersion ?? 0) > 0;
+  if (hasPublishedStudio) {
+    const document = buildNativeStorefrontDocument(
+      {
+        name: business.name,
+        category: business.category,
+        phone: business.phone ?? undefined,
+        whatsapp: business.whatsapp ?? undefined,
+        location: business.location ?? undefined,
+        description: business.description ?? undefined,
+      },
+      publishedStudioSite.openPageDocument?.publishedJson ?? null
+    );
+    return { business, document };
+  }
+
+  return null;
 }
 
 export function parseRequestedItems(rawItems: unknown[]): RequestedItem[] {
