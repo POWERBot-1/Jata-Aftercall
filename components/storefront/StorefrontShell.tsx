@@ -38,6 +38,8 @@ export function StorefrontShell({
   const nav = navigationFor(document);
   const commerce = profile.capabilities.includes("commerce");
   const booking = profile.capabilities.includes("booking");
+  const sectionHref = (hash: string) =>
+    data.isPreview ? `/b/${business.slug}?preview=draft${hash}` : `/b/${business.slug}${hash}`;
 
   return (
     <div className={themeRootClassName(theme, family ? `eb-family-${family.key} eb-density-${document.artDirection!.density}` : "")} data-template-family={family?.key} style={themeStyleVars(theme, document.brand)}>
@@ -78,7 +80,7 @@ export function StorefrontShell({
             {nav.length > 0 ? (
               <nav className="eb-nav__links" aria-label="Sections">
                 {nav.slice(0, 6).map((entry) => (
-                  <a key={entry.id} href={`/b/${business.slug}${entry.href}`} className="eb-nav__link">
+                  <a key={entry.id} href={sectionHref(entry.href)} className="eb-nav__link">
                     {entry.label}
                   </a>
                 ))}
@@ -105,7 +107,7 @@ export function StorefrontShell({
               {nav.length > 0 ? (
                 <nav aria-label="Footer" style={{ display: "flex", flexWrap: "wrap", gap: "1rem", marginTop: "1rem", fontSize: "0.9rem" }}>
                   {nav.slice(0, 6).map((entry) => (
-                    <a key={entry.id} href={`/b/${business.slug}${entry.href}`}>{entry.label}</a>
+                    <a key={entry.id} href={sectionHref(entry.href)}>{entry.label}</a>
                   ))}
                 </nav>
               ) : null}

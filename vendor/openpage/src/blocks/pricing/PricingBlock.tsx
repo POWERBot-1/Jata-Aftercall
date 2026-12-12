@@ -1,5 +1,8 @@
+"use client";
+
 import type { BlockConfig } from '../types'
 import { Check, Star } from 'lucide-react'
+import { useSiteInteraction } from '../SiteInteractionContext'
 
 interface PricingTier {
   name: string
@@ -8,6 +11,7 @@ interface PricingTier {
   description?: string
   features: string[]
   cta: string
+  ctaUrl?: string
   featured?: boolean
 }
 
@@ -46,6 +50,7 @@ const defaultTiers: PricingTier[] = [
 ]
 
 function PricingSimple({ props }: { props: PricingProps }) {
+  const interaction = useSiteInteraction()
   const tiers = props.tiers || defaultTiers
 
   return (
@@ -58,56 +63,69 @@ function PricingSimple({ props }: { props: PricingProps }) {
       </div>
 
       <div className="grid grid-cols-1 @2xl:grid-cols-3 gap-4 max-w-4xl mx-auto">
-        {tiers.map((tier, i) => (
-          <div
-            key={i}
-            className={`reveal-fade-up reveal-d${Math.min(i + 2, 8)} relative rounded-xl p-6 flex flex-col transition-all ${
-              tier.featured
-                ? 'bg-bg-2 border-2 border-green accent-glow-ring'
-                : 'bg-bg-2 border border-border-default hover:border-border-hover'
-            }`}
-          >
-            {tier.featured && (
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-green text-black text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
-                <Star size={10} fill="currentColor" />
-                Recommended
-              </div>
-            )}
-
-            <div className="mb-4">
-              <h3 className="text-sm font-semibold mb-1">{tier.name}</h3>
-              {tier.description && (
-                <p className="text-[11px] text-text-3">{tier.description}</p>
-              )}
-            </div>
-
-            <div className="mb-4">
-              <span className="text-3xl font-bold tracking-tight">{tier.price}</span>
-              {tier.period && (
-                <span className="text-text-3 text-sm">{tier.period}</span>
-              )}
-            </div>
-
-            <ul className="space-y-2 mb-6 flex-1">
-              {tier.features.map((feature, j) => (
-                <li key={j} className="flex items-start gap-2 text-[12.5px] text-text-1">
-                  <Check size={14} className="text-green shrink-0 mt-0.5" />
-                  {feature}
-                </li>
-              ))}
-            </ul>
-
-            <button
-              className={`w-full py-2.5 rounded-lg text-sm font-semibold transition-all ${
+        {tiers.map((tier, i) => {
+          const target = interaction.resolveActionTarget(tier.cta || tier.name, 'pricing', tier.ctaUrl)
+          return (
+            <div
+              key={i}
+              className={`reveal-fade-up reveal-d${Math.min(i + 2, 8)} relative rounded-xl p-6 flex flex-col transition-all ${
                 tier.featured
-                  ? 'bg-green text-black hover:bg-green-dim hover:accent-glow-lg'
-                  : 'bg-bg-3 text-text-0 border border-border-default hover:bg-bg-4 hover:border-border-hover'
+                  ? 'bg-bg-2 border-2 border-green accent-glow-ring'
+                  : 'bg-bg-2 border border-border-default hover:border-border-hover'
               }`}
             >
-              {tier.cta}
-            </button>
-          </div>
-        ))}
+              {tier.featured && (
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-green text-black text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                  <Star size={10} fill="currentColor" />
+                  Recommended
+                </div>
+              )}
+
+              <div className="mb-4">
+                <h3 className="text-sm font-semibold mb-1">{tier.name}</h3>
+                {tier.description && (
+                  <p className="text-[11px] text-text-3">{tier.description}</p>
+                )}
+              </div>
+
+              <div className="mb-4">
+                <span className="text-3xl font-bold tracking-tight">{tier.price}</span>
+                {tier.period && (
+                  <span className="text-text-3 text-sm">{tier.period}</span>
+                )}
+              </div>
+
+              <ul className="space-y-2 mb-6 flex-1">
+                {tier.features.map((feature, j) => (
+                  <li key={j} className="flex items-start gap-2 text-[12.5px] text-text-1">
+                    <Check size={14} className="text-green shrink-0 mt-0.5" />
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+
+              <a
+                href={target.href}
+                target={target.external ? '_blank' : undefined}
+                rel={target.external ? 'noopener noreferrer' : undefined}
+                data-openpage-pricing-cta={tier.name}
+                onClick={(e) =>
+                  interaction.handleTargetClick(e, target, {
+                    topic: `${tier.name} (${tier.price}${tier.period || ''})`,
+                    focusForm: true,
+                  })
+                }
+                className={`block text-center w-full py-2.5 rounded-lg text-sm font-semibold transition-all ${
+                  tier.featured
+                    ? 'bg-green text-black hover:bg-green-dim hover:accent-glow-lg'
+                    : 'bg-bg-3 text-text-0 border border-border-default hover:bg-bg-4 hover:border-border-hover'
+                }`}
+              >
+                {tier.cta}
+              </a>
+            </div>
+          )
+        })}
       </div>
     </section>
   )

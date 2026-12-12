@@ -4,18 +4,22 @@ import { useEditorStore } from '@openpage/store/editorStore'
 import { CanvasEmpty } from './CanvasEmpty'
 import { BlockWrapper } from '@openpage/blocks/BlockWrapper'
 import { RenderBlock } from '@openpage/blocks/registry'
+import { SiteInteractionProvider, blockAnchorId } from '@openpage/blocks/SiteInteractionContext'
 import { resolveTheme, themeToCSS } from '@openpage/lib/theme-presets'
 import { useGoogleFonts } from '@openpage/lib/useGoogleFonts'
 
 export function Canvas() {
-  const blocks = useConfigStore((s) => {
-    const pages = s.config.pages
-    if (!pages || pages.length === 0) return s.config.blocks
-    const page = pages.find((p) => p.id === s.activePageId) ?? pages[0]
-    return page.blocks
-  })
-  const theme = useConfigStore((s) => s.config.theme)
-  const { selectedBlockId, selectBlock, viewport } = useEditorStore()
+  const config = useConfigStore((s) => s.config)
+  const activePageId = useConfigStore((s) => s.activePageId)
+  const setActivePage = useConfigStore((s) => s.setActivePage)
+  const activePage = useMemo(() => {
+    const pages = config.pages
+    if (!pages || pages.length === 0) return null
+    return pages.find((p) => p.id === activePageId) ?? pages[0]
+  }, [config.pages, activePageId])
+  const blocks = activePage ? activePage.blocks : config.blocks
+  const theme = config.theme
+  const { selectedBlockId, selectBlock, viewport, previewMode } = useEditorStore()
 
   const resolved = useMemo(() => resolveTheme(theme), [theme])
   const cssVars = useMemo(() => themeToCSS(resolved), [resolved])
@@ -28,26 +32,36 @@ export function Canvas() {
   }
 
   const canvasContent = (
-    <div
-      className="@container border rounded-xl min-h-[400px] relative z-[1] overflow-hidden transition-all duration-300"
-      style={{ width: '100%', maxWidth, ...cssVars, color: 'var(--color-text-0)', backgroundColor: 'var(--color-bg-1)', borderColor: 'var(--color-border-default)' } as React.CSSProperties}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) selectBlock(null)
-      }}
-      role="region"
-      aria-label={`Site preview, ${blocks.length} blocks, ${viewport} viewport`}
+    <SiteInteractionProvider
+      mode={previewMode ? 'preview' : 'editor'}
+      siteMode="editor"
+      config={config}
+      pagePath={activePage?.path ?? '/'}
+      onSelectPage={setActivePage}
     >
-      {blocks.map((block) => (
-        <BlockWrapper
-          key={block.id}
-          block={block}
-          isSelected={selectedBlockId === block.id}
-          onSelect={() => selectBlock(block.id)}
-        >
-          <RenderBlock block={block} />
-        </BlockWrapper>
-      ))}
-    </div>
+      <div
+        className="@container border rounded-xl min-h-[400px] relative z-[1] overflow-hidden transition-all duration-300"
+        style={{ width: '100%', maxWidth, ...cssVars, color: 'var(--color-text-0)', backgroundColor: 'var(--color-bg-1)', borderColor: 'var(--color-border-default)' } as React.CSSProperties}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) selectBlock(null)
+        }}
+        role="region"
+        aria-label={`Site preview, ${blocks.length} blocks, ${viewport} viewport`}
+      >
+        {blocks.map((block, index) => (
+          <BlockWrapper
+            key={block.id}
+            block={block}
+            isSelected={selectedBlockId === block.id}
+            onSelect={() => selectBlock(block.id)}
+          >
+            <div id={previewMode ? blockAnchorId(block, index) : undefined}>
+              <RenderBlock block={block} />
+            </div>
+          </BlockWrapper>
+        ))}
+      </div>
+    </SiteInteractionProvider>
   )
 
   return (

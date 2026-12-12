@@ -1,10 +1,42 @@
+"use client";
+
 import type { BlockConfig } from '../types'
 import { ArrowRight } from 'lucide-react'
+import { useSiteInteraction } from '../SiteInteractionContext'
 
 interface CtaProps {
   headline: string
   subheadline?: string
   buttonText: string
+  buttonUrl?: string
+}
+
+function CtaAction({
+  label,
+  url,
+  className,
+}: {
+  label?: string
+  url?: string
+  className: string
+}) {
+  const interaction = useSiteInteraction()
+  if (!label || !label.trim()) return null
+  const target = interaction.resolveActionTarget(label, 'cta', url)
+
+  return (
+    <a
+      href={target.href}
+      target={target.external ? '_blank' : undefined}
+      rel={target.external ? 'noopener noreferrer' : undefined}
+      data-openpage-cta-button="true"
+      onClick={(e) => interaction.handleTargetClick(e, target, { topic: label, focusForm: true })}
+      className={className}
+    >
+      {label}
+      <ArrowRight size={16} />
+    </a>
+  )
 }
 
 function CtaSimple({ props }: { props: CtaProps }) {
@@ -23,10 +55,11 @@ function CtaSimple({ props }: { props: CtaProps }) {
           </p>
         )}
         <div className="reveal-fade-up reveal-d3">
-          <button className="px-8 py-3 rounded-lg bg-green text-black text-sm font-semibold hover:bg-green-dim transition-all hover:accent-glow-xl inline-flex items-center gap-2">
-            {props.buttonText}
-            <ArrowRight size={16} />
-          </button>
+          <CtaAction
+            label={props.buttonText}
+            url={props.buttonUrl}
+            className="px-8 py-3 rounded-lg bg-green text-black text-sm font-semibold hover:bg-green-dim transition-all hover:accent-glow-xl inline-flex items-center gap-2"
+          />
         </div>
       </div>
     </section>
@@ -46,10 +79,11 @@ function CtaSplit({ props }: { props: CtaProps }) {
             <p className="text-text-2 text-sm">{props.subheadline}</p>
           )}
         </div>
-        <button className="relative z-10 px-6 py-3 rounded-lg bg-green text-black text-sm font-semibold hover:bg-green-dim transition-all shrink-0 flex items-center gap-2">
-          {props.buttonText}
-          <ArrowRight size={16} />
-        </button>
+        <CtaAction
+          label={props.buttonText}
+          url={props.buttonUrl}
+          className="relative z-10 px-6 py-3 rounded-lg bg-green text-black text-sm font-semibold hover:bg-green-dim transition-all shrink-0 inline-flex items-center gap-2"
+        />
       </div>
     </section>
   )

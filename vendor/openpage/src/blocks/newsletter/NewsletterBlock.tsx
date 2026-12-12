@@ -1,6 +1,10 @@
+"use client";
+
+import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import type { BlockConfig } from '../types'
-import { Mail } from 'lucide-react'
+import { CheckCircle2, Mail } from 'lucide-react'
+import { useSiteInteraction } from '../SiteInteractionContext'
 
 interface NewsletterProps {
   title?: string
@@ -11,6 +15,30 @@ interface NewsletterProps {
 
 export function NewsletterBlock({ block }: { block: BlockConfig }) {
   const props = block.props as unknown as NewsletterProps
+  const interaction = useSiteInteraction()
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [statusMessage, setStatusMessage] = useState<string | null>(null)
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!interaction.interactive) return
+    const trimmed = email.trim()
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setError('Please enter a valid email address.')
+      setStatusMessage(null)
+      return
+    }
+    setError(null)
+    const msg = interaction.preview
+      ? 'Draft preview — subscription form validated.'
+      : interaction.siteMode === 'showcase'
+        ? 'Sample subscription recorded (illustrative demo — no email was stored).'
+        : "You're subscribed!"
+    setStatusMessage(msg)
+    toast.success(msg)
+    setEmail('')
+  }
 
   return (
     <section className="px-6 @md:px-10 py-12 @md:py-16">
@@ -25,19 +53,34 @@ export function NewsletterBlock({ block }: { block: BlockConfig }) {
           {props.subtitle || 'Get updates on new features and releases. No spam, ever.'}
         </p>
 
-        <div className="reveal-fade-up reveal-d4 flex gap-2 max-w-sm mx-auto">
+        <form onSubmit={handleSubmit} noValidate className="reveal-fade-up reveal-d4 flex gap-2 max-w-sm mx-auto">
           <input
             type="email"
+            aria-label="Email address"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
             className="flex-1 px-4 py-2.5 rounded-lg border border-border-default bg-bg-2 text-text-0 text-[13px] outline-none focus:border-green placeholder:text-text-3 transition-colors"
           />
           <button
-            onClick={() => toast("You're subscribed!")}
+            type="submit"
             className="px-5 py-2.5 rounded-lg bg-green text-black text-sm font-semibold hover:bg-green-dim transition-all shrink-0"
           >
             {props.buttonText || 'Subscribe'}
           </button>
-        </div>
+        </form>
+
+        {error && (
+          <p role="alert" className="text-[12px] text-status-red mt-3">
+            {error}
+          </p>
+        )}
+        {statusMessage && (
+          <p role="status" className="inline-flex items-center gap-1.5 text-[12px] text-green mt-3">
+            <CheckCircle2 size={14} />
+            <span>{statusMessage}</span>
+          </p>
+        )}
 
         {props.socialProof && (
           <p className="text-[11px] text-text-3 mt-3">{props.socialProof}</p>

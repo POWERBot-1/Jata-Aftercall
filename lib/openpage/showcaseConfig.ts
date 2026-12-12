@@ -21,6 +21,7 @@ const sharedNavbar = {
     logo: "Savannah Roastery (Demo)",
     links: ["Home", "Menu & Pricing", "Visit & FAQ"],
     ctaText: "Order Sample",
+    ctaUrl: "/menu",
   },
 };
 
@@ -32,6 +33,33 @@ const sharedFooter = {
     logo: "Savannah Roastery (Demo)",
     copyright: "Illustrative sample built with JATA Website Studio (OpenPage engine).",
     links: ["Home", "Menu & Pricing", "Visit & FAQ"],
+    columns: [
+      {
+        title: "Showcase Pages",
+        links: [
+          { label: "Home", href: "/" },
+          { label: "Menu & Pricing", href: "/menu" },
+          { label: "Visit & FAQ", href: "/contact" },
+        ],
+      },
+      {
+        title: "Sections",
+        links: [
+          { label: "Features", href: "/#showcase-features" },
+          { label: "Customer Feedback", href: "/#showcase-testimonials" },
+          { label: "FAQ", href: "/contact#showcase-faq" },
+          { label: "Enquiry Form", href: "/contact#showcase-contact" },
+        ],
+      },
+      {
+        title: "JATA Website Studio",
+        links: [
+          { label: "Website Studio", href: "/products/website-studio" },
+          { label: "Pricing", href: "/pricing" },
+          { label: "Create Account", href: "/register" },
+        ],
+      },
+    ],
   },
 };
 
@@ -50,7 +78,9 @@ export const OPENPAGE_SHOWCASE_CONFIG: SiteConfig = {
         subheadline:
           "This multi-page site is rendered live with JATA Website Studio's 19-block OpenPage engine — customize every section, theme, and page in minutes.",
         primaryCta: "Explore Menu & Pricing",
+        primaryCtaUrl: "/menu",
         secondaryCta: "Visit & FAQ",
+        secondaryCtaUrl: "/contact",
       },
     },
     {
@@ -130,6 +160,7 @@ export const OPENPAGE_SHOWCASE_CONFIG: SiteConfig = {
         headline: "Ready to build your own business website?",
         subheadline: "Open Website Studio from your JATA AFTERCALL dashboard to design, preview, and publish to /b/your-business.",
         buttonText: "Start with Website Studio",
+        buttonUrl: "/products/website-studio",
       },
     },
     sharedFooter,
@@ -151,7 +182,9 @@ export const OPENPAGE_SHOWCASE_CONFIG: SiteConfig = {
             subheadline:
               "This multi-page site is rendered live with JATA Website Studio's 19-block OpenPage engine — customize every section, theme, and page in minutes.",
             primaryCta: "Explore Menu & Pricing",
+            primaryCtaUrl: "/menu",
             secondaryCta: "Visit & FAQ",
+            secondaryCtaUrl: "/contact",
           },
         },
         {
@@ -231,6 +264,7 @@ export const OPENPAGE_SHOWCASE_CONFIG: SiteConfig = {
             headline: "Ready to build your own business website?",
             subheadline: "Open Website Studio from your JATA AFTERCALL dashboard to design, preview, and publish to /b/your-business.",
             buttonText: "Start with Website Studio",
+            buttonUrl: "/products/website-studio",
           },
         },
         sharedFooter,
@@ -286,6 +320,7 @@ export const OPENPAGE_SHOWCASE_CONFIG: SiteConfig = {
             headline: "Customize prices, services, and packages in seconds",
             subheadline: "Every pricing tier, feature list, and badge is editable directly inside JATA Website Studio.",
             buttonText: "Open Website Studio",
+            buttonUrl: "/products/website-studio",
           },
         },
         sharedFooter,

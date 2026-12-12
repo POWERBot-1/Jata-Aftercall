@@ -1,36 +1,79 @@
+"use client";
+
 import type { BlockConfig } from '../types'
+import { useSiteInteraction } from '../SiteInteractionContext'
+
+type FooterLinkItem = string | { label: string; href?: string }
 
 interface FooterProps {
   logo: string
   logoImage?: string
   copyright: string
-  links: string[]
-  columns?: { title: string; links: string[] }[]
+  links: FooterLinkItem[]
+  columns?: { title: string; links: FooterLinkItem[] }[]
+}
+
+function FooterLink({ item, className }: { item: FooterLinkItem; className: string }) {
+  const interaction = useSiteInteraction()
+  const label = typeof item === 'string' ? item : item.label
+  const explicitHref = typeof item === 'string' ? undefined : item.href
+  const target = interaction.resolveLinkTarget(label, explicitHref)
+
+  return (
+    <a
+      href={target.href}
+      target={target.external ? '_blank' : undefined}
+      rel={target.external ? 'noopener noreferrer' : undefined}
+      data-openpage-footer-link={label}
+      onClick={(e) => interaction.handleTargetClick(e, target)}
+      className={className}
+    >
+      {label}
+    </a>
+  )
+}
+
+function FooterLogo({ logo, logoImage, size = 'sm' }: { logo: string; logoImage?: string; size?: 'sm' | 'md' }) {
+  const interaction = useSiteInteraction()
+  const homeTarget = {
+    href: interaction.resolveHomeHref(),
+    external: false,
+    isCurrentPage: interaction.currentPagePath === '/',
+  }
+
+  return (
+    <a
+      href={homeTarget.href}
+      onClick={(e) => interaction.handleTargetClick(e, homeTarget)}
+      className="inline-flex items-center gap-2 hover:opacity-90 transition-opacity"
+    >
+      {logoImage ? (
+        <img src={logoImage} alt={logo} className={size === 'md' ? 'h-7 w-auto object-contain' : 'h-6 w-auto object-contain'} />
+      ) : (
+        <div className={`${size === 'md' ? 'w-7 h-7' : 'w-6 h-6'} rounded-md bg-green/10 flex items-center justify-center`}>
+          <div className={`${size === 'md' ? 'w-3.5 h-3.5' : 'w-3 h-3'} rounded-full bg-green`} />
+        </div>
+      )}
+      <span className={size === 'md' ? 'text-sm font-semibold' : 'text-sm font-semibold text-text-1'}>{logo}</span>
+    </a>
+  )
 }
 
 function FooterSimple({ props }: { props: FooterProps }) {
+  const links = props.links || []
+
   return (
     <footer className="px-6 @md:px-10 py-8 border-t border-border-subtle">
       <div className="flex flex-col @lg:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          {props.logoImage ? (
-            <img src={props.logoImage} alt={props.logo} className="h-6 w-auto object-contain" />
-          ) : (
-            <div className="w-6 h-6 rounded-md bg-green/10 flex items-center justify-center">
-              <div className="w-3 h-3 rounded-full bg-green" />
-            </div>
-          )}
-          <span className="text-sm font-semibold text-text-1">{props.logo}</span>
-        </div>
+        <FooterLogo logo={props.logo} logoImage={props.logoImage} />
 
-        <div className="flex items-center gap-4">
-          {props.links.map((link, i) => (
-            <span
+        <div className="flex flex-wrap items-center justify-center gap-4">
+          {links.map((link, i) => (
+            <FooterLink
               key={i}
+              item={link}
               className="text-[12px] text-text-3 hover:text-text-1 transition-colors cursor-pointer"
-            >
-              {link}
-            </span>
+            />
           ))}
         </div>
 
@@ -41,35 +84,40 @@ function FooterSimple({ props }: { props: FooterProps }) {
 }
 
 function FooterMultiColumn({ props }: { props: FooterProps }) {
-  const columns = props.columns || [
-    { title: 'Product', links: ['Features', 'Pricing', 'Changelog', 'Roadmap'] },
-    { title: 'Company', links: ['About', 'Blog', 'Careers', 'Press'] },
-    { title: 'Resources', links: ['Documentation', 'API Reference', 'Guides', 'Community'] },
-    { title: 'Legal', links: ['Privacy', 'Terms', 'Security', 'Cookie Policy'] },
-  ]
+  const interaction = useSiteInteraction()
+  const links = props.links || []
+
+  const derivedColumns: { title: string; links: FooterLinkItem[] }[] = props.columns
+    ? props.columns
+    : interaction.pages.length > 0
+      ? [
+          {
+            title: 'Pages',
+            links: interaction.pages.map((p) => ({ label: p.name, href: p.path })),
+          },
+          ...(links.length > 0 ? [{ title: 'Navigation', links }] : []),
+        ]
+      : links.length > 0
+        ? [{ title: 'Navigation', links }]
+        : [
+            { title: 'Product', links: ['Features', 'Pricing', 'About', 'Contact'] },
+          ]
 
   return (
     <footer className="px-6 @md:px-10 py-12 border-t border-border-subtle">
       <div className="grid grid-cols-2 @2xl:grid-cols-5 gap-8 mb-10">
         {/* Brand column */}
-        <div className="col-span-2 @2xl:col-span-1">
-          <div className="flex items-center gap-2 mb-3">
-            {props.logoImage ? (
-              <img src={props.logoImage} alt={props.logo} className="h-7 w-auto object-contain" />
-            ) : (
-              <div className="w-7 h-7 rounded-md bg-green/10 flex items-center justify-center">
-                <div className="w-3.5 h-3.5 rounded-full bg-green" />
-              </div>
-            )}
-            <span className="text-sm font-semibold">{props.logo}</span>
+        <div className="col-span-2 @2xl:col-span-2">
+          <div className="mb-3">
+            <FooterLogo logo={props.logo} logoImage={props.logoImage} size="md" />
           </div>
-          <p className="text-[12px] text-text-3 leading-relaxed max-w-[200px]">
-            Build beautiful websites with structured JSON config.
+          <p className="text-[12px] text-text-3 leading-relaxed max-w-[260px]">
+            {props.copyright}
           </p>
         </div>
 
         {/* Link columns */}
-        {columns.map((col, i) => (
+        {derivedColumns.map((col, i) => (
           <div key={i}>
             <h4 className="text-[11px] font-semibold uppercase tracking-wider text-text-2 mb-3">
               {col.title}
@@ -77,9 +125,10 @@ function FooterMultiColumn({ props }: { props: FooterProps }) {
             <ul className="space-y-2">
               {col.links.map((link, j) => (
                 <li key={j}>
-                  <span className="text-[12.5px] text-text-3 hover:text-text-1 transition-colors cursor-pointer">
-                    {link}
-                  </span>
+                  <FooterLink
+                    item={link}
+                    className="text-[12.5px] text-text-3 hover:text-text-1 transition-colors cursor-pointer"
+                  />
                 </li>
               ))}
             </ul>
@@ -90,14 +139,13 @@ function FooterMultiColumn({ props }: { props: FooterProps }) {
       {/* Bottom bar */}
       <div className="pt-6 border-t border-border-subtle flex flex-col @lg:flex-row items-center justify-between gap-3">
         <span className="text-[11px] text-text-3">{props.copyright}</span>
-        <div className="flex gap-4">
-          {props.links.map((link, i) => (
-            <span
+        <div className="flex flex-wrap items-center gap-4">
+          {links.map((link, i) => (
+            <FooterLink
               key={i}
+              item={link}
               className="text-[11px] text-text-3 hover:text-text-1 transition-colors cursor-pointer"
-            >
-              {link}
-            </span>
+            />
           ))}
         </div>
       </div>
@@ -106,15 +154,17 @@ function FooterMultiColumn({ props }: { props: FooterProps }) {
 }
 
 function FooterMinimal({ props }: { props: FooterProps }) {
+  const links = props.links || []
+
   return (
     <footer className="px-6 @md:px-10 py-6">
-      <div className="flex items-center justify-center gap-1.5 text-[11px] text-text-3">
+      <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-text-3">
         <span>{props.copyright}</span>
-        {props.links.length > 0 && <span className="mx-1">|</span>}
-        {props.links.map((link, i) => (
-          <span key={i}>
-            <span className="hover:text-text-1 transition-colors cursor-pointer">{link}</span>
-            {i < props.links.length - 1 && <span className="mx-1">|</span>}
+        {links.length > 0 && <span className="mx-1">|</span>}
+        {links.map((link, i) => (
+          <span key={i} className="inline-flex items-center">
+            <FooterLink item={link} className="hover:text-text-1 transition-colors cursor-pointer" />
+            {i < links.length - 1 && <span className="mx-1">|</span>}
           </span>
         ))}
       </div>

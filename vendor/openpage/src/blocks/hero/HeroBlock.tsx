@@ -1,12 +1,73 @@
+"use client";
+
 import type { BlockConfig } from '../types'
 import { ArrowRight, Sparkles } from 'lucide-react'
+import { useSiteInteraction } from '../SiteInteractionContext'
 
 interface HeroProps {
   badge?: string
   headline: string
   subheadline: string
   primaryCta: string
+  primaryCtaUrl?: string
   secondaryCta?: string
+  secondaryCtaUrl?: string
+  heroImage?: string
+}
+
+function HeroPrimaryAction({
+  label,
+  url,
+  className,
+}: {
+  label?: string
+  url?: string
+  className: string
+}) {
+  const interaction = useSiteInteraction()
+  if (!label || !label.trim()) return null
+  const target = interaction.resolveActionTarget(label, 'primary', url)
+
+  return (
+    <a
+      href={target.href}
+      target={target.external ? '_blank' : undefined}
+      rel={target.external ? 'noopener noreferrer' : undefined}
+      data-openpage-hero-primary="true"
+      onClick={(e) => interaction.handleTargetClick(e, target, { focusForm: true })}
+      className={className}
+    >
+      {label}
+      <ArrowRight size={16} />
+    </a>
+  )
+}
+
+function HeroSecondaryAction({
+  label,
+  url,
+  className,
+}: {
+  label?: string
+  url?: string
+  className: string
+}) {
+  const interaction = useSiteInteraction()
+  if (!label || !label.trim()) return null
+  const target = interaction.resolveActionTarget(label, 'secondary', url)
+
+  return (
+    <a
+      href={target.href}
+      target={target.external ? '_blank' : undefined}
+      rel={target.external ? 'noopener noreferrer' : undefined}
+      data-openpage-hero-secondary="true"
+      onClick={(e) => interaction.handleTargetClick(e, target)}
+      className={className}
+    >
+      {label}
+    </a>
+  )
 }
 
 function HeroCentered({ props }: { props: HeroProps }) {
@@ -32,15 +93,16 @@ function HeroCentered({ props }: { props: HeroProps }) {
 
       {/* CTAs */}
       <div className="reveal-fade-up reveal-d4 flex flex-wrap items-center justify-center gap-3">
-        <button className="px-6 py-3 rounded-lg bg-green text-black text-sm font-semibold hover:bg-green-dim transition-all hover:accent-glow-xl flex items-center gap-2">
-          {props.primaryCta}
-          <ArrowRight size={16} />
-        </button>
-        {props.secondaryCta && (
-          <button className="px-6 py-3 rounded-lg bg-bg-3 text-text-0 text-sm font-medium border border-border-default hover:bg-bg-4 hover:border-border-hover transition-all">
-            {props.secondaryCta}
-          </button>
-        )}
+        <HeroPrimaryAction
+          label={props.primaryCta}
+          url={props.primaryCtaUrl}
+          className="px-6 py-3 rounded-lg bg-green text-black text-sm font-semibold hover:bg-green-dim transition-all hover:accent-glow-xl inline-flex items-center gap-2"
+        />
+        <HeroSecondaryAction
+          label={props.secondaryCta}
+          url={props.secondaryCtaUrl}
+          className="px-6 py-3 rounded-lg bg-bg-3 text-text-0 text-sm font-medium border border-border-default hover:bg-bg-4 hover:border-border-hover transition-all inline-flex items-center"
+        />
       </div>
     </section>
   )
@@ -64,25 +126,32 @@ function HeroSplit({ props }: { props: HeroProps }) {
           {props.subheadline}
         </p>
         <div className="reveal-fade-up reveal-d4 flex flex-wrap items-center gap-3">
-          <button className="px-6 py-3 rounded-lg bg-green text-black text-sm font-semibold hover:bg-green-dim transition-all flex items-center gap-2">
-            {props.primaryCta}
-            <ArrowRight size={16} />
-          </button>
-          {props.secondaryCta && (
-            <button className="px-6 py-3 rounded-lg bg-bg-3 text-text-0 text-sm font-medium border border-border-default hover:bg-bg-4 transition-all">
-              {props.secondaryCta}
-            </button>
-          )}
+          <HeroPrimaryAction
+            label={props.primaryCta}
+            url={props.primaryCtaUrl}
+            className="px-6 py-3 rounded-lg bg-green text-black text-sm font-semibold hover:bg-green-dim transition-all inline-flex items-center gap-2"
+          />
+          <HeroSecondaryAction
+            label={props.secondaryCta}
+            url={props.secondaryCtaUrl}
+            className="px-6 py-3 rounded-lg bg-bg-3 text-text-0 text-sm font-medium border border-border-default hover:bg-bg-4 transition-all inline-flex items-center"
+          />
         </div>
       </div>
 
       {/* Visual side */}
       <div className="reveal-fade-up reveal-d3 flex-1 w-full">
         <div className="aspect-[4/3] rounded-xl bg-bg-2 border border-border-default overflow-hidden relative">
-          <div className="absolute inset-0 bg-gradient-to-br from-green/5 to-transparent" />
-          <div className="absolute inset-6 border border-dashed border-border-default rounded-lg flex items-center justify-center text-text-3 text-sm">
-            Preview
-          </div>
+          {props.heroImage ? (
+            <img src={props.heroImage} alt={props.headline} className="w-full h-full object-cover" />
+          ) : (
+            <>
+              <div className="absolute inset-0 bg-gradient-to-br from-green/5 to-transparent" />
+              <div className="absolute inset-6 border border-dashed border-border-default rounded-lg flex items-center justify-center text-text-3 text-sm">
+                Preview
+              </div>
+            </>
+          )}
         </div>
       </div>
     </section>
@@ -113,15 +182,16 @@ function HeroGradient({ props }: { props: HeroProps }) {
         </p>
 
         <div className="reveal-fade-up reveal-d4 flex flex-wrap items-center justify-center gap-3">
-          <button className="px-6 py-3 rounded-lg bg-green text-black text-sm font-semibold hover:bg-green-dim transition-all hover:accent-glow-xl flex items-center gap-2">
-            {props.primaryCta}
-            <ArrowRight size={16} />
-          </button>
-          {props.secondaryCta && (
-            <button className="px-6 py-3 rounded-lg bg-bg-3 text-text-0 text-sm font-medium border border-border-default hover:bg-bg-4 transition-all">
-              {props.secondaryCta}
-            </button>
-          )}
+          <HeroPrimaryAction
+            label={props.primaryCta}
+            url={props.primaryCtaUrl}
+            className="px-6 py-3 rounded-lg bg-green text-black text-sm font-semibold hover:bg-green-dim transition-all hover:accent-glow-xl inline-flex items-center gap-2"
+          />
+          <HeroSecondaryAction
+            label={props.secondaryCta}
+            url={props.secondaryCtaUrl}
+            className="px-6 py-3 rounded-lg bg-bg-3 text-text-0 text-sm font-medium border border-border-default hover:bg-bg-4 transition-all inline-flex items-center"
+          />
         </div>
       </div>
     </section>
@@ -138,10 +208,11 @@ function HeroMinimal({ props }: { props: HeroProps }) {
         {props.subheadline}
       </p>
       <div className="reveal-fade-up reveal-d3">
-        <button className="px-8 py-4 rounded-lg bg-green text-black text-sm font-semibold hover:bg-green-dim transition-all hover:accent-glow-xl flex items-center gap-2 mx-auto">
-          {props.primaryCta}
-          <ArrowRight size={16} />
-        </button>
+        <HeroPrimaryAction
+          label={props.primaryCta}
+          url={props.primaryCtaUrl}
+          className="px-8 py-4 rounded-lg bg-green text-black text-sm font-semibold hover:bg-green-dim transition-all hover:accent-glow-xl inline-flex items-center gap-2 mx-auto"
+        />
       </div>
     </section>
   )
