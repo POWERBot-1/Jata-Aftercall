@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
+import { LandingIcon } from "@/components/landing/Icons";
+import type { LandingIconKey } from "@/lib/landing";
 
 /**
  * Landing navigation — sticky, responsive, and functional without JavaScript.
@@ -10,13 +12,14 @@ import { Button } from "@/components/ui/Button";
  * section of this page, or the existing `/login` and `/register` flows — no new routes, and the
  * authenticated state still shows Dashboard / Admin / Logout exactly as before.
  *
- * `SECTIONS` is rendered twice (bar + menu panel) and mixes in-page anchors with two real routes,
- * so both call sites use `next/link` rather than a bare `<a>`. `next/link` still emits a plain
- * `<a href>` on the server, so the no-JavaScript contract above is unchanged; what changes is that
- * routes now get client-side navigation and prefetching like every other internal link here.
- * This is also required by `@next/next/no-html-link-for-pages`: as of eslint-config-next 16.5.1
- * that rule statically resolves inline `.map()` callbacks over a const array, so `section.href`
- * is no longer opaque to it and the `/products` entries are correctly flagged as internal routes.
+ * `SECTIONS` is rendered twice (bar + menu panel) and mixes in-page anchors with verified product
+ * routes, so both call sites use `next/link` rather than a bare `<a>`. `next/link` still emits a
+ * plain `<a href>` on the server, so the no-JavaScript contract above is unchanged; what changes
+ * is that routes now get client-side navigation and prefetching like every other internal link
+ * here. This is also required by `@next/next/no-html-link-for-pages`: as of eslint-config-next
+ * 16.5.1 that rule statically resolves inline `.map()` callbacks over a const array, so
+ * `section.href` is no longer opaque to it and the `/products` entries are correctly flagged as
+ * internal routes.
  *
  * Header contract (see `.lp-nav` in globals.css): the wordmark and its tagline own the left of the
  * bar, the account controls own the right, and the two never share a row on a phone — below 420 px
@@ -24,15 +27,16 @@ import { Button } from "@/components/ui/Button";
  * the wordmark. Nothing here is hidden to fix a collision: the wordmark, the tagline and the menu
  * control are all rendered at every width.
  */
-const SECTIONS = [
+const SECTIONS: readonly { href: string; label: string; icon?: LandingIconKey }[] = [
   { href: "/products", label: "Products" },
+  { href: "/products/website-studio", label: "WEBSITE STUDIO", icon: "wand" },
   { href: "/products/mjengo-os", label: "MJENGO OS" },
   { href: "#product", label: "Product" },
   { href: "#benefits", label: "Benefits" },
   { href: "#demo", label: "Demos" },
   { href: "#pricing", label: "Pricing" },
   { href: "#faq", label: "FAQ" },
-] as const;
+];
 
 export function Navbar({ session }: { session?: { email: string; role: string } | null }) {
   const authLinks = session ? (
@@ -57,7 +61,12 @@ export function Navbar({ session }: { session?: { email: string; role: string } 
         <div className="lp-nav__links">
           {SECTIONS.map((section) => (
             <Link key={section.href} href={section.href} className="jata-nav-link lp-nav__link">
-              {section.label}
+              {section.icon ? (
+                <span className="lp-nav__icon" aria-hidden="true">
+                  <LandingIcon name={section.icon} />
+                </span>
+              ) : null}
+              <span>{section.label}</span>
             </Link>
           ))}
         </div>
@@ -70,7 +79,12 @@ export function Navbar({ session }: { session?: { email: string; role: string } 
           <div className="lp-nav__panel">
             {SECTIONS.map((section) => (
               <Link key={section.href} href={section.href} className="lp-nav__panel-link">
-                {section.label}
+                {section.icon ? (
+                  <span className="lp-nav__icon" aria-hidden="true">
+                    <LandingIcon name={section.icon} />
+                  </span>
+                ) : null}
+                <span>{section.label}</span>
               </Link>
             ))}
             {session ? (
