@@ -41,10 +41,18 @@ export const AUDIT_ACTIONS = {
   // AI Front Desk Voice Bridge — authenticated simulation & live-turn execution/denial audit.
   AI_VOICE_TURN_EXECUTED: "AI_VOICE_TURN_EXECUTED",
   AI_VOICE_TURN_DENIED: "AI_VOICE_TURN_DENIED",
+  // Phase 2 Multi-Channel Execution — unified ingress, outbound dispatch, receipts, DLQ & bindings.
+  CHANNEL_EVENT_INGESTED: "CHANNEL_EVENT_INGESTED",
+  CHANNEL_OUTBOUND_DISPATCHED: "CHANNEL_OUTBOUND_DISPATCHED",
+  CHANNEL_OUTBOUND_DENIED: "CHANNEL_OUTBOUND_DENIED",
+  CHANNEL_RECEIPT_RECONCILED: "CHANNEL_RECEIPT_RECONCILED",
+  CHANNEL_DLQ_REQUEUED: "CHANNEL_DLQ_REQUEUED",
+  SMS_TENANT_BINDING_DENIED: "SMS_TENANT_BINDING_DENIED",
+  VOICE_LIFECYCLE_TRANSITION: "VOICE_LIFECYCLE_TRANSITION",
 } as const;
 
 const FORBIDDEN_AUDIT_KEY_PATTERN =
-  /password|secret|apikey|api_key|token|credential|privatekey|private_key|cardnumber|cvv|database_url|jwt|authorization/i;
+  /password|secret|apikey|api_key|token|credential|privatekey|private_key|cardnumber|cvv|database_url|jwt|authorization|signature|rawbody|raw_body/i;
 
 export function redactAuditMetadata(input: Record<string, unknown>): Record<string, unknown> {
   const output: Record<string, unknown> = {};

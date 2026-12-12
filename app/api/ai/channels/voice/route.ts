@@ -4,6 +4,8 @@ import { assertBusinessRole } from "@/lib/tenant";
 import { processVoiceFrontDeskTurn } from "@/lib/frontdesk-channels/adapters";
 import { rateLimit } from "@/lib/rate-limit";
 import { logAudit } from "@/lib/audit";
+import { tenantChannelQuotas } from "@/lib/orchestration/reliability";
+import { newCorrelationId } from "@/lib/integration/contracts";
 import type { VoiceLanguage } from "@/lib/voice/types";
 
 export const dynamic = "force-dynamic";
@@ -72,34 +74,53 @@ export async function POST(req: Request) {
     const resolvedCallId =
       typeof callId === "string" && callId.trim() ? callId.trim() : `call_${Date.now()}`;
     const isPreview = Boolean(preview);
+    const correlationId = req.headers.get("x-correlation-id")?.trim() || newCorrelationId("voice");
 
-    const result = await processVoiceFrontDeskTurn({
-      businessId: businessId.trim(),
-      callId: resolvedCallId,
-      callerPhone: typeof callerPhone === "string" ? callerPhone : null,
-      transcript: transcript.trim(),
-      language: (language === "sw" ? "sw" : "en") as VoiceLanguage,
-      turnIndex: typeof turnIndex === "number" ? turnIndex : 0,
-      interrupted: Boolean(interrupted),
-      allowSimulationPreview: isPreview,
-    });
+    const quota = tenantChannelQuotas.acquire(businessId.trim(), "voice", "telnyx_voice");
+    if (quota.allowed === false) {
+      return NextResponse.json(
+        { ok: false, error: quota.message, code: quota.code },
+        { status: 429, headers: { "x-correlation-id": correlationId } },
+      );
+    }
 
-    await logAudit({
-      actorId: user.id,
-      action: result.ok ? "AI_VOICE_TURN_EXECUTED" : "AI_VOICE_TURN_DENIED",
-      targetType: "FRONTDESK_VOICE_CHANNEL",
-      targetId: result.conversationId || resolvedCallId,
-      metadata: {
+    try {
+      const result = await processVoiceFrontDeskTurn({
         businessId: businessId.trim(),
-        actorRole: roleCheck.role,
-        preview: isPreview,
-        statusCode: result.statusCode,
-        code: result.code ?? null,
-        intent: result.intent ?? null,
-      },
-    }).catch(() => undefined);
+        callId: resolvedCallId,
+        callerPhone: typeof callerPhone === "string" ? callerPhone : null,
+        transcript: transcript.trim(),
+        language: (language === "sw" ? "sw" : "en") as VoiceLanguage,
+        turnIndex: typeof turnIndex === "number" ? turnIndex : 0,
+        interrupted: Boolean(interrupted),
+        allowSimulationPreview: isPreview,
+      });
 
-    return NextResponse.json(result, { status: result.statusCode });
+      await logAudit({
+        actorId: user.id,
+        action: result.ok ? "AI_VOICE_TURN_EXECUTED" : "AI_VOICE_TURN_DENIED",
+        targetType: "FRONTDESK_VOICE_CHANNEL",
+        targetId: result.conversationId || resolvedCallId,
+        metadata: {
+          businessId: businessId.trim(),
+          actorRole: roleCheck.role,
+          preview: isPreview,
+          statusCode: result.statusCode,
+          code: result.code ?? null,
+          intent: result.intent ?? null,
+          bargeInHandled: Boolean(result.bargeInHandled),
+          lifecycleState: result.lifecycleState ?? null,
+          correlationId,
+        },
+      }).catch(() => undefined);
+
+      return NextResponse.json(
+        { ...result, correlationId },
+        { status: result.statusCode, headers: { "x-correlation-id": correlationId } },
+      );
+    } finally {
+      quota.release();
+    }
   } catch (err: unknown) {
     console.error("[api/ai/channels/voice POST] Voice front desk turn failed:", err);
     return NextResponse.json(

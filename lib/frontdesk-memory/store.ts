@@ -342,28 +342,31 @@ export async function persistFrontDeskTurn(params: {
       ? `${existing.summary} | ${topicSnippet}`.slice(-500)
       : topicSnippet.slice(0, 500);
 
-    const conv = existing
-      ? await prisma.frontDeskConversation.update({
-          where: { id: existing.id },
-          data: {
-            channel: params.channel || existing.channel,
-            status: existing.aiPausedForThread ? "HUMAN_OWNED" : status,
-            customerKey: customerKey ?? existing.customerKey,
-            customerName: params.customerName ?? existing.customerName,
-            customerPhone: params.customerPhone ?? existing.customerPhone,
-            preferredLanguage: detectedLang || existing.preferredLanguage,
-            summary,
-            escalationReason: params.escalatedToHuman
-              ? (params.escalationReason || params.customerMessage).slice(0, 400)
-              : existing.escalationReason,
-            handedOffAt: params.escalatedToHuman && !existing.handedOffAt ? now : existing.handedOffAt,
-            activeProductId: params.activeProductId ?? existing.activeProductId,
-            activeProductName: params.activeProductName ?? existing.activeProductName,
-            lastIntent: params.lastIntent ?? existing.lastIntent,
-            lastMessageAt: now,
-          },
-        })
-      : await prisma.frontDeskConversation.create({
+    let conv;
+    if (existing) {
+      conv = await prisma.frontDeskConversation.update({
+        where: { id: existing.id },
+        data: {
+          channel: params.channel || existing.channel,
+          status: existing.aiPausedForThread ? "HUMAN_OWNED" : status,
+          customerKey: customerKey ?? existing.customerKey,
+          customerName: params.customerName ?? existing.customerName,
+          customerPhone: params.customerPhone ?? existing.customerPhone,
+          preferredLanguage: detectedLang || existing.preferredLanguage,
+          summary,
+          escalationReason: params.escalatedToHuman
+            ? (params.escalationReason || params.customerMessage).slice(0, 400)
+            : existing.escalationReason,
+          handedOffAt: params.escalatedToHuman && !existing.handedOffAt ? now : existing.handedOffAt,
+          activeProductId: params.activeProductId ?? existing.activeProductId,
+          activeProductName: params.activeProductName ?? existing.activeProductName,
+          lastIntent: params.lastIntent ?? existing.lastIntent,
+          lastMessageAt: now,
+        },
+      });
+    } else {
+      try {
+        conv = await prisma.frontDeskConversation.create({
           data: {
             businessId: params.businessId,
             externalThreadId: params.externalThreadId,
@@ -385,7 +388,29 @@ export async function persistFrontDeskTurn(params: {
             lastMessageAt: now,
           },
         });
+      } catch (createErr) {
+        if ((createErr as { code?: string })?.code !== "P2002") throw createErr;
+        // Concurrent first-turn race: re-fetch the winning conversation row and update safely.
+        const raced = await prisma.frontDeskConversation.findUnique({
+          where: {
+            businessId_externalThreadId: {
+              businessId: params.businessId,
+              externalThreadId: params.externalThreadId,
+            },
+          },
+        });
+        if (!raced) throw createErr;
+        conv = await prisma.frontDeskConversation.update({
+          where: { id: raced.id },
+          data: {
+            status: raced.aiPausedForThread ? "HUMAN_OWNED" : status,
+            lastMessageAt: now,
+          },
+        });
+      }
+    }
 
+    let customerMessageDuplicate = false;
     if (hasMessageDelegate()) {
       try {
         await prisma.frontDeskMessage.create({
@@ -399,10 +424,14 @@ export async function persistFrontDeskTurn(params: {
           },
         });
       } catch (err) {
-        if ((err as { code?: string })?.code !== "P2002") throw err;
+        if ((err as { code?: string })?.code === "P2002") {
+          customerMessageDuplicate = true;
+        } else {
+          throw err;
+        }
       }
 
-      if (params.assistantReply) {
+      if (!customerMessageDuplicate && params.assistantReply && !conv.aiPausedForThread) {
         await prisma.frontDeskMessage.create({
           data: {
             businessId: params.businessId,
@@ -419,8 +448,8 @@ export async function persistFrontDeskTurn(params: {
       }
     }
 
-    // Update persistent cross-channel customer memory when not preview and customerKey is known
-    if (!params.preview && customerKey && hasMemoryDelegate()) {
+    // Update persistent cross-channel customer memory when not preview, not duplicate, and customerKey is known
+    if (!customerMessageDuplicate && !params.preview && customerKey && hasMemoryDelegate()) {
       await upsertConsentAwareMemory({
         businessId: params.businessId,
         customerKey,

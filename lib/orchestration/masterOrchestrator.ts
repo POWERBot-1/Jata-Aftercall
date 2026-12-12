@@ -67,6 +67,29 @@ import { JATA_EVENT_TYPES } from "@/lib/integration/events";
 import { IdempotencyLedger, isValidIdempotencyKey } from "@/lib/integration/idempotency";
 import { getDefaultOpenPageSite, resolveOpenPagePublicConfig } from "@/lib/openpage/public-site";
 import type { VoiceLanguage } from "@/lib/voice/types";
+import {
+  getChannelAdapter,
+  isSupportedChannel,
+  listChannelAdapterContracts,
+  validateChannelInboundEnvelope,
+  type ChannelInboundEventEnvelope,
+  type SupportedChannel,
+} from "./channelEnvelope";
+import {
+  channelCircuitBreakers,
+  drainChannelWorkQueue,
+  getChannelQueueStats,
+  getChannelRetentionSummary,
+  requeueDeadLetterItem,
+  tenantChannelQuotas,
+} from "./reliability";
+import {
+  dispatchChannelOutbound,
+  getDeliveryReceiptSummary,
+  reconcileChannelDeliveryReceipt,
+  type OutboundSimulationTransport,
+  type WhatsAppTemplateSpec,
+} from "./outboundDispatch";
 
 export const CORE_ORCHESTRATION_CAPABILITIES = [
   "website.enquiry_intake",
@@ -76,6 +99,12 @@ export const CORE_ORCHESTRATION_CAPABILITIES = [
   "frontdesk.dispatch_turn",
   "frontdesk.escalate_handoff",
   "frontdesk.run_followups",
+  "channel.ingest_inbound",
+  "channel.dispatch_outbound",
+  "channel.reconcile_receipt",
+  "channel.drain_queue",
+  "channel.requeue_dead_letter",
+  "channel.voice_lifecycle",
 ] as const;
 
 export type CoreOrchestrationCapability = (typeof CORE_ORCHESTRATION_CAPABILITIES)[number];
@@ -284,18 +313,20 @@ async function recordOrchestrationAudit(params: {
 
   const durableAction =
     params.outcome === "DENIED"
-      ? AUDIT_ACTIONS.MASTER_ORCHESTRATION_DENIED
+      ? (AUDIT_ACTIONS?.MASTER_ORCHESTRATION_DENIED ?? "MASTER_ORCHESTRATION_DENIED")
       : params.outcome === "RECOVERED_DEGRADED"
-        ? AUDIT_ACTIONS.MASTER_ORCHESTRATION_RECOVERED
-        : AUDIT_ACTIONS.MASTER_ORCHESTRATION_EXECUTED;
+        ? (AUDIT_ACTIONS?.MASTER_ORCHESTRATION_RECOVERED ?? "MASTER_ORCHESTRATION_RECOVERED")
+        : (AUDIT_ACTIONS?.MASTER_ORCHESTRATION_EXECUTED ?? "MASTER_ORCHESTRATION_EXECUTED");
 
-  await writeAuditEvent({
-    actorId: params.actorId,
-    action: durableAction,
-    targetType: params.subjectType ?? "Business",
-    targetId: params.subjectId ?? params.tenantId,
-    metadata,
-  }).catch(() => false);
+  if (typeof writeAuditEvent === "function") {
+    await writeAuditEvent({
+      actorId: params.actorId,
+      action: durableAction,
+      targetType: params.subjectType ?? "Business",
+      targetId: params.subjectId ?? params.tenantId,
+      metadata,
+    }).catch(() => false);
+  }
 }
 
 // ============================================================================
@@ -1264,6 +1295,748 @@ registerOrchestrationCapability({
 });
 
 // ============================================================================
+// PHASE 2 CAPABILITY 8: channel.ingest_inbound (Unified Multi-Channel Ingress)
+// ============================================================================
+registerOrchestrationCapability({
+  descriptor: {
+    name: "channel.ingest_inbound",
+    sourceProduct: "ai_front_desk",
+    targetProduct: "ai_front_desk",
+    requiredAction: "frontdesk.converse",
+    description:
+      "Validates a unified ChannelInboundEventEnvelope, enforces per-tenant quota/fairness, human-takeover locks, and capability routing across web_chat, whatsapp, sms, voice, and future channel contracts.",
+  },
+  deriveDefaultIdempotencyKey: (tenantId, payload) => {
+    const env = payload.envelope as Partial<ChannelInboundEventEnvelope> | undefined;
+    if (env?.idempotencyKey && isValidIdempotencyKey(env.idempotencyKey)) {
+      return env.idempotencyKey;
+    }
+    if (env?.eventId && env?.channel) {
+      return deriveIdempotencyKey(["ch_in", tenantId, env.channel, env.eventId]);
+    }
+    return null;
+  },
+  execute: async (ctx, payload) => {
+    const rawEnvelope = payload.envelope as Partial<ChannelInboundEventEnvelope> | undefined;
+    const validation = validateChannelInboundEnvelope(rawEnvelope, {
+      enforceReplayWindow: Boolean(payload.enforceReplayWindow),
+    });
+    if (validation.ok === false) {
+      const statusCode =
+        validation.code === "UNAUTHENTICATED_SOURCE"
+          ? 401
+          : validation.code === "REPLAY_WINDOW_EXCEEDED"
+            ? 401
+            : 400;
+      return {
+        ok: false,
+        statusCode,
+        outcome: "DENIED",
+        effects: [],
+        error: { code: validation.code, message: validation.message },
+      };
+    }
+
+    const envelope = validation.envelope;
+    // Fail-closed cross-tenant guard: envelope.tenantId must match resolved TenantScope
+    assertSameTenant(ctx.scope, envelope.tenantId, "channel.ingest_inbound");
+
+    // Check unified adapter contract (rejects unimplemented future channels like `email` with 501)
+    const adapter = getChannelAdapter(envelope.channel);
+    if (!adapter || !adapter.capabilities.supportsInbound) {
+      return {
+        ok: false,
+        statusCode: 501,
+        outcome: "DENIED",
+        effects: [],
+        error: {
+          code: "CHANNEL_PROVIDER_UNIMPLEMENTED",
+          message: `Inbound execution is not implemented for channel "${envelope.channel}".`,
+        },
+      };
+    }
+
+    // Per-tenant rate & concurrency fairness guard (prevents noisy-neighbor starvation)
+    const quota = tenantChannelQuotas.acquire(
+      ctx.scope.tenantId,
+      envelope.channel,
+      envelope.provider,
+    );
+    if (quota.allowed === false) {
+      return {
+        ok: false,
+        statusCode: 429,
+        outcome: "DENIED",
+        effects: [],
+        recoveryAction: `RETRY_AFTER_${quota.retryAfterMs}MS`,
+        error: { code: quota.code, message: quota.message },
+      };
+    }
+
+    try {
+      // Delivery receipts arriving through the unified envelope route directly to monotonic reconciliation
+      if (envelope.eventType === "delivery_receipt") {
+        const providerMessageId =
+          typeof envelope.payload.providerMessageId === "string"
+            ? envelope.payload.providerMessageId
+            : envelope.eventId;
+        const status =
+          typeof envelope.payload.status === "string" ? envelope.payload.status : "";
+        const receipt = await reconcileChannelDeliveryReceipt({
+          businessId: ctx.scope.tenantId,
+          channel: envelope.channel,
+          provider: envelope.provider,
+          providerMessageId,
+          status,
+          providerTimestamp:
+            typeof envelope.payload.providerTimestamp === "string"
+              ? envelope.payload.providerTimestamp
+              : envelope.timestamp,
+          signatureVerified: envelope.authenticatedSource.verified,
+          correlationId: envelope.correlationId,
+          errorCode:
+            typeof envelope.payload.errorCode === "string" ? envelope.payload.errorCode : null,
+        });
+
+        if (!receipt.ok) {
+          return {
+            ok: false,
+            statusCode: receipt.statusCode,
+            outcome: "FAILED",
+            effects: [],
+            error: { code: "RECEIPT_RECONCILIATION_FAILED", message: receipt.error || "Invalid receipt." },
+          };
+        }
+
+        return {
+          ok: true,
+          statusCode: 200,
+          outcome: receipt.duplicate ? "DUPLICATE_SUPPRESSED" : "COMPLETED",
+          effects: [
+            buildVerifiedEffect(
+              ctx.scope.tenantId,
+              `channel.${envelope.channel}.receipt`,
+              receipt.providerMessageId,
+              `Receipt ${receipt.currentStatus} (applied=${receipt.applied}, duplicate=${receipt.duplicate}, outOfOrder=${receipt.ignoredOutOfOrder})`,
+            ),
+          ],
+          subjectType: "MsgMessageEvent",
+          subjectId: receipt.providerMessageId,
+          data: receipt as unknown as Record<string, unknown>,
+        };
+      }
+
+      const text =
+        typeof envelope.payload.text === "string"
+          ? envelope.payload.text.trim()
+          : typeof envelope.payload.message === "string"
+            ? envelope.payload.message.trim()
+            : "";
+
+      if (!text) {
+        return {
+          ok: false,
+          statusCode: 400,
+          outcome: "FAILED",
+          effects: [],
+          error: { code: "VALIDATION_FAILED", message: "Inbound channel message text is required." },
+        };
+      }
+
+      // Route WhatsApp and SMS through the unified omnichannel messaging turn processor
+      if (envelope.channel === "whatsapp" || envelope.channel === "sms") {
+        const fromPhone = envelope.sender.phone?.trim() || "";
+        if (!fromPhone) {
+          return {
+            ok: false,
+            statusCode: 400,
+            outcome: "FAILED",
+            effects: [],
+            error: { code: "VALIDATION_FAILED", message: "Sender phone is required for messaging channels." },
+          };
+        }
+
+        // Check hard human-takeover lock before triggering AI auto-reply
+        const customerKey = normalizeCustomerKey(fromPhone);
+        const stableThreadId = customerKey
+          ? `${envelope.channel}_${customerKey.replace(/[^a-z0-9+]/gi, "")}`
+          : null;
+        if (stableThreadId) {
+          const existingConv = await getDurableConversation(ctx.scope.tenantId, stableThreadId);
+          if (existingConv && (existingConv.aiPausedForThread || existingConv.status === "HUMAN_OWNED")) {
+            await persistFrontDeskTurn({
+              businessId: ctx.scope.tenantId,
+              externalThreadId: stableThreadId,
+              channel: envelope.channel,
+              customerMessage: text,
+              assistantReply: "",
+              responseType: "HUMAN_ROUTED",
+              sourceUsed: "human_operator",
+              confidence: "high",
+              toolsInvoked: [],
+              escalatedToHuman: true,
+              escalationReason: "Thread is owned by a human operator; customer message queued for operator.",
+              conversationStatus: "HUMAN_OWNED",
+              customerName: envelope.sender.displayName ?? null,
+              customerPhone: fromPhone,
+              externalMessageId: envelope.eventId,
+            });
+            return {
+              ok: true,
+              statusCode: 200,
+              outcome: "ESCALATED_TO_HUMAN",
+              escalatedToHuman: true,
+              effects: [
+                buildVerifiedEffect(
+                  ctx.scope.tenantId,
+                  `channel.${envelope.channel}.routed_to_human`,
+                  existingConv.id,
+                  `Routed inbound ${envelope.channel} message directly to assigned human operator (AI paused).`,
+                ),
+              ],
+              subjectType: "FrontDeskConversation",
+              subjectId: existingConv.externalThreadId,
+              data: {
+                ok: true,
+                statusCode: 200,
+                routedTo: "HUMAN_OPERATOR",
+                aiSuppressed: true,
+                conversationId: existingConv.externalThreadId,
+                escalatedToHuman: true,
+                correlationId: envelope.correlationId,
+              },
+            };
+          }
+        }
+
+        const res = await processInboundMessagingTurn({
+          businessId: ctx.scope.tenantId,
+          channel: envelope.channel,
+          fromPhone,
+          customerName: envelope.sender.displayName ?? null,
+          text,
+          externalMessageId: envelope.eventId,
+        });
+
+        if (!res.ok) {
+          return {
+            ok: false,
+            statusCode: res.statusCode,
+            outcome: "DENIED",
+            effects: [],
+            error: { code: res.code || "CHANNEL_DENIED", message: res.error || "Channel turn denied." },
+            data: res as unknown as Record<string, unknown>,
+          };
+        }
+
+        return {
+          ok: true,
+          statusCode: 200,
+          outcome: res.duplicate ? "DUPLICATE_SUPPRESSED" : res.escalatedToHuman ? "ESCALATED_TO_HUMAN" : "COMPLETED",
+          escalatedToHuman: Boolean(res.escalatedToHuman),
+          effects: [
+            buildVerifiedEffect(
+              ctx.scope.tenantId,
+              `channel.${envelope.channel}.inbound`,
+              res.conversationId || ctx.taskId,
+              `Processed ${envelope.channel} inbound event (${envelope.correlationId}, transport=${res.transportStatus})`,
+            ),
+          ],
+          subjectType: "FrontDeskConversation",
+          subjectId: res.conversationId ?? null,
+          data: {
+            ...res,
+            routedTo: res.escalatedToHuman ? "HUMAN_ESCALATION" : "AI_AGENT",
+            correlationId: envelope.correlationId,
+            keyVersion: envelope.authenticatedSource.keyVersion ?? null,
+          },
+        };
+      }
+
+      if (envelope.channel === "voice") {
+        const callId =
+          typeof envelope.payload.callId === "string" && envelope.payload.callId.trim()
+            ? envelope.payload.callId.trim()
+            : envelope.eventId;
+        const voiceRes = await processVoiceFrontDeskTurn({
+          businessId: ctx.scope.tenantId,
+          callId,
+          callerPhone: envelope.sender.phone ?? null,
+          transcript: text,
+          language: envelope.payload.language === "sw" ? "sw" : "en",
+          turnIndex: typeof envelope.payload.turnIndex === "number" ? envelope.payload.turnIndex : 0,
+          interrupted: Boolean(envelope.payload.interrupted),
+          allowSimulationPreview: Boolean(envelope.payload.preview),
+        });
+        if (!voiceRes.ok) {
+          return {
+            ok: false,
+            statusCode: voiceRes.statusCode,
+            outcome: "DENIED",
+            effects: [],
+            error: { code: voiceRes.code || "VOICE_DENIED", message: voiceRes.error || "Voice turn denied." },
+          };
+        }
+        return {
+          ok: true,
+          statusCode: 200,
+          outcome: voiceRes.transferRequired ? "ESCALATED_TO_HUMAN" : "COMPLETED",
+          escalatedToHuman: Boolean(voiceRes.transferRequired),
+          effects: [
+            buildVerifiedEffect(
+              ctx.scope.tenantId,
+              "channel.voice.inbound",
+              voiceRes.conversationId || callId,
+              `Processed voice turn (intent=${voiceRes.intent}, bargeIn=${Boolean(voiceRes.bargeInHandled)})`,
+            ),
+          ],
+          subjectType: "FrontDeskConversation",
+          subjectId: voiceRes.conversationId ?? callId,
+          data: { ...voiceRes, correlationId: envelope.correlationId },
+        };
+      }
+
+      // Default: web_chat
+      const preview = Boolean(envelope.payload.preview);
+      const auth = await authorizeAIFrontDeskOperation({
+        businessId: ctx.scope.tenantId,
+        preview,
+      });
+      if (!auth.allowed) {
+        return {
+          ok: false,
+          statusCode: auth.code === "SUBSCRIPTION_REQUIRED" ? 402 : auth.code === "BILLING_UNAVAILABLE" ? 503 : 404,
+          outcome: "DENIED",
+          effects: [],
+          error: { code: auth.code, message: auth.reason },
+        };
+      }
+
+      const conversationId =
+        typeof envelope.payload.conversationId === "string" && envelope.payload.conversationId.trim()
+          ? envelope.payload.conversationId.trim()
+          : null;
+      const turn = await handleAIFrontDeskTurnWithGraph({
+        businessId: ctx.scope.tenantId,
+        message: text,
+        conversationId,
+        channel: "web_chat",
+        preview,
+        customerName: envelope.sender.displayName ?? null,
+        customerPhone: envelope.sender.phone ?? null,
+        externalMessageId: envelope.eventId,
+        correlationId: envelope.correlationId,
+      });
+
+      return {
+        ok: true,
+        statusCode: 200,
+        outcome: turn.escalatedToHuman ? "ESCALATED_TO_HUMAN" : "COMPLETED",
+        escalatedToHuman: turn.escalatedToHuman,
+        effects: [
+          buildVerifiedEffect(
+            ctx.scope.tenantId,
+            "channel.web_chat.inbound",
+            turn.conversationId,
+            `Processed web_chat turn (${turn.responseType})`,
+          ),
+        ],
+        subjectType: "FrontDeskConversation",
+        subjectId: turn.conversationId,
+        data: {
+          ...turn,
+          routedTo: turn.escalatedToHuman ? "HUMAN_ESCALATION" : "AI_AGENT",
+          correlationId: envelope.correlationId,
+        },
+      };
+    } finally {
+      quota.release();
+    }
+  },
+});
+
+// ============================================================================
+// PHASE 2 CAPABILITY 9: channel.dispatch_outbound (Unified Outbound Dispatch)
+// ============================================================================
+registerOrchestrationCapability({
+  descriptor: {
+    name: "channel.dispatch_outbound",
+    sourceProduct: "ai_front_desk",
+    targetProduct: "ai_front_desk",
+    requiredAction: "frontdesk.handoff",
+    description:
+      "Executes fail-closed outbound channel dispatch with entitlement, policy, consent, human-lock, circuit breaker, retry queue, and strict simulation-vs-live separation.",
+  },
+  execute: async (ctx, payload) => {
+    const channelRaw = typeof payload.channel === "string" ? payload.channel.trim() : "";
+    if (!isSupportedChannel(channelRaw)) {
+      return {
+        ok: false,
+        statusCode: 400,
+        outcome: "FAILED",
+        effects: [],
+        error: { code: "VALIDATION_FAILED", message: "A supported channel is required." },
+      };
+    }
+
+    // Never permit CUSTOMER actors to trigger arbitrary outbound dispatch
+    if (ctx.scope.actorRole === "CUSTOMER" || ctx.scope.actorRole === "VIEWER") {
+      return {
+        ok: false,
+        statusCode: 403,
+        outcome: "DENIED",
+        effects: [],
+        error: { code: "FORBIDDEN", message: "Actor role is not authorized for outbound channel dispatch." },
+      };
+    }
+
+    const dispatchRes = await dispatchChannelOutbound({
+      tenantId: ctx.scope.tenantId,
+      channel: channelRaw,
+      recipient: typeof payload.recipient === "string" ? payload.recipient : "",
+      body: typeof payload.body === "string" ? payload.body : "",
+      conversationId: typeof payload.conversationId === "string" ? payload.conversationId : null,
+      correlationId: ctx.correlationId,
+      idempotencyKey: ctx.idempotencyKey,
+      actorId: ctx.scope.actorId,
+      actorRole: ctx.scope.actorRole,
+      initiatedByHuman: Boolean(payload.initiatedByHuman),
+      proactive: Boolean(payload.proactive),
+      lastCustomerMessageAt:
+        typeof payload.lastCustomerMessageAt === "string" || payload.lastCustomerMessageAt instanceof Date
+          ? payload.lastCustomerMessageAt
+          : null,
+      template: (payload.template as WhatsAppTemplateSpec | null | undefined) ?? null,
+      simulationTransport:
+        typeof payload.simulationTransport === "function"
+          ? (payload.simulationTransport as OutboundSimulationTransport)
+          : undefined,
+      enqueueOnRetryableFailure: Boolean(payload.enqueueOnRetryableFailure),
+    });
+
+    if (!dispatchRes.ok) {
+      return {
+        ok: false,
+        statusCode: dispatchRes.statusCode,
+        outcome: dispatchRes.deliveryMode === "QUEUED_FOR_RETRY" ? "RECOVERED_DEGRADED" : "DENIED",
+        effects: dispatchRes.queuedEventId
+          ? [
+              buildVerifiedEffect(
+                ctx.scope.tenantId,
+                "channel.outbound.queued_retry",
+                dispatchRes.queuedEventId,
+                `Queued retryable ${channelRaw} outbound dispatch (${dispatchRes.code})`,
+              ),
+            ]
+          : [],
+        recoveryAction: dispatchRes.queuedEventId ? "QUEUED_FOR_BOUNDED_RETRY" : null,
+        error: {
+          code: dispatchRes.code || "OUTBOUND_DENIED",
+          message: dispatchRes.error || "Outbound dispatch denied.",
+        },
+        data: dispatchRes as unknown as Record<string, unknown>,
+      };
+    }
+
+    return {
+      ok: true,
+      statusCode: 200,
+      outcome: "COMPLETED",
+      effects: [
+        buildVerifiedEffect(
+          ctx.scope.tenantId,
+          `channel.${channelRaw}.outbound`,
+          dispatchRes.providerMessageId || ctx.taskId,
+          `Dispatched ${channelRaw} outbound (mode=${dispatchRes.deliveryMode})`,
+        ),
+      ],
+      subjectType: "ChannelOutbound",
+      subjectId: dispatchRes.providerMessageId,
+      data: dispatchRes as unknown as Record<string, unknown>,
+    };
+  },
+});
+
+// ============================================================================
+// PHASE 2 CAPABILITY 10: channel.reconcile_receipt (Delivery Receipts)
+// ============================================================================
+registerOrchestrationCapability({
+  descriptor: {
+    name: "channel.reconcile_receipt",
+    sourceProduct: "ai_front_desk",
+    targetProduct: "ai_front_desk",
+    requiredAction: "events.consume",
+    description:
+      "Idempotently reconciles monotonic provider delivery receipts (QUEUED -> ACCEPTED -> SENT -> DELIVERED -> READ / FAILED) scoped strictly per tenant.",
+  },
+  deriveDefaultIdempotencyKey: (tenantId, payload) => {
+    const mid = typeof payload.providerMessageId === "string" ? payload.providerMessageId.trim() : "";
+    const st = typeof payload.status === "string" ? payload.status.trim().toLowerCase() : "";
+    const ts = typeof payload.providerTimestamp === "string" ? payload.providerTimestamp.trim() : "";
+    return mid && st ? deriveIdempotencyKey(["rcpt", tenantId, mid, st, ts]) : null;
+  },
+  execute: async (ctx, payload) => {
+    const channelRaw = typeof payload.channel === "string" ? payload.channel.trim() : "";
+    const channel: SupportedChannel = isSupportedChannel(channelRaw) ? channelRaw : "whatsapp";
+    const receipt = await reconcileChannelDeliveryReceipt({
+      businessId: ctx.scope.tenantId,
+      channel,
+      provider: typeof payload.provider === "string" ? payload.provider : channel,
+      providerMessageId: typeof payload.providerMessageId === "string" ? payload.providerMessageId : "",
+      status: typeof payload.status === "string" ? payload.status : "",
+      providerTimestamp: typeof payload.providerTimestamp === "string" ? payload.providerTimestamp : null,
+      signatureVerified: Boolean(payload.signatureVerified),
+      correlationId: ctx.correlationId,
+      errorCode: typeof payload.errorCode === "string" ? payload.errorCode : null,
+    });
+
+    if (!receipt.ok) {
+      return {
+        ok: false,
+        statusCode: receipt.statusCode,
+        outcome: "DENIED",
+        effects: [],
+        error: { code: "RECEIPT_REJECTED", message: receipt.error || "Delivery receipt rejected." },
+      };
+    }
+
+    return {
+      ok: true,
+      statusCode: 200,
+      outcome: receipt.duplicate ? "DUPLICATE_SUPPRESSED" : "COMPLETED",
+      effects: [
+        buildVerifiedEffect(
+          ctx.scope.tenantId,
+          `channel.${channel}.receipt_reconciled`,
+          receipt.providerMessageId,
+          `Status=${receipt.currentStatus} (applied=${receipt.applied}, duplicate=${receipt.duplicate}, ignoredOutOfOrder=${receipt.ignoredOutOfOrder})`,
+        ),
+      ],
+      subjectType: "MsgMessageEvent",
+      subjectId: receipt.providerMessageId,
+      data: receipt as unknown as Record<string, unknown>,
+    };
+  },
+});
+
+// ============================================================================
+// PHASE 2 CAPABILITY 11: channel.drain_queue (Durable Worker Drain)
+// ============================================================================
+registerOrchestrationCapability({
+  descriptor: {
+    name: "channel.drain_queue",
+    sourceProduct: "automation_engine",
+    targetProduct: "ai_front_desk",
+    requiredAction: "automation.execute",
+    description:
+      "Drains durable tenant-scoped channel tasks with crash-recoverable atomic leases, exponential backoff + jitter, and dead-letter handling.",
+  },
+  execute: async (ctx, payload) => {
+    const executor =
+      typeof payload.executor === "function"
+        ? (payload.executor as Parameters<typeof drainChannelWorkQueue>[0]["executor"])
+        : async () => ({
+            ok: false as const,
+            code: "PROVIDER_UNCONFIGURED",
+            message: "No live carrier transport bound for queued channel item.",
+            retryable: false,
+          });
+
+    const report = await drainChannelWorkQueue({
+      businessId: ctx.scope.tenantId,
+      workerId: `orch_${ctx.taskId}`,
+      limit: typeof payload.limit === "number" ? payload.limit : 20,
+      executor,
+    });
+
+    return {
+      ok: true,
+      statusCode: 200,
+      outcome: "COMPLETED",
+      effects: [
+        buildVerifiedEffect(
+          ctx.scope.tenantId,
+          "channel.queue.drained",
+          ctx.scope.tenantId,
+          `Claimed=${report.claimed}, delivered=${report.delivered}, retried=${report.retried}, dead=${report.deadLettered}, reclaimed=${report.reclaimedStaleLeases}`,
+        ),
+      ],
+      subjectType: "Business",
+      subjectId: ctx.scope.tenantId,
+      data: report as unknown as Record<string, unknown>,
+    };
+  },
+});
+
+// ============================================================================
+// PHASE 2 CAPABILITY 12: channel.requeue_dead_letter (Operator DLQ Recovery)
+// ============================================================================
+registerOrchestrationCapability({
+  descriptor: {
+    name: "channel.requeue_dead_letter",
+    sourceProduct: "automation_engine",
+    targetProduct: "ai_front_desk",
+    requiredAction: "automation.enable",
+    description:
+      "Owner/Admin recovery action that moves a tenant-scoped DEAD channel queue item back to PENDING for safe replay.",
+  },
+  execute: async (ctx, payload) => {
+    const eventId = typeof payload.eventId === "string" ? payload.eventId.trim() : "";
+    const res = await requeueDeadLetterItem({
+      businessId: ctx.scope.tenantId,
+      eventId,
+      actorId: ctx.scope.actorId,
+      actorRole: ctx.scope.actorRole,
+      correlationId: ctx.correlationId,
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        statusCode: res.statusCode,
+        outcome: "DENIED",
+        effects: [],
+        error: { code: "DLQ_REQUEUE_FAILED", message: res.error || "Unable to requeue dead-letter item." },
+      };
+    }
+    return {
+      ok: true,
+      statusCode: 200,
+      outcome: "COMPLETED",
+      effects: [
+        buildVerifiedEffect(
+          ctx.scope.tenantId,
+          "channel.dlq.requeued",
+          eventId,
+          `Requeued DEAD channel task ${eventId} back to PENDING`,
+        ),
+      ],
+      subjectType: "IntegrationEventRecord",
+      subjectId: eventId,
+      data: { eventId, status: "PENDING" },
+    };
+  },
+});
+
+// ============================================================================
+// PHASE 2 CAPABILITY 13: channel.voice_lifecycle (Complete Voice Lifecycle Bridge)
+// ============================================================================
+registerOrchestrationCapability({
+  descriptor: {
+    name: "channel.voice_lifecycle",
+    sourceProduct: "ai_front_desk",
+    targetProduct: "ai_front_desk",
+    requiredAction: "frontdesk.handoff",
+    description:
+      "Coordinates Voice receptionist turns (including barge-in interruption), call state inspection, owner-configured human transfer escalation, and durable audit records.",
+  },
+  execute: async (ctx, payload) => {
+    const phase = typeof payload.phase === "string" ? payload.phase.trim() : "turn";
+    const callId =
+      typeof payload.callId === "string" && payload.callId.trim()
+        ? payload.callId.trim()
+        : `call_${ctx.taskId}`;
+
+    if (phase === "turn" || phase === "barge_in") {
+      const transcript = typeof payload.transcript === "string" ? payload.transcript.trim() : "";
+      if (!transcript) {
+        return {
+          ok: false,
+          statusCode: 400,
+          outcome: "FAILED",
+          effects: [],
+          error: { code: "VALIDATION_FAILED", message: "transcript is required for voice lifecycle turns." },
+        };
+      }
+      const voiceRes = await processVoiceFrontDeskTurn({
+        businessId: ctx.scope.tenantId,
+        callId,
+        callerPhone: typeof payload.callerPhone === "string" ? payload.callerPhone : null,
+        transcript,
+        language: payload.language === "sw" ? "sw" : "en",
+        turnIndex: typeof payload.turnIndex === "number" ? payload.turnIndex : 0,
+        interrupted: phase === "barge_in" || Boolean(payload.interrupted),
+        allowSimulationPreview: Boolean(payload.preview),
+      });
+      if (!voiceRes.ok) {
+        return {
+          ok: false,
+          statusCode: voiceRes.statusCode,
+          outcome: "DENIED",
+          effects: [],
+          error: { code: voiceRes.code || "VOICE_DENIED", message: voiceRes.error || "Voice turn denied." },
+        };
+      }
+      return {
+        ok: true,
+        statusCode: 200,
+        outcome: voiceRes.transferRequired ? "ESCALATED_TO_HUMAN" : "COMPLETED",
+        escalatedToHuman: Boolean(voiceRes.transferRequired),
+        effects: [
+          buildVerifiedEffect(
+            ctx.scope.tenantId,
+            "voice.lifecycle.turn",
+            voiceRes.conversationId || callId,
+            `Voice ${phase} -> state=${voiceRes.lifecycleState}, intent=${voiceRes.intent}, bargeIn=${Boolean(voiceRes.bargeInHandled)}`,
+          ),
+        ],
+        subjectType: "VoiceCall",
+        subjectId: callId,
+        data: voiceRes as unknown as Record<string, unknown>,
+      };
+    }
+
+    if (phase === "inspect_calls") {
+      const calls =
+        (await prisma.voiceCall
+          ?.findMany?.({
+            where: { businessId: ctx.scope.tenantId },
+            orderBy: { startedAt: "desc" },
+            take: 20,
+            select: {
+              id: true,
+              callControlId: true,
+              direction: true,
+              state: true,
+              handoffTarget: true,
+              failoverReason: true,
+              startedAt: true,
+              answeredAt: true,
+              endedAt: true,
+            },
+          })
+          .catch(() => [])) ?? [];
+      return {
+        ok: true,
+        statusCode: 200,
+        outcome: "COMPLETED",
+        effects: [
+          buildVerifiedEffect(
+            ctx.scope.tenantId,
+            "voice.lifecycle.inspected",
+            ctx.scope.tenantId,
+            `Loaded ${calls.length} tenant-scoped voice call lifecycle records`,
+          ),
+        ],
+        subjectType: "Business",
+        subjectId: ctx.scope.tenantId,
+        data: { calls },
+      };
+    }
+
+    return {
+      ok: false,
+      statusCode: 400,
+      outcome: "FAILED",
+      effects: [],
+      error: {
+        code: "VALIDATION_FAILED",
+        message: "Unsupported voice lifecycle phase (expected turn | barge_in | inspect_calls).",
+      },
+    };
+  },
+});
+
+// ============================================================================
 // CENTRAL EXECUTION ENGINE: orchestrateTask
 // ============================================================================
 export async function orchestrateTask<
@@ -1642,6 +2415,9 @@ export async function getSharedOrchestrationContext(tenantId: string) {
     recentTraces,
     recentEnquiriesCount,
     recentBookingsCount,
+    queueStats,
+    receiptSummary,
+    retentionSummary,
   ] = await Promise.all([
     getBusinessBrain(tenantId),
     getInteractiveEntitlement(tenantId),
@@ -1653,6 +2429,9 @@ export async function getSharedOrchestrationContext(tenantId: string) {
     listOrchestrationAuditRecords(tenantId, 20),
     prisma.customerEnquiry?.count?.({ where: { businessId: tenantId } }).catch(() => 0) ?? 0,
     prisma.booking?.count?.({ where: { businessId: tenantId } }).catch(() => 0) ?? 0,
+    getChannelQueueStats(tenantId),
+    getDeliveryReceiptSummary(tenantId),
+    getChannelRetentionSummary(tenantId),
   ]);
 
   const resolvedPublicSite = openPageSite
@@ -1711,6 +2490,14 @@ export async function getSharedOrchestrationContext(tenantId: string) {
       waitingForHumanCount,
       pendingFollowUpsCount: followUps.filter((f) => f.status === "PENDING" || f.status === "LEASED").length,
       recentConversationsCount: recentConversations.length,
+    },
+    channelContracts: listChannelAdapterContracts(),
+    reliability: {
+      queue: queueStats,
+      circuitBreakers: channelCircuitBreakers.getSnapshot(),
+      quotas: tenantChannelQuotas.getTenantSnapshot(tenantId),
+      receipts: receiptSummary,
+      retention: retentionSummary,
     },
     customerIntake: {
       totalEnquiries: recentEnquiriesCount,
