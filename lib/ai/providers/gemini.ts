@@ -10,7 +10,7 @@ import { ProviderError, withRetry, type AiProvider, type EnhanceRequest, type Ge
 import { parseOptions } from "./openai";
 
 const DEFAULT_IMAGE_MODEL = "gemini-2.5-flash-image";
-const DEFAULT_TEXT_MODEL = "gemini-2.5-flash";
+const DEFAULT_TEXT_MODEL = "gemini-3.5-flash-lite";
 const API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models";
 
 function apiKey(): string {
@@ -61,6 +61,25 @@ function partsOf(body: any): GeminiPart[] {
   const candidates = Array.isArray(body?.candidates) ? body.candidates : [];
   const parts = candidates[0]?.content?.parts;
   return Array.isArray(parts) ? parts : [];
+}
+
+/** One short, low-temperature JSON reply from the text model. Single attempt: a customer is waiting. */
+export async function generateGeminiJson(request: { system: string; prompt: string; timeoutMs: number }): Promise<string> {
+  if (!isGeminiConfigured()) throw new ProviderError("not_configured", "GEMINI_API_KEY is not set", { retryable: false });
+  const body = await withRetry(
+    (signal) =>
+      callModel(
+        textModel(),
+        {
+          systemInstruction: { parts: [{ text: request.system }] },
+          contents: [{ role: "user", parts: [{ text: request.prompt }] }],
+          generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
+        },
+        signal,
+      ),
+    { timeoutMs: request.timeoutMs, attempts: 1 },
+  );
+  return partsOf(body).map((part) => part.text || "").join("").trim();
 }
 
 const CAPABILITIES: ProviderCapabilities = {
