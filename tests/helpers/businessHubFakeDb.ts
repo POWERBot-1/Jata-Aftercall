@@ -22,7 +22,7 @@ export type BusinessHubSeed = Record<string, Record<string, any>[]>;
  */
 export function businessHubSeed(): BusinessHubSeed {
   const now = new Date("2026-11-06T09:00:00.000Z");
-  const future = new Date("2026-12-31T09:00:00.000Z");
+  const future = new Date("2099-12-31T09:00:00.000Z");
   return {
     user: [
       { id: "userA", name: "Owner A", email: "a@example.com", role: "CUSTOMER", sessionVersion: 0 },
@@ -62,8 +62,8 @@ export function businessHubSeed(): BusinessHubSeed {
       { id: "svc_c2", businessId: "bizC", title: "Beard trim", description: null, imageUrl: null, category: "Hair", priceFrom: null, priceToKES: null, priceLabel: "From KES 200", pricingType: "FIXED", isFeatured: false, isActive: true, sortOrder: 1, createdAt: now, updatedAt: now },
     ],
     subscription: [
-      { id: "sub_a", businessId: "bizA", userId: "userA", planId: "plan_149", status: "ACTIVE", startAt: new Date("2026-01-01T00:00:00.000Z"), expiresAt: new Date("2027-01-01T00:00:00.000Z"), graceUntil: null, createdAt: now, updatedAt: now },
-      { id: "sub_b", businessId: "bizB", userId: "userB", planId: "plan_999", status: "ACTIVE", startAt: new Date("2026-01-01T00:00:00.000Z"), expiresAt: new Date("2027-01-01T00:00:00.000Z"), graceUntil: null, createdAt: now, updatedAt: now },
+      { id: "sub_a", businessId: "bizA", userId: "userA", planId: "plan_149", status: "ACTIVE", startAt: new Date("2026-01-01T00:00:00.000Z"), expiresAt: new Date("2099-01-01T00:00:00.000Z"), graceUntil: null, createdAt: now, updatedAt: now },
+      { id: "sub_b", businessId: "bizB", userId: "userB", planId: "plan_999", status: "ACTIVE", startAt: new Date("2026-01-01T00:00:00.000Z"), expiresAt: new Date("2099-01-01T00:00:00.000Z"), graceUntil: null, createdAt: now, updatedAt: now },
     ],
     planConfig: [
       { id: "plan_149", key: "BUSINESS_PAGE_MONTHLY", name: "Business Page — Monthly", priceKES: 149, durationDays: 30, isActive: true },

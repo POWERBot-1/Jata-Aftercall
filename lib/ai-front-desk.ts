@@ -15,6 +15,8 @@
 
 import { getBusinessBrain, type KnowledgeConflict } from "./ai-business-brain";
 import { resolveDeliveryZoneFee } from "./ai-config";
+import { matchesKnowledge } from "./ai-faq-match";
+import { answerFromModel } from "./ai-front-desk-fallback";
 import { authoritativeUnitPrice } from "./ai-grounding";
 import { resolveCommerceTurn } from "./ai-commerce-turn";
 import {
@@ -1233,10 +1235,7 @@ export async function handleAIFrontDeskTurn(params: {
 
   // 12. Approved FAQs & Knowledge Documents (§6, §7, §35)
   // Note: Structured products already took precedence in step 9.
-  const matchedFaq = brain.faqs.find((f) => {
-    const qLower = f.question.toLowerCase();
-    return lower.includes(qLower) || qLower.includes(lower);
-  });
+  const matchedFaq = brain.faqs.find((f) => matchesKnowledge(rawMessage, f.question));
   if (matchedFaq) {
     toolsInvoked.push("get_faqs");
     informationFound.push(`Approved FAQ: ${matchedFaq.question}`);
@@ -1258,11 +1257,7 @@ export async function handleAIFrontDeskTurn(params: {
     });
   }
 
-  const matchedDoc = brain.knowledge.find((doc) => {
-    const titleLower = doc.title.toLowerCase();
-    const contentLower = doc.content.toLowerCase();
-    return lower.includes(titleLower) || contentLower.includes(lower);
-  });
+  const matchedDoc = brain.knowledge.find((doc) => matchesKnowledge(rawMessage, doc.title, doc.content));
   if (matchedDoc) {
     informationFound.push(`Approved knowledge document: ${matchedDoc.title}`);
     return finishTurn({
@@ -1367,7 +1362,29 @@ export async function handleAIFrontDeskTurn(params: {
     });
   }
 
-  // 14. Unknown Answer -> Fallback Safely (§8, §35)
+  // 14. No rule matched: let the model answer from this business's own details, if it can.
+  const modelReply = await answerFromModel({ businessId, message: rawMessage, brain });
+  if (modelReply) {
+    informationFound.push("Answered by the text model from saved business details");
+    return finishTurn({
+      conv,
+      rawMessage,
+      reply: modelReply,
+      responseType: "KNOWN",
+      source: "structured_data",
+      confidence: "medium",
+      escalatedToHuman: false,
+      preview,
+      brain,
+      toolsInvoked,
+      informationFound,
+      informationNotFound,
+      missingInformation,
+      configurationImprovement,
+    });
+  }
+
+  // 15. Unknown Answer -> Fallback Safely (§8, §35)
   if (!preview) {
     await recordUnansweredQuestion(businessId, rawMessage);
   }
