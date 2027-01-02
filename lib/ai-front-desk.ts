@@ -15,7 +15,7 @@
 
 import { getBusinessBrain, type KnowledgeConflict } from "./ai-business-brain";
 import { resolveDeliveryZoneFee } from "./ai-config";
-import { matchesKnowledge } from "./ai-faq-match";
+import { matchesKnowledge, mentions, smallTalkReply } from "./ai-faq-match";
 import { answerFromModel } from "./ai-front-desk-fallback";
 import { authoritativeUnitPrice } from "./ai-grounding";
 import { resolveCommerceTurn } from "./ai-commerce-turn";
@@ -28,6 +28,7 @@ import {
   isOpenQuestion,
   matchCatalogue,
   openingHoursSummary,
+  productPhrase,
   stockIsConfirmed,
   type ProductRequestFrame,
 } from "./ai-grounding";
@@ -485,6 +486,27 @@ export async function handleAIFrontDeskTurn(params: {
       brain,
       toolsInvoked,
       informationFound,
+      informationNotFound,
+      missingInformation,
+      configurationImprovement,
+    });
+  }
+
+  // 2b. A bare greeting or thank-you is not an unanswered question: reply, without escalating.
+  const smallTalk = smallTalkReply(rawMessage, brain.business.name);
+  if (smallTalk) {
+    return finishTurn({
+      conv,
+      rawMessage,
+      reply: smallTalk,
+      responseType: "KNOWN",
+      source: "structured_data",
+      confidence: "high",
+      escalatedToHuman: false,
+      preview,
+      brain,
+      toolsInvoked,
+      informationFound: ["Greeting or thank-you"],
       informationNotFound,
       missingInformation,
       configurationImprovement,
@@ -1283,8 +1305,19 @@ export async function handleAIFrontDeskTurn(params: {
   // carry. Greetings, contact details, place names and generic service words fall through to the
   // neutral fallback instead of being answered — and recorded — as unlisted products.
   const requestedExtract = extractRequestedProductCandidate(rawMessage);
+  // "Do you have outdoor seating?" when the business's own details mention it is a question about
+  // the business, not a missing product: leave it to the model or the neutral fallback below.
+  const describedByBusiness =
+    requestedExtract?.frame === "availability" &&
+    [
+      brain.business.description,
+      ...brain.faqs.map((f) => `${f.question} ${f.approvedAnswer}`),
+      ...brain.knowledge.map((doc) => `${doc.title} ${doc.content}`),
+      JSON.stringify(brain.policies || {}),
+    ].some((text) => mentions(text || "", productPhrase(requestedExtract.candidate)));
   const requestedCandidate =
     requestedExtract &&
+    !describedByBusiness &&
     detectUnlistedProductRequest({
       message: rawMessage,
       candidate: requestedExtract.candidate,

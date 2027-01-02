@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { matchesKnowledge } from "@/lib/ai-faq-match";
+import { matchesKnowledge, mentions, smallTalkReply } from "@/lib/ai-faq-match";
 import { answerFromModel, isGroundedAnswer, redactContactDetails } from "@/lib/ai-front-desk-fallback";
 
 const brain = {
@@ -55,5 +55,33 @@ describe("front desk model fallback", () => {
   it("removes contact details and checks numbers", () => {
     expect(redactContactDetails("call 0712 345 678 or a@b.co.ke")).toBe("call [number] or [email]");
     expect(isGroundedAnswer("KES 1,500", "Product: Cake | KES 1500")).toBe(true);
+  });
+});
+
+describe("front desk replies", () => {
+  it("answers a bare greeting or thank-you, and nothing longer", () => {
+    expect(smallTalkReply("Hi!", "Mama Njeri Cakes")).toContain("Welcome to Mama Njeri Cakes");
+    expect(smallTalkReply("Habari yako", "Mama Njeri Cakes")).toContain("Karibu");
+    expect(smallTalkReply("Asante sana", "Mama Njeri Cakes")).toContain("Karibu");
+    expect(smallTalkReply("hi, how much is a cake?", "Mama Njeri Cakes")).toBeNull();
+    expect(smallTalkReply("sasa mnafungua saa ngapi", "Mama Njeri Cakes")).toBeNull();
+  });
+
+  it("matches opening times written either way, and rejects other times", () => {
+    const facts = "Opening hours: Mon-Sat 8am-6pm";
+    expect(isGroundedAnswer("We open at 8:00 AM and close at 6 p.m.", facts)).toBe(true);
+    expect(isGroundedAnswer("We are open 08:00 to 18:00.", facts)).toBe(true);
+    expect(isGroundedAnswer("We close at 8pm.", facts)).toBe(false);
+    expect(isGroundedAnswer("We open at 9:00.", facts)).toBe(false);
+  });
+
+  it("does not let a one-word filler title match any message", () => {
+    expect(matchesKnowledge("tell me about your cakes", "About", "We bake in Thika")).toBe(false);
+    expect(matchesKnowledge("About", "About", "We bake in Thika")).toBe(true);
+  });
+
+  it("recognises a feature the business describes", () => {
+    expect(mentions("A cafe with outdoor seating.", "outdoor seating")).toBe(true);
+    expect(mentions("A cafe.", "outdoor seating")).toBe(false);
   });
 });
