@@ -12,7 +12,7 @@ export default async function MjengoEntry() {
   if (owned.length === 1) redirect(`/dashboard/mjengo/${owned[0]}`);
   if (owned.length > 1) {
     const businesses = await prisma.business.findMany({ where: { id: { in: owned } }, select: { id: true, name: true } });
-    const names = new Map(businesses.map((business) => [business.id, business.name]));
+    const names = new Map<string, string>(businesses.map((business: { id: string; name: string }) => [business.id, business.name]));
     return (
       <main className="mx-auto max-w-3xl p-8">
         <h1 className="text-2xl font-bold">MJENGO OS — Choose business</h1>
