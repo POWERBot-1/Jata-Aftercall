@@ -8,6 +8,7 @@ import { displayTierPricing, frontDeskFamilyCard } from "@/lib/productCatalogue"
 import { formatNumber } from "@/lib/format";
 import { MarketingLayout, MarketingSection } from "@/components/marketing/MarketingShell";
 import { mjengoCheckoutRefusal } from "@/lib/mjengo/settlement";
+import { MJENGO_MODULES } from "@/lib/mjengo/navigation";
 import { MJENGO_PLAN_PRICE_KES, MJENGO_PLAN_DURATION_DAYS } from "@/lib/mjengo/entitlement";
 import { getSession } from "@/lib/auth";
 
@@ -191,9 +192,14 @@ export default async function PricingPage() {
             <p className="mk-card__kind">Separate product · per business · verified MJENGO OS entitlement required</p>
             <p><strong>{mjengoRefusal ? "Not currently available for purchase" : "Plan configured — checkout remains subject to server-side business and payment verification"}</strong></p>
             {mjengoRefusal ? <p className="mk-prose">{mjengoRefusal}</p> : null}
+            <ul>
+              {MJENGO_MODULES.filter((module) => module.key !== "settings").map((module) => (
+                <li key={module.key}><strong>{module.label}:</strong> {module.description}</li>
+              ))}
+            </ul>
             <Link href="/products/mjengo-os">Explore MJENGO OS →</Link>
             <div className="mk-btn-row">
-              <Link href={session ? "/dashboard/subscription" : "/login"} className="mk-btn">Get MJENGO OS</Link>
+              <Link href={session ? "/dashboard/mjengo" : "/login?next=mjengo"} className="mk-btn">Get MJENGO OS</Link>
             </div>
           </article>
         </div>

@@ -17,6 +17,7 @@ import { formatKES } from "@/lib/format";
 import { getMjengoOsPlan } from "@/lib/pricing";
 import { mjengoCheckoutRefusal } from "@/lib/mjengo/settlement";
 import prisma from "@/lib/db";
+import { MjengoPlanContents } from "@/components/MjengoPlanContents";
 
 export const dynamic = "force-dynamic";
 
@@ -38,13 +39,20 @@ export default async function MjengoLayout({
     // A 402 is an authenticated, tenant-authorized business without a paid MJENGO entitlement.
     // Resolve the real stored plan here: the previous link pointed back into this gated layout,
     // making the purchase/settings screen unreachable for precisely the owners who needed it.
-    const checkoutPlan = gate.status === 402 ? await getMjengoOsPlan().catch(() => null) : null;
-    const checkoutRefusal = gate.status === 402 ? mjengoCheckoutRefusal(checkoutPlan) : null;
+    // `entitlement` is only present once sign-in and tenant access have passed. A business that
+    // never subscribed is refused with 403, not 402, so the offer follows the entitlement's next
+    // action; a paid-but-activating or suspended workspace is never offered a second payment.
+    const entitlement = "entitlement" in gate ? gate.entitlement : undefined;
+    const canBuy = Boolean(entitlement && entitlement.nextAction !== "none");
+    const checkoutPlan = canBuy ? await getMjengoOsPlan().catch(() => null) : null;
+    const checkoutRefusal = canBuy ? mjengoCheckoutRefusal(checkoutPlan) : null;
+    const message =
+      entitlement?.status === "NONE" ? "MJENGO OS is not active for this business yet." : gate.error;
     return (
       <main className="mx-auto max-w-3xl p-8">
         <h1 className="text-2xl font-bold">MJENGO OS</h1>
-        <p className="mt-2 text-red-600">{gate.error}</p>
-        {gate.status === 402 && checkoutPlan && !checkoutRefusal ? (
+        <p className="mt-2">{message}</p>
+        {checkoutPlan && !checkoutRefusal ? (
           <Link
             className="mt-4 inline-block rounded-sm bg-black px-4 py-2 text-white"
             href={`/checkout?businessId=${encodeURIComponent(businessId)}&planId=${encodeURIComponent(checkoutPlan.id)}`}
@@ -52,13 +60,19 @@ export default async function MjengoLayout({
             Add MJENGO OS — {formatKES(Number(checkoutPlan.priceKES))} / {checkoutPlan.durationDays} days
           </Link>
         ) : null}
-        {gate.status === 402 && checkoutRefusal ? (
+        {checkoutRefusal ? (
           <p className="mt-3 text-sm text-muted-foreground">{checkoutRefusal}</p>
         ) : null}
         <p className="mt-4 text-sm text-muted-foreground">
           BUSINESS POS (KES 499) and MJENGO OS (KES 2,000) are separate products. Buying one never
           switches the other on, and existing POS access is unchanged.
         </p>
+        {entitlement ? (
+          <section aria-labelledby="mjengo-contents-heading" className="mt-8">
+            <h2 id="mjengo-contents-heading" className="text-lg font-semibold">What the plan includes</h2>
+            <MjengoPlanContents />
+          </section>
+        ) : null}
       </main>
     );
   }
