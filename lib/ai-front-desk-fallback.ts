@@ -92,11 +92,29 @@ export function buildBusinessFacts(brain: Brain): string {
   return lines.join("\n").slice(0, MAX_FACT_CHARS);
 }
 
+const CLOCK_TIME = /\b(2[0-3]|[01]?\d)(?::([0-5]\d)(?:\s*([ap])\.?m\b\.?)?|(?:\.([0-5]\d))?\s*([ap])\.?m\b\.?)/gi;
+
+/** Takes clock times out of a text, as minutes after midnight, so "18:00" and "6pm" compare equal. */
+function splitTimes(text: string): { rest: string; times: number[] } {
+  const times: number[] = [];
+  const rest = text.replace(CLOCK_TIME, (_match, hour, minute, half, dotMinute, dotHalf) => {
+    const meridiem = String(half || dotHalf || "").toLowerCase();
+    let h = Number(hour);
+    if (meridiem) h = (h % 12) + (meridiem === "p" ? 12 : 0);
+    times.push(h * 60 + Number(minute || dotMinute || 0));
+    return " ";
+  });
+  return { rest, times };
+}
+
 /** Every number and link in the answer must already appear in the business's details. */
 export function isGroundedAnswer(answer: string, facts: string): boolean {
   const numbers = (text: string) => (text.replace(/(\d),(?=\d{3})/g, "$1").match(/\d+/g) || []).map(Number);
   const known = new Set(numbers(facts));
-  if (numbers(answer).some((n) => !known.has(n))) return false;
+  const knownTimes = new Set(splitTimes(facts).times);
+  const said = splitTimes(answer);
+  if (said.times.some((t) => !knownTimes.has(t))) return false;
+  if (numbers(said.rest).some((n) => !known.has(n))) return false;
   const links = answer.match(/(?:https?:\/\/|www\.)\S+/gi) || [];
   return links.every((link) => facts.includes(link.replace(/[.,!?)]+$/, "")));
 }
