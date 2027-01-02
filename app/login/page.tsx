@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Log in" };
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   const params = await searchParams;
   // Only explicit local destinations are permitted; never accept an arbitrary next URL.
-  const destination = params.next === "agents" ? "/agents/dashboard" : params.next === "control" ? "/control" : "/dashboard";
+  const destination = params.next === "agents" ? "/agents/dashboard" : params.next === "control" ? "/control" : params.next === "mjengo" ? "/dashboard/mjengo" : "/dashboard";
   const session = await getSession();
   if (session) redirect(destination);
   return (

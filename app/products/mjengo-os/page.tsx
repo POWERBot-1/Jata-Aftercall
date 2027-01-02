@@ -3,6 +3,7 @@ import Link from "next/link";
 import { formatKES } from "@/lib/format";
 import { getSession } from "@/lib/auth";
 import { getMjengoOsPlan } from "@/lib/pricing";
+import { MJENGO_FEATURES } from "@/lib/mjengo/features";
 import { MJENGO_PLAN_DURATION_DAYS, MJENGO_PLAN_PRICE_KES } from "@/lib/mjengo/entitlement";
 import { mjengoCheckoutRefusal } from "@/lib/mjengo/settlement";
 import { MarketingLayout, MarketingSection } from "@/components/marketing/MarketingShell";
@@ -23,36 +24,43 @@ export const dynamic = "force-dynamic";
 
 const capabilities = [
   {
+    key: "sales" as const,
     title: "Sales & orders",
-    description: "Review POS-linked orders and walk-in sales in one business workspace.",
+    description: "Review till sales and storefront orders in one business workspace.",
     value: "Keep sales activity and order records visible.",
   },
   {
+    key: "inventory" as const,
     title: "Inventory & materials",
-    description: "Manage products, stock records and inventory movements.",
-    value: "See stock information and movement history.",
+    description: "See stock on hand and reorder levels.",
+    value: "Spot low and out-of-stock items.",
   },
   {
+    key: "procurement" as const,
     title: "Procurement & suppliers",
-    description: "Work with supplier records, purchase orders and goods received.",
+    description: "Review supplier balances, open purchase orders and requisitions.",
     value: "Keep purchasing activity connected to stock operations.",
   },
   {
+    key: "customers" as const,
     title: "Customers & credit",
-    description: "Maintain customer records, debt and credit activity.",
+    description: "Review customer balances, credit limits and open invoices.",
     value: "Keep customer relationships and balances together.",
   },
   {
+    key: "accounting" as const,
     title: "Accounting",
-    description: "Access journals, trial balance and profit-and-loss reporting.",
+    description: "Review journals, accounting periods and ledger integrity.",
     value: "Improve visibility into recorded financial activity.",
   },
   {
+    key: "workforce" as const,
     title: "Workforce",
-    description: "Access staff, attendance and payroll workspace sections.",
+    description: "See your staff list and prepare draft payroll.",
     value: "Keep workforce operations within the same product.",
   },
   {
+    key: "reports" as const,
     title: "Business reports",
     description: "Review operational and financial reports.",
     value: "Bring business information into a clearer reporting view.",
@@ -68,8 +76,8 @@ const audiences = [
 ];
 
 const problems = [
-  ["Materials that are difficult to track", "Use inventory records and movement visibility to follow stock."],
-  ["Purchases and suppliers spread across different records", "Keep supplier, purchase-order and goods-received activity together."],
+  ["Materials that are difficult to track", "See stock on hand and which items need reordering."],
+  ["Purchases and suppliers spread across different records", "Keep suppliers, purchase orders and requisitions together."],
   ["Sales and customer balances hard to reconcile", "Review sales, orders, customer records and credit activity in one workspace."],
   ["Financial information difficult to review", "Use accounting journals and available financial reports for better visibility."],
 ];
@@ -83,9 +91,9 @@ export default async function MjengoOsProductPage() {
     ? `${formatKES(Number(plan.priceKES))} / ${plan.durationDays} days`
     : "Pricing currently unavailable";
 
-  // Determine the checkout entry target: authenticated users go to subscription
-  // management to select their business; unauthenticated users go to login.
-  const checkoutTarget = session ? "/dashboard/subscription" : "/login";
+  // MJENGO OS is sold inside its own workspace (the subscription page does not sell it), so the
+  // entry is the workspace; signed-out visitors sign in first and are brought back to it.
+  const checkoutTarget = session ? "/dashboard/mjengo" : "/login?next=mjengo";
 
   return (
     <MarketingLayout
@@ -123,6 +131,7 @@ export default async function MjengoOsProductPage() {
               <h3>{feature.title}</h3>
               <p>{feature.description}</p>
               <p><strong>{feature.value}</strong></p>
+              <ul>{MJENGO_FEATURES[feature.key].map((item) => <li key={item}>{item}</li>)}</ul>
             </article>
           ))}
         </div>
@@ -160,7 +169,7 @@ export default async function MjengoOsProductPage() {
           {refusal ? <p>{refusal}</p> : null}
         </div>
         <div className="mk-btn-row">
-          <Link href="/dashboard/mjengo" className="mk-btn">Get MJENGO OS</Link>
+          <Link href={checkoutTarget} className="mk-btn">Get MJENGO OS</Link>
           <Link href="/pricing" className="mk-btn mk-btn--ghost">Compare JATA plans</Link>
         </div>
       </MarketingSection>
@@ -184,7 +193,7 @@ export default async function MjengoOsProductPage() {
           <p>Manage sales, materials, procurement, customers and business records with greater operational visibility.</p>
         </div>
         <div className="mk-btn-row">
-          <Link href="/dashboard/mjengo" className="mk-btn">Get MJENGO OS</Link>
+          <Link href={checkoutTarget} className="mk-btn">Get MJENGO OS</Link>
           <Link href="/products" className="mk-btn mk-btn--ghost">Explore all JATA products</Link>
         </div>
       </MarketingSection>

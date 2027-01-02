@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Bot, CreditCard, LayoutGrid, Network, PlusCircle, ShieldCheck, Sparkles, Store, Wand2 } from "lucide-react";
+import { BarChart3, Bot, CreditCard, HardHat, LayoutGrid, Network, PlusCircle, ShieldCheck, Sparkles, Store, Wand2 } from "lucide-react";
 
 /**
  * The workspace section rail.
@@ -17,6 +17,7 @@ const LINKS = [
   { href: "/dashboard/studio", label: "Website Studio", icon: Wand2 },
   { href: "/dashboard/pos", label: "Business POS", icon: Store },
   { href: "/dashboard/erp", label: "BOS", icon: Network },
+  { href: "/dashboard/mjengo", label: "MJENGO OS", icon: HardHat },
   { href: "/dashboard/autopilot", label: "Autopilot", icon: Sparkles },
   { href: "/onboarding", label: "Add a business", icon: PlusCircle },
 ] as const;

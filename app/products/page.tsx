@@ -15,6 +15,7 @@ import {
 } from "@/lib/productCatalogue";
 import { MarketingLayout, MarketingSection } from "@/components/marketing/MarketingShell";
 import { mjengoCheckoutRefusal } from "@/lib/mjengo/settlement";
+import { MJENGO_MODULES } from "@/lib/mjengo/navigation";
 import { MJENGO_PLAN_PRICE_KES, MJENGO_PLAN_DURATION_DAYS } from "@/lib/mjengo/entitlement";
 
 export const metadata: Metadata = { title: "Products — JATA AFTERCALL" };
@@ -191,6 +192,11 @@ export default async function ProductsPage() {
             <p>A dedicated workspace for sales and orders, inventory and stock movements, procurement and suppliers, customers and credit, accounting, workforce and operational reports.</p>
             <p><strong>{mjengoRefusal ? "Not currently available for purchase" : "Plan configured — access requires a verified MJENGO OS entitlement"}</strong></p>
             {mjengoRefusal ? <p className="mk-prose">{mjengoRefusal}</p> : null}
+            <ul>
+              {MJENGO_MODULES.filter((module) => module.key !== "settings").map((module) => (
+                <li key={module.key}><strong>{module.label}:</strong> {module.description}</li>
+              ))}
+            </ul>
             <Link href="/products/mjengo-os">Explore MJENGO OS →</Link>
           </article>
         </div>

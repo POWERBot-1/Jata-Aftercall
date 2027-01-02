@@ -11,7 +11,7 @@ import { PLAN_BADGES, PLAN_INCLUDES, POS_PLAN_CARD, AUTOPILOT_PLAN_CARD, ERP_PRO
 import { paymentStatusLabel, subscriptionStatusLabel, type StatusLabel } from "@/lib/statusLabels";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { WorkspaceHero, WorkspacePanel, WorkspaceSectionHead } from "@/components/workspace/WorkspaceUI";
-import { ArrowRight, BookOpen, Bot, CalendarDays, Check, CreditCard, Receipt, ShieldCheck, Smartphone, Sparkles, Store, Wand2 } from "lucide-react";
+import { ArrowRight, BookOpen, Bot, CalendarDays, Check, CreditCard, Network, Receipt, ShieldCheck, Smartphone, Sparkles, Store, Wand2 } from "lucide-react";
 import { PlanCard } from "@/components/workspace/PlanCard";
 import { WORKSPACE_HERO_PHOTO } from "@/lib/workspaceImagery";
 import type { Metadata } from "next";
@@ -94,6 +94,14 @@ const OFFER_COPY: Record<string, SubscriptionOfferCopy> = {
     workspaceHref: "/dashboard/erp",
     workspaceLabel: "Open the ERP workspace",
     icon: <BookOpen size={16} aria-hidden="true" />,
+  },
+  MJENGO_OS: {
+    kind: "Separate product · per business",
+    blurb: "Sales, inventory, procurement, customers, accounting, workforce and reports.",
+    detailsHref: "/products/mjengo-os",
+    workspaceHref: "/dashboard/mjengo",
+    workspaceLabel: "Open MJENGO OS",
+    icon: <Network size={16} aria-hidden="true" />,
   },
   JATA_AUTOPILOT: {
     kind: "Separate product · bought in its own workspace",
@@ -225,8 +233,8 @@ export default async function SubscriptionPage({ searchParams }: Props) {
       tone: "neutral",
       note: offer.key === "MJENGO_OS"
         ? selected
-          ? `Not on ${selected.name}. MJENGO OS is bought inside the MJENGO OS workspace (Plan & settings) so it always follows the stored KES 2,000 / 30 days row — this page never sells it.`
-          : "MJENGO OS is bought inside its own workspace, not from this page."
+          ? `Not on ${selected.name}. Open MJENGO OS to see what the plan includes and to buy it; this page never sells it.`
+          : "Open MJENGO OS to see what the plan includes and to buy it."
         : selected
           ? `Not on ${selected.name} yet — nothing is subscribed just by seeing this offer.`
           : "Create or select a business to see its status.",
